@@ -297,6 +297,9 @@ actor InstrumentLoader {
     private func packsChanged() {
         revision &+= 1
         let availability = self.availability
+        // 84 · A pack arrived or went, or the engine that streams the packs started (it could not at launch, during a call): what could
+        // not open before gets another try (`Session.refreshInstrumentTiers`).
+        if !availability.opensPacks(like: InstrumentBankCache.shared.availability) { failed = [] }
         InstrumentBankCache.shared.availability = availability
         onPacksChanged?(availability)
     }
@@ -422,6 +425,11 @@ enum InstrumentNames {
 
 // MARK: The session's side
 
+private extension InstrumentAvailability {
+    /// 84 · The same packs are installed in both, and the engine streams them in both or in neither.
+    func opensPacks(like other: InstrumentAvailability) -> Bool { installedPacks == other.installedPacks && streaming == other.streaming }
+}
+
 @MainActor extension Session {
     /// 59 · Called from `sync()` before every submit: the open song's catalog banks join the live
     /// library from the cache at once, the missing ones decode in the background and swap in at the
@@ -446,8 +454,13 @@ enum InstrumentNames {
                     let loaded = try await InstrumentLoader.shared.load(id, availability: availability)
                     library.finishedLoading(id, failed: false, lite: loaded.lite)
                     self?.instrumentReady(id, bank: loaded.bank)
+                    // 84 · Its pack was installed (or removed) while it was decoding: at launch the song opens before the packs
+                    // are known. The same below for one that did not open.
+                    if !library.availability.opensPacks(like: availability) { self?.refreshInstrumentTiers() }
                 } catch {
-                    library.finishedLoading(id, failed: true, lite: false)
+                    let outdated = !library.availability.opensPacks(like: availability)
+                    library.finishedLoading(id, failed: !outdated, lite: false)
+                    if outdated { self?.refreshInstrumentTiers() }
                 }
             }
         }
@@ -459,7 +472,7 @@ enum InstrumentNames {
     private func instrumentReady(_ id: String, bank: PreparedStudioBank) {
         guard project.tracks.contains(where: { $0.studioSound == id }), !audio.samples.studioSounds.contains(id) else { return }
         audio.samples.insertStudio(bank)
-        sync()
+        soundsChanged()
     }
 
     /// Exports wait for every bank they need (never a silent downgrade): the snapshot's catalog banks
@@ -601,9 +614,12 @@ enum InstrumentNames {
                 guard let loaded = try? await InstrumentLoader.shared.load(id, availability: availability), let self,
                       self.project.tracks.contains(where: { $0.studioSound == id }) else { return }
                 self.audio.samples.insertStudio(loaded.bank)
-                self.sync()
+                self.soundsChanged()
             }
         }
+        // 84 · An instrument of the open song that had no bank at all (a pack-only one, or one that did not open) plays its
+        // stand-in: now that its pack is here it is decoded too, not only at the song's next edit.
+        prepareInstruments(for: project)
         // A waiting export starts once every pack it waits for plays, and stops waiting when one stops.
         guard !waitingForPacks.isEmpty else { return }
         switch ExportTier.wait(for: waitingForPacks, availability: availability) {

@@ -7,7 +7,7 @@ final class DeviceRecoveryTests: XCTestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
-        executionTimeAllowance = 120
+        executionTimeAllowance = 240
     }
 
     @MainActor private func launch(screen: String = "grid", arguments: [String] = [], resetMicrophone: Bool = false) -> XCUIApplication {
@@ -16,7 +16,7 @@ final class DeviceRecoveryTests: XCTestCase {
         if resetMicrophone { app.resetAuthorizationStatus(for: .microphone) }
         app.launchArguments = ["--uitesting", "--runtime-trace", "--screen", screen,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         let initial = screen == "assistant" ? app.navigationBars["Claude"] : app.buttons["perform.transport"]
         XCTAssertTrue(initial.waitForExistence(timeout: 15))
         return app
@@ -48,7 +48,7 @@ final class DeviceRecoveryTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         app.launchArguments = ["--uitesting", "--runtime-trace", "--device-output-startup", "--screen", "grid",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         let transport = app.buttons["perform.transport"]
         XCTAssertTrue(transport.waitForExistence(timeout: 15))
         for alert in springboard.alerts.allElementsBoundByIndex { _ = rejectUnexpectedMicrophonePrompt(alert) }
@@ -155,16 +155,20 @@ final class DeviceRecoveryTests: XCTestCase {
         // The name section sits below "Track in a minute" and "Start with a beat" (build 54).
         XCTAssertTrue(app.navigationBars["New project"].waitForExistence(timeout: 5))
         let name = app.textFields["project.name"]
-        for _ in 0..<5 where !(name.exists && name.isHittable) { app.swipeUp() }
+        for _ in 0..<5 { if name.exists && name.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
         name.typeText("Offline recovery")
         app.buttons["project.create"].tap()
-        wait(app.navigationBars["New project"]) { !app.navigationBars["New project"].exists }
+        // 85: the project is written and opened behind "Creating project…", 14 to 18 seconds on the Intel machines.
+        wait(app.navigationBars["New project"], timeout: Host.pace > 1 ? 15 : 5) { !app.navigationBars["New project"].exists }
         XCTAssertTrue(app.staticTexts["Offline recovery"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["project.create-error"].exists)
         let chord = firstChord(in: app)
-        wait(chord) { chord.exists && chord.isHittable }
+        XCTAssertTrue(chord.waitForExistence(timeout: 5))
+        // 84: with the audio error on top, the first bar of an empty song starts under the "No notes yet" card, behind the tools and the
+        // position slider: the band ends at the transport below them, so the tap met the slider's row.
+        app.reach(chord, above: app.buttons["notes.open"].firstMatch)
         chord.tap()
         // 57: an empty bar opens quick chord entry on the Grid; its "More chords" opens the full editor.
         let more = app.buttons["grid.quick.more"]
@@ -183,11 +187,12 @@ final class DeviceRecoveryTests: XCTestCase {
         XCTAssertFalse(app.alerts["La Grilla"].exists)
         keepScreenshot("DeviceRecovery-injected-audio-failure-edited-project")
         app.terminate()
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.staticTexts["Offline recovery"].exists)
         XCTAssertTrue(currentTrace(transport).contains("qaAudioUnavailable=true"))
-        wait(chord) { chord.exists && chord.isHittable }
+        XCTAssertTrue(chord.waitForExistence(timeout: 5))
+        app.reach(chord, in: app.studioBand())
         chord.tap()
         XCTAssertTrue(symbol.waitForExistence(timeout: 5))
         XCTAssertEqual(symbol.value as? String, "Cmaj7", "A fresh Session must load the actual saved project and chord")
@@ -208,7 +213,7 @@ final class DeviceRecoveryTests: XCTestCase {
     @MainActor func testLocalJazzReviewAppliesAndUndoesOnceWithoutClaude() throws {
         // This journey opens the chord editor twice after a real Apply and Undo.
         // On a loaded Simulator the original two minutes expired during Apply.
-        executionTimeAllowance = 180
+        executionTimeAllowance = 300
         let app = launch(arguments: ["--device-output-startup"])
         let chord = firstChord(in: app)
         XCTAssertTrue(chord.exists || chord.waitForExistence(timeout: 5))
@@ -277,8 +282,12 @@ final class DeviceRecoveryTests: XCTestCase {
         offline.tap()
         XCTAssertTrue(app.navigationBars["Build a track"].waitForExistence(timeout: 8))
         let chords = app.textFields["builder.chords"]
-        for _ in 0..<6 where !chords.isHittable { app.swipeUp() }
-        XCTAssertEqual(chords.value as? String, "Em7b5 A7 Dm7 Dm7")
+        for _ in 0..<6 { if chords.isHittable { break }; app.swipeUp() }
+        // 84: the builder writes its own changes every time (a new seed), so they are read, not compared with one line:
+        // four chords, a bar each, and jazz ones, none a plain triad.
+        let symbols = (chords.value as? String ?? "").split(separator: " ").map(String.init)
+        XCTAssertEqual(symbols.count, 4, "Four chords: \(symbols)")
+        XCTAssertTrue(symbols.allSatisfy { $0.contains { "679".contains($0) } }, "Jazz chords: \(symbols)")
     }
 
     /// 59 · A request only Claude can do, without Claude: the card, nothing applied; Commands keep the words.
@@ -365,12 +374,14 @@ final class DeviceRecoveryTests: XCTestCase {
     @MainActor private func wait(_ element: XCUIElement, timeout: TimeInterval = 5, condition: () -> Bool) {
         // Evaluate UI state on this actor; do not pass its closure through an
         // Objective-C predicate callback with an unspecified executor contract.
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         while Date() < deadline {
             if condition() { return }
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
         }
-        XCTFail("Expected UI state did not settle within \(timeout) seconds for \(element)")
+        // 85: one look on a busy machine can take longer than what was left of the time; the state counts as it is now.
+        if condition() { return }
+        XCTFail("Expected UI state did not settle within \(timeout * Host.pace) seconds for \(element)")
     }
 
     private func keepReport(_ text: String, name: String) {

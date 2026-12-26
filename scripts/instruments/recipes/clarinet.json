@@ -53,13 +53,28 @@
   "root": "Woodwinds/Clarinet/susLong",
   "include": "\\.wav$",
   "pattern": "_susLong_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "keycenter": {
+   "_F#5_": 89
+  },
+  "exclude": "_susLong_(D4_v1|F4_v2)_rr1_",
+  "fileTune": {
+   "DCClar_susLong_A#4_v3_rr1_sum.wav": -1,
+   "DCClar_susLong_F#5_v3_rr1_sum.wav": 2,
+   "DCClar_susLong_D3_v1_rr1_sum.wav": -4,
+   "DCClar_susLong_A#3_v1_rr1_sum.wav": -3,
+   "DCClar_susLong_A#4_v1_rr1_sum.wav": -3
+  }
  },
  "core": {
   "step": 3,
   "layers": 2,
   "seconds": 1.4
  },
+ "layerFillDB": {
+  "104": -4
+ },
  "minLoop": 0.35,
- "attack": 0.25
+ "attack": 0.25,
+ "notes": "84: the highest take is named F♯5 (F♯6 the way this collection counts octaves) and sounds F6, a semitone lower: parse.keycenter puts it on 89. The soft D5 and the medium F5 (named D4 and F4) speak a fifth of a second late and are left out; the takes beside them play instead. The medium F♯5 of the pack is the hard F5 4 dB quieter."
 }

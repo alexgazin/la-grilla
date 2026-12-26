@@ -10,7 +10,7 @@ final class Build60PitchUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         return app
     }
 
@@ -30,7 +30,7 @@ final class Build60PitchUITests: XCTestCase {
     @MainActor private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -42,7 +42,7 @@ final class Build60PitchUITests: XCTestCase {
 
     /// Scrolls the studio until `element` can be tapped.
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<8 where !(element.exists && element.isHittable) { app.scrollViews.firstMatch.swipeUp() }
+        for _ in 0..<8 { if element.exists && element.isHittable { break }; app.scrollViews.firstMatch.swipeUp() }
     }
 
     @MainActor private func shoot(_ name: String) {
@@ -58,8 +58,9 @@ final class Build60PitchUITests: XCTestCase {
         shoot("60-pitch-off-key")
         let snap = app.sliders["vocal.snap"]
         reveal(snap, in: app)
-        snap.adjust(toNormalizedSliderPosition: 1)
-        XCTAssertTrue(eventually { self.value(note) == "in key" }, "100 % snaps the note: \(value(note))")
+        // The simulator's drag is two points far apart; on a slow machine the knob ends short of the second one.
+        for _ in 0..<4 { if value(note) == "in key" { break }; snap.adjust(toNormalizedSliderPosition: 1); _ = eventually(4) { self.value(note) == "in key" } }
+        XCTAssertTrue(eventually { self.value(note) == "in key" }, "100 % snaps the note: \(value(note)), \(value(snap))")
         let speed = app.sliders["vocal.speed"]
         reveal(speed, in: app)
         speed.adjust(toNormalizedSliderPosition: 1)
@@ -119,7 +120,7 @@ final class Build60PitchUITests: XCTestCase {
         let field = app.alerts.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.replaceText("ля")
-        app.alerts.buttons["Done"].tap()
+        app.alerts.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(eventually { third.label.contains("ля") })
         any(app, "vocal.undo").tap()
         XCTAssertTrue(eventually { !third.label.contains("ля") }, "One undo")
@@ -128,7 +129,8 @@ final class Build60PitchUITests: XCTestCase {
 
     // 8
     @MainActor func testPianoRollSyllables() {
-        let app = launch(["--sheet", "notes"])
+        // 84: a song with a melody and the roll open on it. `--sheet notes` has no melody track, so there were no note tools to open.
+        let app = launch(["--screen", "notes"])
         let tools = app.buttons["notes.tools"]
         XCTAssertTrue(tools.waitForExistence(timeout: 20), "The piano roll is open")
         tools.tap()
@@ -145,7 +147,9 @@ final class Build60PitchUITests: XCTestCase {
         let app = launch(["--screen", "voice", "--voice-fixture=melody-vibrato", "--vocal-fixture=lyrics"])
         let words = any(app, "voice.words")
         XCTAssertTrue(any(app, "voice.apply").waitForExistence(timeout: 30), "The fixture take is analysed")
-        for _ in 0..<6 where !words.exists { app.scrollViews.firstMatch.swipeUp() }
+        // 84: the switch has to come clear of the floating "Add" bar: under its glass the tap went to the bar.
+        let list = app.scrollViews["voice.review-scroll"].firstMatch, bar = any(app, "voice.apply")
+        for _ in 0..<8 { guard !words.exists || words.frame.maxY > bar.frame.minY - 12 else { break }; (list.exists ? list : app.scrollViews.firstMatch).swipeUp(velocity: .slow) }
         XCTAssertTrue(words.waitForExistence(timeout: 5), "Words under the notes, with the part's lyrics")
         words.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         XCTAssertTrue(eventually { self.value(words) == "1" })
@@ -156,6 +160,10 @@ final class Build60PitchUITests: XCTestCase {
     @MainActor func testErrors() {
         let silent = studio("silence")
         XCTAssertTrue(any(silent, "vocal.empty").waitForExistence(timeout: 20), "Silence: no notes found")
+        // 84: the picture of an empty state ran on over the switch above it and took its touches.
+        let harmony = any(silent, "vocal.mode.1")
+        harmony.tap()
+        XCTAssertTrue(eventually { harmony.isSelected }, "The modes answer above the empty state's picture")
         silent.terminate()
         let noisy = studio("noisy")
         XCTAssertTrue(any(noisy, "vocal.notice.noisy").waitForExistence(timeout: 20))

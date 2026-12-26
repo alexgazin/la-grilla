@@ -26,10 +26,13 @@
 - `offset` считает кадры декодированного потока **после** priming (ffmpeg и AudioToolbox оба учитывают edit list).
 - Петли: зона кончается ровно на `loopEnd` (`loopEnd == frames`), поэтому правило LGS2 «петля = [loopStart, frames)» тоже верно. Точки петли рассчитаны под соглашение ядра: последние 256 кадров перед концом зоны смешиваются с `[loopStart, loopStart + 256)`, дальше игра идёт с `loopStart + 256`. Сам стык ещё и запечён равномощным кроссфейдом 120–200 мс. **Ядру v3 нужно сохранить 256-кадровое соглашение** — иначе петли придётся пересчитать.
 - Флаги `LG_V3_*`: 1 — звучит после отпускания (без петель), 2 — Hermite, 4 — кит. Флаг 8 (стриминг) ставит установщик паков.
-- `gainDB` зоны — подтяжка громкости (до +3 дБ), когда потолок пика PCM (−1 dBFS) не дал выставить уровень целиком; применяется ядром v3 во float.
+- `gainDB` зоны — подтяжка громкости (до +3 дБ), когда потолок пика PCM (−1 dBFS) не дал выставить уровень целиком; применяется ядром v3 во float. С 84 к ней прибавляется уровень из рецепта (`fileGain`, ниже); вместе не больше ±12 дБ.
 - `tuneCents`: подстройка автора SFZ, а для папок без SFZ — измеренная YIN (если ошибка 3–30 центов).
-  - Наборы Karoryfer (Swirly Drums, Gogodze) опускают всё на октаву (`<global> tune=-1200`) и поднимают обратно контроллером `tune_oncc` со значением по умолчанию 63. Конвейер контроллеры не читает, поэтому в рецептах `kit-brushes`, `kit-lofi`, `kit-african` и `kit-cajon` у этих программ стоит `"tune": 1200`: пэды звучат на записанной высоте.
+  - Наборы Karoryfer (Swirly Drums, Gogodze) опускают всё на октаву (`<global> tune=-1200`) и поднимают обратно контроллером `tune_oncc` со значением по умолчанию 63. Подстройку по контроллерам конвейер не читает, поэтому в рецептах `kit-brushes`, `kit-lofi`, `kit-african` и `kit-cajon` у этих программ стоит `"tune": 1200`: пэды звучат на записанной высоте.
+  - Панораму (`pan`) конвейер с 84 читает вместе с контроллерами: они стоят там, где их оставляет программа (`set_cc`) или рецепт (`parse.cc`). Если удар всё равно целиком остаётся в одном ухе, сборка останавливается. В паках `kit-african` и `kit-brushes` (кроме бочки), собранных раньше, удары лежат только в левом канале. Ядро приложения играет запись, которая звучит в одном канале, по центру и с той же громкостью (`placeVoice`), поэтому и установленные паки звучат верно без загрузки.
   - `build.py verify` не пропускает пэд набора с подстройкой больше 100 центов.
+  - С 84 измерен каждый дубль. Поправки лежат в рецепте: `parse.fileTune` (центы по имени файла, прибавляются к подстройке автора), `parse.keycenter` (какая нота записана, если программа её не называет или считает октавы иначе), `parse.exclude` и `parse.layerExclude` (дубль не играет совсем или не играет в одном слое силы), `parse.fileGain` (уровень в дБ по образцу имени файла, если запись громче или тише соседних нот; `full.fileGain` — то же только для пака) и `layerFillDB` (на сколько тише звучит громкий дубль в мягком слое, если мягкого в источнике нет; не больше 12 дБ). `build.py retune` переносит их в готовые таблицы ядра, а с `--packs` — в новые версии паков, без исходников и без перекодирования, и записывает эти версии в `packs.json` репозитория. Повторный запуск ничего не меняет. Прежняя подстройка автора остаётся в строке как `libraryCents`.
+  - `verify` и `check-packs` не пропускают ноту короче 0,05 с, файл, чьё имя называет другую ноту, чем `pitch`, и таблицу, которая расходится со своим рецептом в ноте, подстройке или уровне. `verify` не пропускает и банк, который весь звучит выше или ниже больше чем на 15 центов, а `check-packs` — дубль, который в паке играет другую ноту, чем в ядре, или дальше 10 центов от неё, и поправку для файла, которого нет (`verify` её не заметит: списка записей, которые есть лишь в паках, в репозитории нет, поэтому `check-packs` нужен перед каждой загрузкой). Чего они не видят: неверную подстройку дубля, которого нет ни в рецепте, ни в ядре (3 602 из 8 562 нот паков), и запись, которая тиха сама по себе. Если программа не говорит, какая нота записана, сборка останавливается и просит `parse.keycenter`. Тесты: `scripts/instruments/test_tuning.py`.
 
 ### Каталог в приложении
 
@@ -72,7 +75,7 @@
 
 | id | Название | Источник | Диапазон | Слои × RR | Зон | Петли | МБ | Пак |
 |---|---|---|---|---|---|---|---|---|
-| `bass-finger` | Бас пальцами (Finger bass) | Karoryfer growlybass | 34–67 | 3 × 1 | 33 | — | 0,69 | P06 |
+| `bass-finger` | Бас пальцами (Finger bass) | Karoryfer growlybass | 28–57 | 3 × 1 | 33 | — | 0,69 | P06 |
 | `bass-flatwound` | Бас с плоской навивкой (Flatwound bass) | Karoryfer swagbass | 28–67 | 3 × 1 | 45 | — | 0,92 | P06 |
 | `bass-vintage` | Винтажный бас (Vintage bass) | Karoryfer fashionbass | 28–69 | 3 × 1 | 45 | — | 0,87 | P06 |
 | `upright-pizz` | Контрабас пиццикато (Upright bass) | Karoryfer meatbass | 28–62 | 3 × 1 | 36 | — | 0,62 | P06 |
@@ -83,7 +86,7 @@
 |---|---|---|---|---|---|---|---|---|
 | `violas` | Альты (Violas) | VSCO 2 CE | 48–88 | 2 × 1 | 24 | да | 0,40 | P07 |
 | `cellos` | Виолончели (Cellos) | VSCO 2 CE | 36–76 | 2 × 1 | 26 | да | 0,44 | P07 |
-| `cello-solo` | Виолончель соло (Solo cello) | Karoryfer bigcat cello | 36–75 | 2 × 1 | 26 | да | 0,43 | P07 |
+| `cello-solo` | Виолончель соло (Solo cello) | Karoryfer bigcat cello | 45–84 | 2 × 1 | 26 | да | 0,43 | P07 |
 | `contrabass` | Контрабас (оркестр) (Contrabass) | VSCO 2 CE | 28–62 | 2 × 1 | 22 | да | 0,36 | P07 |
 | `upright-arco` | Контрабас смычком (Bowed double bass) | Karoryfer meatbass | 28–67 | 2 × 1 | 30 | да | 0,61 | P06 |
 | `violin-solo-pizz` | Скрипка пиццикато (Solo violin pizzicato) | VSCO 2 CE | 55–96 | 1 × 1 | 10 | — | 0,09 | P07 |
@@ -91,7 +94,7 @@
 | `violins` | Скрипки (Violins) | VSCO 2 CE | 55–89 | 2 × 1 | 20 | да | 0,32 | P07 |
 | `strings-pizz` | Струнные пиццикато (Pizzicato strings) | VSCO 2 CE | 36–89 | 2 × 1 | 30 | — | 0,27 | P07 |
 | `strings-spiccato` | Струнные спиккато (Spiccato strings) | VSCO 2 CE | 36–89 | 2 × 2 | 64 | — | 0,39 | P07 |
-| `strings-tremolo` | Струнные тремоло (Tremolo strings) | VSCO 2 CE | 36–90 | 2 × 1 | 22 | да | 0,35 | P07 |
+| `strings-tremolo` | Струнные тремоло (Tremolo strings) | VSCO 2 CE | 36–90 | 2 × 1 | 20 | да | 0,35 | P07 |
 | `strings-ensemble` | Струнный ансамбль (String ensemble) | VSCO 2 CE | 36–89 | 2 × 1 | 32 | да | 0,63 | P07 |
 
 ### Медные
@@ -129,7 +132,7 @@
 | `vibes` | Вибрафон (Vibraphone) | VCSL | 53–89 | 2 × 1 | 22 | — | 0,60 | P10 |
 | `glockenspiel` | Глокеншпиль (Glockenspiel) | VCSL | 79–108 | 2 × 1 | 14 | — | 0,26 | P10 |
 | `xylophone` | Ксилофон (Xylophone) | VCSL | 65–108 | 2 × 1 | 16 | — | 0,14 | P10 |
-| `timpani` | Литавры (Timpani) | VCSL | 36–59 | 3 × 1 | 21 | — | 0,48 | P12 |
+| `timpani` | Литавры (Timpani) | VCSL | 38–60 | 3 × 1 | 15 | — | 0,48 | P12 |
 | `concert-marimba` | Маримба (Marimba) | VCSL | 45–96 | 3 × 1 | 27 | — | 0,36 | P10 |
 | `hand-chimes` | Ручные колокольчики (Hand chimes) | VCSL | 57–96 | 1 × 1 | 14 | — | 0,39 | P10 |
 | `tubular-bells` | Трубчатые колокола (Tubular bells) | VCSL | 60–77 | 2 × 1 | 14 | — | 0,50 | P10 |
@@ -150,7 +153,7 @@
 | id | Название | Источник | Диапазон | Слои × RR | Зон | Петли | МБ | Пак |
 |---|---|---|---|---|---|---|---|---|
 | `dan-tranh` | Дан чань (Đàn tranh) | VCSL | 47–86 | 2 × 1 | 26 | — | 0,47 | P11 |
-| `didgeridoo` | Диджериду (Didgeridoo) | VCSL | 30–42 | 1 × 1 | 3 | да | 0,08 | P11 |
+| `didgeridoo` | Диджериду (Didgeridoo) | VCSL | 31–43 | 1 × 3 | 3 | да | 0,08 | P11 |
 | `kalimba` | Калимба (Kalimba) | VCSL | 56–81 | 1 × 1 | 9 | — | 0,17 | P11 |
 | `mbira` | Мбира (Mbira) | VCSL | 43–79 | 1 × 1 | 13 | — | 0,31 | P11 |
 | `hang` | Ханг (Hang drum) | FreePats hang | 57–74 | 1 × 2 | 18 | — | 0,49 | P11 |
@@ -160,7 +163,7 @@
 | id | Название | Источник | Диапазон | Слои × RR | Зон | Петли | МБ | Пак |
 |---|---|---|---|---|---|---|---|---|
 | `kit-rock` | Большая рок-установка (Big rock kit) | Karoryfer big rusty | 0–15 | 3 × 3 | 99 | — | 1,61 | P17 |
-| `kit-brushes` | Джазовые щётки (Jazz brushes) | Karoryfer swirly drums | 0–15 | 3 × 3 | 102 | — | 1,54 | P16 |
+| `kit-brushes` | Джазовые щётки (Jazz brushes) | Karoryfer swirly drums | 0–15 | 3 × 3 | 99 | — | 1,54 | P16 |
 | `kit-lofi` | Лоу-фай установка (Lo-fi kit) | Karoryfer gogodze 2 | 0–15 | 3 × 3 | 72 | — | 0,81 | P18 |
 | `kit-studio` | Студийная акустика (Studio acoustic kit) | virtuosity drums | 0–15 | 3 × 3 | 114 | — | 1,59 | P15 |
 
@@ -178,7 +181,7 @@
 | id | Название | Источник | Диапазон | Слои × RR | Зон | Петли | МБ | Пак |
 |---|---|---|---|---|---|---|---|---|
 | `tex-sleigh-bells` | Бубенцы (Sleigh bells) | VCSL | 58–64 | 1 × 1 | 3 | — | 0,08 | P19 |
-| `tex-bowed-vibes` | Вибрафон смычком (Bowed vibraphone) | VCSL | 53–89 | 1 × 1 | 6 | да | 0,11 | P19 |
+| `tex-bowed-vibes` | Вибрафон смычком (Bowed vibraphone) | VCSL | 53–89 | 1 × 1 | 5 | да | 0,11 | P19 |
 | `tex-glock-gliss` | Глиссандо глокеншпиля (Glockenspiel glissando) | VSCO 2 CE | 58–66 | 1 × 1 | 3 | — | 0,08 | P19 |
 | `tex-bell-tree` | Колокольное дерево (Bell tree) | VCSL | 58–70 | 1 × 1 | 5 | — | 0,14 | P19 |
 | `tex-nepalese-bells` | Непальские колокольчики (Nepalese bells) | VCSL | 58–66 | 1 × 1 | 3 | — | 0,06 | P19 |
@@ -252,15 +255,15 @@
 
 | id | Название | Источник | Пак | Слои × RR | Зон |
 |---|---|---|---|---|---|
-| `upright-yamaha` | Пианино Yamaha (Yamaha upright) | VCSL | P02 | 3 × 3 | 76 |
-| `grand-kawai` | Рояль Kawai (Kawai grand) | VCSL | P02 | 4 × 1 | 227 |
+| `upright-yamaha` | Пианино Yamaha (Yamaha upright) | VCSL | P02 | 3 × 2 | 71 |
+| `grand-kawai` | Рояль Kawai (Kawai grand) | VCSL | P02 | 4 × 1 | 210 |
 | `fm-piano-tx81z` | FM-пиано (TX81Z) (FM piano (TX81Z)) | VCSL | P03 | 3 × 1 | 60 |
 | `harpsichord-english` | Английский клавесин (English harpsichord) | VCSL | P03 | 1 × 1 | 56 |
 | `harpsichord-italian` | Итальянский клавесин (Italian harpsichord) | VCSL | P03 | 1 × 1 | 63 |
 | `clavisynth-tx81z` | Клависинт (TX81Z) (Clavisynth (TX81Z)) | VCSL | P03 | 3 × 1 | 51 |
 | `organ-renaissance` | Ренессансный орган (Renaissance organ) | VCSL | P03 | 1 × 1 | 27 |
 | `harpsichord-flemish` | Фламандский клавесин (Flemish harpsichord) | VCSL | P03 | 1 × 1 | 56 |
-| `hollowbody-guitar` | Полуакустическая гитара (Hollowbody guitar) | Karoryfer black and green | P05 | 3 × 4 | 692 |
+| `hollowbody-guitar` | Полуакустическая гитара (Hollowbody guitar) | Karoryfer black and green | P05 | 3 × 4 | 688 |
 | `electric-di` | Электрогитара (DI) (Electric guitar (DI)) | FreePats guitar direct | P05 | 2 × 4 | 120 |
 | `recorder-bass` | Басовая блокфлейта (Bass recorder) | VCSL | P09 | 1 × 1 | 12 |
 | `saxello` | Саксэлло (Saxello) | VCSL | P09 | 2 × 1 | 16 |
@@ -357,6 +360,8 @@ python3 scripts/instruments/build.py fetch            # ~17 ГБ в /home/user/s
 python3 scripts/instruments/build.py core -j 4        # ядро → Resources/Instruments/core, manifest, каталог
 python3 scripts/instruments/build.py previews -j 4    # превью через ядро
 python3 scripts/instruments/build.py pack -j 3        # паки → /home/user/sound-packs (LG_SOUND_PACKS) + packs.json
+python3 scripts/instruments/build.py retune            # рецепты → готовые таблицы ядра (ноты, подстройка, уровни, исключённые дубли), без исходников
+python3 scripts/instruments/build.py retune --packs basses-full   # то же для пака → следующая версия с тем же звуком, она же в packs.json репозитория
 python3 scripts/instruments/build.py verify --render  # контракт без исходников
 python3 scripts/instruments/build.py verify --rebuild all   # детерминизм: тот же sha256
 python3 scripts/instruments/build.py report           # размеры и потолки

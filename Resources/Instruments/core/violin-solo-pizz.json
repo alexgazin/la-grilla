@@ -149,7 +149,10 @@
   "worstErrorDB": -30.9,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "0797001a911fe22edc9d441d0a6130a430231bca2cbd89fc9fcb0d7a94b1cea4"
+  }
  },
  "zones": [
   {
@@ -161,11 +164,12 @@
    "frames": 28800,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 12.09,
+   "tuneCents": 12.0,
    "gainDB": 0.0,
    "source": "Strings/Solo Violin/Pizz/LLVln_Pizz_G3_f_RR1.wav",
    "sourceSha256": "dc56b8193aaa29d9a0704aeee8672437a00bd12ec5e964e9a02765ead48fcdf6",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 60,
@@ -176,11 +180,12 @@
    "frames": 27616,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 21.89,
+   "tuneCents": 21.0,
    "gainDB": 0.0,
    "source": "Strings/Solo Violin/Pizz/LLVln_Pizz_C4_f_RR1.wav",
    "sourceSha256": "f2836918ed710f19d1e63a6884409f1c9138cdb525d6295d9cdb473f0d56be95",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 64,
@@ -191,11 +196,12 @@
    "frames": 26688,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 15.06,
+   "tuneCents": 16.0,
    "gainDB": 0.0,
    "source": "Strings/Solo Violin/Pizz/LLVln_Pizz_E4_f_RR1.wav",
    "sourceSha256": "96e609d2d3ad1d01f898763ee1554ce69416238d9b2c598a89f0fad2b710eab9",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 67,
@@ -206,11 +212,12 @@
    "frames": 25984,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 10.7,
+   "tuneCents": 14.0,
    "gainDB": 0.0,
    "source": "Strings/Solo Violin/Pizz/LLVln_Pizz_G4_f_RR1.wav",
    "sourceSha256": "006bd7c4ae323a1b2076895ca74350a3cd7e2c82acfef3fcb1fb1b6f601c40dd",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 72,
@@ -221,11 +228,12 @@
    "frames": 24832,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 14.6,
+   "tuneCents": 6.0,
    "gainDB": 0.0,
    "source": "Strings/Solo Violin/Pizz/LLVln_Pizz_C5_f_RR1.wav",
    "sourceSha256": "df52150f00c233e6d270d7c557d90e741ef856577571f3a875b2868a5047b6a0",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 76,
@@ -236,11 +244,12 @@
    "frames": 23872,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -5.82,
+   "tuneCents": -5.0,
    "gainDB": 0.0,
    "source": "Strings/Solo Violin/Pizz/LLVln_Pizz_E5_f_RR1.wav",
    "sourceSha256": "5704be5d372702464b44fecf10669c8181001ffc9ad29f63397f3634405d2f07",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 79,
@@ -251,11 +260,12 @@
    "frames": 23168,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -5.43,
+   "tuneCents": 3.0,
    "gainDB": 0.0,
    "source": "Strings/Solo Violin/Pizz/LLVln_Pizz_G5_f_RR1.wav",
    "sourceSha256": "855b7dfd084573bd84189a539ffd08ce05d701d7a2fcf7df7a87ce81e90af738",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 81,
@@ -266,11 +276,12 @@
    "frames": 22720,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 8.72,
+   "tuneCents": 19.0,
    "gainDB": 0.0,
    "source": "Strings/Solo Violin/Pizz/LLVln_Pizz_A5_f_RR1.wav",
    "sourceSha256": "3eba1cba37e7bb60a879474b070a4d2bf0af03d65bee9f5f45d013c67fe0e5ae",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 88,
@@ -281,11 +292,12 @@
    "frames": 21088,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 13.89,
-   "gainDB": 0.0,
+   "tuneCents": 2.0,
+   "gainDB": 11.0,
    "source": "Strings/Solo Violin/Pizz/LLVln_Pizz_E6_f_RR1.wav",
    "sourceSha256": "37a372a0a56301179b2dfc3e25ccf7b3b392617d512da57214ab8b85e66d264a",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 93,
@@ -296,11 +308,12 @@
    "frames": 19904,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 23.51,
+   "tuneCents": 12.0,
    "gainDB": 0.0,
    "source": "Strings/Solo Violin/Pizz/LLVln_Pizz_A6_f_RR1.wav",
    "sourceSha256": "667b41d61ec54a033ff1f7024cff95ba6162f4d4bdb8b595740f306fd8588460",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   }
  ]
 }

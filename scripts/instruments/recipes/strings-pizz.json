@@ -51,7 +51,19 @@
    "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_RR(?P<rr>\\d)",
    "octaveOffset": 1,
    "minPitch": 0,
-   "maxPitch": 52
+   "maxPitch": 52,
+   "fileTune": {
+    "pizzT_E1_v1_RR1.wav": 6,
+    "pizzT_E1_v2_RR1.wav": 6,
+    "pizzT_E1_v2_RR2.wav": -7,
+    "pizzT_G1_v1_RR1.wav": 4,
+    "pizzT_G1_v1_RR2.wav": 6,
+    "pizzT_G1_v2_RR1.wav": 0,
+    "pizzT_B1_v1_RR1.wav": 9,
+    "pizzT_B1_v2_RR1.wav": 10,
+    "pizzT_B1_v2_RR2.wav": 7,
+    "pizzT_D2_v1_RR1.wav": 0
+   }
   },
   {
    "type": "folder",
@@ -61,7 +73,16 @@
    "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
    "octaveOffset": 1,
    "minPitch": 53,
-   "maxPitch": 64
+   "maxPitch": 64,
+   "fileTune": {
+    "ViolaEns_pizz_G2_v2_rr1.wav": -6,
+    "ViolaEns_pizz_G2_v2_rr2.wav": -8,
+    "ViolaEns_pizz_B2_v1_rr1.wav": 15,
+    "ViolaEns_pizz_B2_v2_rr1.wav": 16,
+    "ViolaEns_pizz_B2_v2_rr2.wav": 5,
+    "ViolaEns_pizz_D3_v1_rr2.wav": 13,
+    "ViolaEns_pizz_G2_v1_rr1.wav": 0
+   }
   },
   {
    "type": "folder",
@@ -71,7 +92,30 @@
    "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
    "octaveOffset": 1,
    "minPitch": 65,
-   "maxPitch": 127
+   "maxPitch": 127,
+   "fileTune": {
+    "VlnEns_Pizz_F#3_v1_rr1.wav": 5,
+    "VlnEns_Pizz_F#3_v1_rr2.wav": 11,
+    "VlnEns_Pizz_F#3_v2_rr1.wav": 2,
+    "VlnEns_Pizz_F#3_v2_rr2.wav": 4,
+    "VlnEns_Pizz_A3_v1_rr2.wav": 5,
+    "VlnEns_Pizz_A3_v2_rr1.wav": -3,
+    "VlnEns_Pizz_A3_v2_rr2.wav": -5,
+    "VlnEns_Pizz_C4_v1_rr2.wav": -13,
+    "VlnEns_Pizz_C4_v2_rr1.wav": -7,
+    "VlnEns_Pizz_E4_v1_rr1.wav": 8,
+    "VlnEns_Pizz_E4_v1_rr2.wav": -5,
+    "VlnEns_Pizz_E4_v2_rr1.wav": -1,
+    "VlnEns_Pizz_E4_v2_rr2.wav": 0,
+    "VlnEns_Pizz_G4_v1_rr1.wav": 4,
+    "VlnEns_Pizz_G4_v2_rr1.wav": 6,
+    "VlnEns_Pizz_G4_v2_rr2.wav": -4,
+    "VlnEns_Pizz_B4_v2_rr1.wav": 4,
+    "VlnEns_Pizz_D5_v1_rr2.wav": -4,
+    "VlnEns_Pizz_D5_v2_rr1.wav": -1,
+    "VlnEns_Pizz_B4_v1_rr1.wav": 13,
+    "VlnEns_Pizz_D5_v2_rr2.wav": -8
+   }
   }
  ],
  "core": {

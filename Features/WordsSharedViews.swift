@@ -3,6 +3,36 @@ import MusicDomain
 
 /// 57 · Small pieces shared by the word tools (bar edits, lyrics, explain, doctor, mix, sharing).
 
+/// 84 · One length for whatever a musician writes to the app, and said on the screen: until 84 several fields cut a description at 200
+/// to 400 characters without a word, some of them only on the way to Claude. The count shows once there is something to count.
+private struct WordsLimit: ViewModifier {
+    @Binding var text: String
+    let identifier: String
+    @State private var cut = false
+
+    func body(content: Content) -> some View {
+        VStack(alignment: .leading, spacing: StudioMetrics.micro) {
+            content.onChange(of: text) { _, value in
+                if value.count > MusicianWords.limit { text = String(value.prefix(MusicianWords.limit)); cut = true }
+                else if value.count < MusicianWords.limit { cut = false }
+            }
+            if text.count > 200 {
+                HStack(alignment: .firstTextBaseline, spacing: StudioMetrics.tight) {
+                    if cut { Text("The end did not fit: shorten the text.").foregroundStyle(Color.studioText).fixedSize(horizontal: false, vertical: true) }
+                    Spacer(minLength: 0)
+                    Text(verbatim: "\(text.count) / \(MusicianWords.limit)").monospacedDigit().foregroundStyle(Color.muted)
+                }
+                .font(.caption).accessibilityElement(children: .combine).accessibilityIdentifier(identifier)
+            }
+        }
+    }
+}
+
+extension View {
+    /// A field for the musician's words: at most `MusicianWords.limit` characters, with the count under it.
+    func wordsLimit(_ text: Binding<String>, identifier: String) -> some View { modifier(WordsLimit(text: text, identifier: identifier)) }
+}
+
 /// A 44 pt capsule with a short phrase (hints, quick changes).
 struct WordsChip: View {
     let label: Text
@@ -93,7 +123,7 @@ struct WordsListenButton: View {
     let play: () -> Void
 
     var body: some View {
-        Button { if session.harmonyPreview { session.endHarmonyPreview() } else { play() } } label: {
+        Button { if session.harmonyPreview { session.stopPreview() } else { play() } } label: {
             Label(LocalizedStringKey(session.harmonyPreview ? "Stop" : "Listen"), systemImage: session.harmonyPreview ? "stop.fill" : "play.fill")
                 .font(.footnote.weight(.semibold))
                 .padding(.horizontal, StudioMetrics.compact).frame(minHeight: StudioMetrics.hitTarget)

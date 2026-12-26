@@ -423,7 +423,7 @@ public enum IdeaContinuation {
         guard !newIDs.isEmpty else { throw GeneratorError.emptyAnswer }
         result.removeUnusedPatterns()
         try result.validate()
-        guard Compiler.notes(project, range: 0..<project.length) == Compiler.notes(result, range: 0..<project.length) else { throw GeneratorError.sourceChanged }
+        guard Compiler.written(project, range: 0..<project.length) == Compiler.written(result, range: 0..<project.length) else { throw GeneratorError.sourceChanged }
         return ClaudeTaskResult(output: Result(project: result, newSections: newIDs, firstBar: songBars, rows: rows), explanation: plan.explanation,
                                 repairs: MelodyWriting.unique(repairs), baseRevision: project.revision)
     }
@@ -492,7 +492,7 @@ public enum IdeaContinuation {
             let calm = item.role == .intro || item.role == .outro || item.role == .bridge
             let kind: StyleHarmony.PartKind = switch item.role { case .intro: .intro; case .verse: .verse; case .chorus: .chorus; case .bridge: .bridge; case .outro: .outro }
             let chords = harmony.plan(kind, bars: item.bars)
-            let beat = RulesBackingComposer.rhythm(for: genre, bpm: project.bpm, variation: max(0, input.variation) + (item.role == .chorus ? 1 : 0))
+            let beat = RulesBackingComposer.rhythm(for: genre, bpm: project.bpm, variation: max(0, input.variation) + (item.role == .chorus ? 1 : 0), kit: HandDrums.kit(of: project))
             var transition = "none"
             if index + 1 < layout.count {
                 switch (item.role, layout[index + 1].role) {

@@ -405,6 +405,8 @@ final class StemSeparator {
             song = made
         } catch { session.message = error.localizedDescription; return }
         song.name = String(record.title.prefix(120))
+        // UI tests (`vocals-lyrics`): the song comes with its words, so karaoke has lines to fit to the vocals.
+        if usesFixture, let words = fixture.lyrics, !song.sections.isEmpty { song.sections[0].lyrics = words }
         if await session.saveNewProject(song) {
             minimized = false
             StemsWelcome.offer(song.id)
@@ -533,11 +535,20 @@ enum StemsText {
 }
 
 /// "These are the song's stems" (`stems.welcome`): offered once for a song made from stems.
-enum StemsWelcome {
+/// 84: the answer is kept in the defaults, which a view does not watch, and the song is on the screen before the offer is
+/// written: the banner came only with the next change of the song, and "Got it" did not take it away. The counter tells
+/// the views.
+@MainActor @Observable final class StemsWelcome {
+    private static let shared = StemsWelcome()
+    private var changes = 0
+
     static func key(_ id: UUID) -> String { "stems.welcome." + id.uuidString }
-    static func offer(_ id: UUID) { UserDefaults.standard.set(true, forKey: key(id)) }
-    static func pending(_ id: UUID) -> Bool { UserDefaults.standard.bool(forKey: key(id)) }
-    static func dismiss(_ id: UUID) { UserDefaults.standard.removeObject(forKey: key(id)) }
+    static func offer(_ id: UUID) { UserDefaults.standard.set(true, forKey: key(id)); shared.changes += 1 }
+    static func pending(_ id: UUID) -> Bool {
+        _ = shared.changes
+        return UserDefaults.standard.bool(forKey: key(id))
+    }
+    static func dismiss(_ id: UUID) { UserDefaults.standard.removeObject(forKey: key(id)); shared.changes += 1 }
 }
 
 /// 61 · The UI fixtures of `--stems-fixture` (design §12): a synthetic song of known length and tempo, the fixture
@@ -550,6 +561,8 @@ struct StemFixture: Equatable {
     var weights: [Float] = FixtureStemEngine.standardWeights
     var checkFailure: StemSeparationFailure?
     var failsAtSegment: Int?
+    /// Words of the song's one part (`vocals-lyrics`).
+    var lyrics: String?
     var title: String { "Fixture song" }
     /// A stable fake source hash per fixture (never a real file).
     var sha256: String {
@@ -569,13 +582,17 @@ struct StemFixture: Equatable {
             return StemFixture(name: name, seconds: Double(bars), bpm: 240, secondsPerSegment: 0.02)   // a bar is 1 s at 240 BPM
         }
         switch name {
-        case "slow": return StemFixture(name: name, seconds: 30, bpm: 120, secondsPerSegment: 2.5)
+        // Eight chunks of five seconds: time to look at the progress, press Stop and answer the question while it runs.
+        case "slow": return StemFixture(name: name, seconds: 45, bpm: 120, secondsPerSegment: 5)
         case "protected": return StemFixture(name: name, seconds: 12, bpm: 120, secondsPerSegment: 0.05, checkFailure: .protected)
         case "too-short": return StemFixture(name: name, seconds: 6, bpm: 120, secondsPerSegment: 0.05)
         case "no-space": return StemFixture(name: name, seconds: 12, bpm: 120, secondsPerSegment: 0.05, checkFailure: .space)
         case "oom": return StemFixture(name: name, seconds: 12, bpm: 120, secondsPerSegment: 0.05, failsAtSegment: 1)
         case "instrumental": return StemFixture(name: name, seconds: 12, bpm: 120, secondsPerSegment: 0.05, weights: FixtureStemEngine.instrumentalWeights)
         case "no-tempo": return StemFixture(name: name, seconds: 12, bpm: nil, secondsPerSegment: 0.05)
+        case "vocals-lyrics":
+            return StemFixture(name: name, seconds: 12, bpm: 120, secondsPerSegment: 0.05,
+                               lyrics: "Morning light is on the water\nHold the note and let it go\nAll the rooms are full of singing\nTake it home and take it slow")
         default: return StemFixture(name: name, seconds: 12, bpm: 120, secondsPerSegment: 0.05)
         }
     }

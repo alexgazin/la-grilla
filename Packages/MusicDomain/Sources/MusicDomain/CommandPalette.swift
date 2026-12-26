@@ -13,6 +13,10 @@ public enum CommandID: String, CaseIterable, Codable, Sendable {
     case stems, karaoke, room
     /// 69 · Backing mode: play live over the song (title in the BackingTrack table).
     case backingMode
+    /// 71 · «Лента»: the four-head tape loop (title in the Tape table).
+    case tapeLooper
+    /// 85 · How the drums are played: ghost notes, swing, the snare's place.
+    case drumTouch
 }
 
 /// What a command needs from the query.
@@ -39,6 +43,7 @@ public struct CommandDescriptor: Sendable, Equatable, Identifiable {
         case .stems, .karaoke: "Stems"
         case .room: "Room"
         case .backingMode: "BackingTrack"
+        case .tapeLooper: "Tape"
         default: nil
         }
     }
@@ -103,6 +108,10 @@ public enum CommandCatalog {
         .init(id: .backingMode, title: "Play over a backing track", symbol: "music.note.list", parameter: nil,
               synonyms: ["backing track", "minus one", "play along", "click track", "setlist", "gig", "in-ear click",
                          "минусовка", "играть под минус", "играть под минусовку", "сетлист", "клик в ухо", "репетиция", "без мелодии"]),
+        // 71 · The tape loop with four heads (Reich, Eno, ambient).
+        .init(id: .tapeLooper, title: "Tape loop", symbol: "recordingtape", parameter: nil,
+              synonyms: ["tape", "looper", "loop pedal", "tape loop", "phasing", "ambient", "reich", "eno", "four heads",
+                         "лента", "лупер", "петля", "луп", "плёнка", "пленка", "фейзинг", "эмбиент", "головки", "магнитофон"]),
         .init(id: .settings, title: "Settings", symbol: "gearshape", parameter: nil,
               synonyms: ["settings", "preferences", "настройки", "параметры"]),
         .init(id: .projects, title: "Projects", symbol: "square.stack.3d.up", parameter: nil,
@@ -198,6 +207,8 @@ public enum CommandCatalog {
               synonyms: ["studio mix", "studio sound", "like a studio", "glue", "polish the mix", "sound finished", "сведение как в студии", "как в студии", "студийный звук", "студийное сведение", "склейка", "сделать законченно"]),
         .init(id: .backingFeel, title: "Human feel", symbol: "hand.raised", parameter: nil,
               synonyms: ["human feel", "humanize", "feel", "swing it", "not on the grid", "loose timing", "исполнение", "живое исполнение песни", "гуманизация", "не по сетке", "живо", "по сетке"]),
+        .init(id: .drumTouch, title: "Ghost notes, swing, snare", symbol: "waveform.path", parameter: nil,
+              synonyms: ["ghost notes", "ghosts", "swing", "snare", "laid back snare", "drum feel", "призрачные ноты", "гоуст ноты", "свинг", "снейр", "оттяжка снейра", "малый барабан"]),
         .init(id: .course, title: "Harmony course", symbol: "graduationcap", parameter: nil,
               synonyms: ["course", "lessons", "learn harmony", "theory", "assignment", "teacher", "курс", "уроки", "теория", "гармония", "задание", "учитель", "научиться"]),
         .init(id: .tuner, title: "Tuner", symbol: "tuningfork", parameter: nil,

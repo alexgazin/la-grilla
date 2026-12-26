@@ -35,8 +35,9 @@ struct MIDIDevicesView:View {
                 Picker("Destination",selection:Binding(get:{settings.outputID.map(Int64.init) ?? Int64.min},set:{id in edit{$0.outputID=id==Int64.min ? nil:Int32(id)}})){Text("None").tag(Int64.min);ForEach(midi.destinations){endpoint in Text(endpoint.name).tag(Int64(endpoint.id))}}
                 if settings.outputID != nil{Toggle("Send MIDI clock",isOn:Binding(get:{settings.clockOut == true},set:{on in edit{$0.clockOut=on ? true:nil}})).accessibilityIdentifier("midi.clock-out")}
                 Text("Project notes and live pads are sent to this destination. Incoming MIDI is not forwarded. Harmony uses channel 1, bass 2, drums 10, melodies 3–8.").font(.caption).foregroundStyle(.secondary)
-                LabeledContent("Messages sent",value:String(midi.outputSent)).accessibilityIdentifier("midi.output-count")
-                if midi.isFixture{HStack{Text("Virtual output received notes");Spacer();Text(String(midi.fixtureReceivedNotes)).accessibilityIdentifier("midi.fixture-received")}}
+                // 84: the counters move while the song plays; read on their own, so the pickers above are not built again under the finger.
+                LiveReading({midi.outputSent}){sent in LabeledContent("Messages sent",value:String(sent)).accessibilityIdentifier("midi.output-count")}
+                if midi.isFixture{LiveReading({midi.fixtureReceivedNotes}){notes in HStack{Text("Virtual output received notes");Spacer();Text(String(notes)).accessibilityIdentifier("midi.fixture-received")}}}
             }
             SwiftUI.Section("MIDI Learn") {
                 Picker("Control",selection:$target){ForEach(MIDIMapping.Target.allCases,id:\.self){option in Text(title(option)).tag(option)}}
@@ -49,8 +50,9 @@ struct MIDIDevicesView:View {
                 if midi.isFixture{Button("Send virtual MIDI phrase"){midi.sendFixture()}.accessibilityIdentifier("midi.send-fixture")}
             }
             SwiftUI.Section("Activity") {
-                Text(LocalizedStringKey(midi.lastMessage)).font(.system(.caption,design:.monospaced)).accessibilityIdentifier("midi.last")
-                LabeledContent("Late input events",value:String(midi.late));LabeledContent("Dropped events",value:String(midi.dropped))
+                LiveReading({midi.lastMessage}){message in Text(LocalizedStringKey(message)).font(.system(.caption,design:.monospaced)).accessibilityIdentifier("midi.last")}
+                LiveReading({midi.late}){late in LabeledContent("Late input events",value:String(late))}
+                LiveReading({midi.dropped}){dropped in LabeledContent("Dropped events",value:String(dropped))}
                 Text("Late events play at the first available audio sample. Bluetooth audio latency is separate from Bluetooth MIDI.").font(.caption).foregroundStyle(.secondary)
                 Button("Panic · release all notes",role:.destructive){session.panicMIDI()}.frame(minHeight:44).accessibilityIdentifier("midi.panic")
             }

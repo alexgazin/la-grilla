@@ -5,20 +5,33 @@
 Commands:
   build.py fetch [ids…]                 fetch pinned collections outside the repo (sources.json)
   build.py core [ids…] [-j N]           core banks → Resources/Instruments/core/, then manifest + catalog
-  build.py previews [ids…] [-j N]       4 s previews through the kernel → Resources/Instruments/previews/
+  build.py previews [ids…] [-j N]       4 s previews through the kernel → Resources/Instruments/previews/ (of an
+                                        instrument that only a pack holds: from the pack in $LG_SOUND_PACKS)
   build.py pack [P01 …] [-j N]          full packs → $LG_SOUND_PACKS (default /home/user/sound-packs) + packs.json
   build.py manifest                     Resources/Instruments/manifest.json and LICENSES/ from the core tables
   build.py catalog                      InstrumentCatalog+Generated.swift and Instruments.strings
   build.py verify [--rebuild ids|all] [--render] [--strict]
-                                        check committed outputs (no sources needed); --rebuild re-encodes
-                                        from the source cache and compares sha256 (deterministic rebuild)
+                                        check committed outputs (no sources needed), every table against its
+                                        recipe and every take against the key it stands on; --rebuild re-encodes
+                                        from the source cache and compares the rows and sha256 (deterministic rebuild)
   build.py report                       size report against the caps (fails on any cap)
   build.py ci-packs [P01 …] --delete-sources
                                         CI: fetch, pack and delete sources pack by pack (14 GB runners)
   build.py collections P07              the collections a pack reads
-  build.py check-packs [--dir D]        read the built packs like the installer; every sha256
-  build.py retable-packs ids… [--dir D] re-map those instruments' pack tables to their recipes (layers, tuning,
+  build.py check-packs [--dir D]        read the built packs like the installer: every sha256, every table against
+                                        the kernel's rules, its recipe and the bank in the app, and every take
+                                        against the key it stands on (that one listens to 16 hours of audio)
+  build.py retable-packs ids… [--dir D] re-map those instruments' pack tables to their recipes (layers, tuning, levels,
                                         excluded takes; no re-encode) → each pack as its next version
+  build.py retune [ids…] [--was COMMIT] put the recipes' recorded notes, per-file tuning, levels and excluded takes into
+                                        the bundled tables, drop silent takes (no sources needed, no re-encode), then
+                                        manifest + catalog; --was names the commit whose recipes wrote tables from
+                                        before 84
+  build.py retune --packs ids… [--dir D] [--was COMMIT]
+                                        the same for the named packs in D → each changed pack as its next version. This
+                                        and retable-packs also write the new versions into the committed
+                                        Resources/Instruments/packs.json, which the app reads: commit it only with
+                                        packs that go to the server
 
 Recipes: scripts/instruments/recipes/<id>.json. Committed outputs: core banks, previews,
 manifest.json, packs.json, LICENSES/, the generated catalog and strings. Source audio and full
@@ -197,6 +210,27 @@ def cmd_retable_packs(args) -> int:
     return 1 if problems else 0
 
 
+def cmd_retune(args) -> int:
+    import retune
+    if not args.packs:
+        retune.retune_core(args.ids, args.was)
+        cmd_manifest(args)
+        return cmd_catalog(args)
+    import json
+    import merge_catalog
+    import packs
+    root = Path(args.dir) if args.dir else packs.packs_root()
+    entries = retune.retune_packs(root, args.ids, args.was)
+    for path in (root / "packs.json", packs.COMMITTED_CATALOG) if entries else ():
+        catalog = merge_catalog.merge(json.loads(path.read_text()), entries)
+        path.write_text(json.dumps(catalog, indent=1, ensure_ascii=False) + "\n")
+    print("\n".join(e["file"] for e in entries) or "these packs already play what their recipes say")
+    cmd_catalog(args)   # the generated catalog quotes the packs' rows and sizes
+    problems = packs.check(root, hear={e["id"] for e in entries})
+    print("\n".join(problems) or "every pack reads, and every file matches packs.json and pack.json")
+    return 1 if problems else 0
+
+
 def cmd_collections(args) -> int:
     for code in args.ids:
         print(" ".join(pack_collections(code)))
@@ -252,6 +286,12 @@ def main(argv=None) -> int:
     retable.add_argument("ids", nargs="+")
     retable.add_argument("--dir")
     retable.set_defaults(func=cmd_retable_packs)
+    retune = sub.add_parser("retune", help="put the recipes' corrections into the bundled tables, or with --packs into packs (no re-encode)")
+    retune.add_argument("ids", nargs="*", help="instruments, or with --packs the packs")
+    retune.add_argument("--packs", action="store_true")
+    retune.add_argument("--dir", help="the folder with the packs and their packs.json")
+    retune.add_argument("--was", metavar="COMMIT", help="the commit whose recipes wrote tables from before 84")
+    retune.set_defaults(func=cmd_retune)
     sub.add_parser("manifest").set_defaults(func=cmd_manifest)
     sub.add_parser("catalog").set_defaults(func=cmd_catalog)
     verify = sub.add_parser("verify")

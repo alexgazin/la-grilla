@@ -73,16 +73,20 @@ struct MixerView: View {
         }
     }
 
+    /// 84: one line where there is room for it (the iPad), two smaller lines beside the buttons on a phone, nothing on
+    /// the narrowest. It was one line everywhere, and every iPhone showed "Find your ba…".
+    private var heading: some View {
+        ViewThatFits(in: .horizontal) {
+            Text("Find your balance.").font(.system(size: 25, weight: .semibold)).tracking(-0.7).lineLimit(1)
+            Text("Find your balance.").font(.system(size: 17, weight: .semibold)).tracking(-0.3).lineLimit(2).minimumScaleFactor(0.65)
+                .fixedSize(horizontal: false, vertical: true).frame(minWidth: 62, idealWidth: 62, maxWidth: 130, alignment: .leading)
+            Color.clear.frame(width: 0, height: 0)
+        }
+    }
+
     private var deskHeading: some View {
         HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text("Find your balance.")
-                    .font(.system(size: 25, weight: .semibold))
-                    .tracking(-0.7)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            Spacer(minLength: 0)
+            heading.frame(maxWidth: .infinity, alignment: .leading)
             Button { session.endHarmonyPreview(); session.sheet = .palettes } label: {
                 Label("Palettes", systemImage: "paintpalette").font(.caption.weight(.semibold))
                     .frame(minHeight: 44).padding(.horizontal, 10)
@@ -250,7 +254,7 @@ struct MixerView: View {
                     .frame(width: 84)
             }
             HStack(spacing: 6) {
-                MixerRowFader(gain: gain, level: session.audio.meters[index], color: color,
+                MixerRowFader(gain: gain, audio: session.audio, meter: .bus(index), color: color,
                               label: track?.displayName ?? NSLocalizedString("Master", comment: "Master channel"),
                               identifier: "mixer.fader.\(index)",
                               set: { value in setGain(index, value) },
@@ -261,7 +265,7 @@ struct MixerView: View {
                 if let track {
                     LuzKnob(title: "Pan", value: panBinding(index), range: -1...1, defaultValue: 0, detents: [0], bipolar: true, tint: color,
                             format: { v in abs(v) < 0.01 ? "C" : v < 0 ? "L\(Int((-v * 50).rounded()))" : "R\(Int((v * 50).rounded()))" },
-                            onEditingChanged: { _ in session.mixerGesture = false }, identifier: "mixer.pan.\(index)", size: 40, showsTitle: false)
+                            onEditingChanged: { _ in session.mixerGesture = false }, identifier: "mixer.pan.\(index)", size: 40, showsTitle: false, spokenValue: SpokenLevel.pan)
                     HStack(spacing: 6) { switchPair(index: index, track: track, color: color) }
                         .frame(width: 94)
                 } else {
@@ -327,13 +331,20 @@ struct MixerView: View {
                 Toggle("Solo", isOn: Binding(get: { session.displayProject.tracks.indices.contains(index) && session.displayProject.tracks[index].solo },
                                              set: { value in session.mixerImmediate { if $0.tracks.indices.contains(index) { $0.tracks[index].solo = value } } }))
                     .accessibilityIdentifier("mixer.details.solo")
-                LabeledContent("Pan", value: panText(track.pan))
+                detailRow("Pan") { Text(verbatim: panText(track.pan)).foregroundStyle(Color.muted) }
                 let dynamics = track.dynamics ?? TrackDynamics()
-                Picker("Reverb send", selection: Binding(get: { dynamics.reverbSend }, set: { send in setDynamics(track.id) { $0.reverbSend = send } })) {
-                    Text("Off").tag(0.0); Text("Small").tag(0.15); Text("Medium").tag(0.3); Text("Large").tag(0.5)
+                // 84: outside a form a picker shows its value alone ("Off", "Off"): the row names it.
+                detailRow("Reverb send") {
+                    Picker("Reverb send", selection: Binding(get: { dynamics.reverbSend }, set: { send in setDynamics(track.id) { $0.reverbSend = send } })) {
+                        Text("Off").tag(0.0); Text("Small").tag(0.15); Text("Medium").tag(0.3); Text("Large").tag(0.5)
+                    }
+                    .labelsHidden().accessibilityIdentifier("mixer.details.reverb")
                 }
-                Picker("Drive", selection: Binding(get: { dynamics.drive }, set: { amount in setDynamics(track.id) { $0.drive = amount } })) {
-                    Text("Off").tag(0.0); Text("Light").tag(0.3); Text("Heavy").tag(0.7)
+                detailRow("Drive") {
+                    Picker("Drive", selection: Binding(get: { dynamics.drive }, set: { amount in setDynamics(track.id) { $0.drive = amount } })) {
+                        Text("Off").tag(0.0); Text("Light").tag(0.3); Text("Heavy").tag(0.7)
+                    }
+                    .labelsHidden().accessibilityIdentifier("mixer.details.drive")
                 }
                 Button(TransportText.string("Center pan"), systemImage: "arrow.left.and.right") {
                     finishGesture(); session.mixerImmediate { if $0.tracks.indices.contains(index) { $0.tracks[index].pan = 0 } }; Luz.Haptics.selection()
@@ -350,10 +361,26 @@ struct MixerView: View {
                 .accessibilityIdentifier("mixer.details.reset-level")
         }
         .padding(16)
-        .frame(minWidth: 260, idealWidth: 300)
+        // 84: one width, so the popover and this view do not settle their widths between them (see `detailRow`).
+        .frame(width: 300)
+        .fixedSize(horizontal: false, vertical: true)
         .tint(color)
         .disabled(session.performance.contextActive)
+        // A name on a bare stack replaces the names inside it.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("mixer.details")
+    }
+
+    /// 84: a name on the left, its value or list on the right. With `LabeledContent` in this popover the app stopped answering
+    /// when the details opened (iOS 26 simulator, `testPhoneMixerRowsUnsoloAllAndChannelDetails`).
+    private func detailRow(_ title: LocalizedStringKey, @ViewBuilder _ value: () -> some View) -> some View {
+        HStack(spacing: 12) {
+            Text(title).accessibilityHidden(title != "Pan")
+            Spacer(minLength: 0)
+            value()
+        }
+        .frame(minHeight: 34)
+        .accessibilityElement(children: title == "Pan" ? .combine : .contain)
     }
 
     private var consoleSeam: some View {
@@ -431,6 +458,10 @@ struct MixerView: View {
                 // 60: the session player of this track (group R).
                 if let player = PlayerRole(trackRole: track.role) {
                     Button(PlayersText.string("Player…"), systemImage: "person.fill") { session.openPlayer(player) }.accessibilityIdentifier("mixer.track.player")
+                }
+                // 85: ghost notes, swing and the snare's place.
+                if track.role == .drums {
+                    Button("Groove…", systemImage: "waveform.path") { session.presentEditor(.drumTouch) }.accessibilityIdentifier("mixer.track.groove")
                 }
                 if track.role == .melody {
                     Button("Duplicate", systemImage: "plus.square.on.square") { session.duplicateMelody(track.id) }
@@ -623,7 +654,7 @@ struct MixerView: View {
     }
 
     private func fader(index: Int, track: Track?, gain: Double, color: Color) -> some View {
-        MixerFaderFace(gain: gain, level: session.audio.meters[index], peak: session.audio.peakHolds[index], color: color,
+        MixerFaderFace(gain: gain, audio: session.audio, meter: .bus(index), color: color,
                        active: activeFader == index, increasedContrast: contrast == .increased)
             .contentShape(Rectangle())
             .overlay {
@@ -736,18 +767,7 @@ struct MixerView: View {
         .accessibilityAddTraits(active ? .isSelected : [])
     }
 
-    private var outputState: some View {
-        let clipped = session.audio.meters[masterBus] >= 0.98
-        return HStack(spacing: 5) {
-            Circle().fill(clipped ? Color.record : Color.mint).frame(width: 5, height: 5)
-                .accessibilityHidden(true)
-            Text(LocalizedStringKey(clipped ? "CLIP" : "OUT"))
-                .font(.system(.caption2, design: .monospaced, weight: .semibold))
-                .foregroundStyle(clipped ? Color.record : Color.muted)
-        }
-        .frame(maxWidth: .infinity, minHeight: 44)
-        .background(Color.ink, in: RoundedRectangle(cornerRadius:8,style:.continuous))
-    }
+    private var outputState: some View { MasterOutputState(audio: session.audio) }
 
     private var accessibleMixer: some View {
         Form {
@@ -758,11 +778,9 @@ struct MixerView: View {
                     TrackSoundButton(session: session, trackID: track.id)
                     if advanced { eqButton(track) }
                     gainReadout(index: index, gain: track.gain, color: .track(track.role), largeType: true)
-                    Slider(value: gainBinding(index), in: -61...6, step: 1,
-                           onEditingChanged: { _ in session.mixerGesture = false })
+                    SteadySlider(gainBinding(of: track), in: -61...6, step: 1, ends: { session.mixerGesture = false })
                         .accessibilityLabel("Gain \(track.displayName)")
-                    Slider(value: panBinding(index), in: -1...1,
-                           onEditingChanged: { _ in session.mixerGesture = false })
+                    SteadySlider(panBinding(of: track), in: -1...1, ends: { session.mixerGesture = false })
                         .accessibilityLabel("Pan \(track.displayName)")
                         .accessibilityIdentifier("mixer.pan.\(index)")
                     Toggle("Mute", isOn: Binding(get: { session.displayProject.tracks[index].mute },
@@ -788,8 +806,7 @@ struct MixerView: View {
                 .accessibilityIdentifier("mixer.studio").disabled(session.performance.contextActive)
                 if advanced { eqButton(nil) }
                 gainReadout(index: masterBus, gain: session.displayProject.master, color: .mint, largeType: true)
-                Slider(value: gainBinding(masterBus), in: -61...6, step: 1,
-                       onEditingChanged: { _ in session.mixerGesture = false })
+                SteadySlider(gainBinding(masterBus), in: -61...6, step: 1, ends: { session.mixerGesture = false })
                     .accessibilityLabel("Master gain")
             }
             .listRowBackground(Color.panel)
@@ -803,6 +820,19 @@ struct MixerView: View {
     private func gainBinding(_ index: Int) -> Binding<Double> {
         Binding(get: { index == masterBus ? session.displayProject.master : session.displayProject.tracks[index].gain },
                 set: { setGain(index, $0) })
+    }
+
+    /// 85 · By the track itself: it may go away or move up under the finger (someone in the room deletes one, a pedal takes one back).
+    private func gainBinding(of track: Track) -> Binding<Double> {
+        Binding(get: { session.displayProject.tracks.first { $0.id == track.id }?.gain ?? track.gain }, set: { value in
+            if let index = session.displayProject.tracks.firstIndex(where: { $0.id == track.id }) { setGain(index, value) }
+        })
+    }
+
+    private func panBinding(of track: Track) -> Binding<Double> {
+        Binding(get: { session.displayProject.tracks.first { $0.id == track.id }?.pan ?? track.pan }, set: { value in
+            if let index = session.displayProject.tracks.firstIndex(where: { $0.id == track.id }) { panBinding(index).wrappedValue = value }
+        })
     }
 
     private func panBinding(_ index: Int) -> Binding<Double> {
@@ -836,13 +866,12 @@ struct MixerView: View {
 /// The ruler describes fader gain. The adjacent meter reads only the engine's output.
 private struct MixerFaderFace: View {
     let gain: Double
-    let level: Float
-    var peak: Float = 0
+    let audio: AudioController
+    let meter: EngineMeter
     let color: Color
     let active: Bool
     let increasedContrast: Bool
     private let ticks: [Double] = [6, 0, -12, -24, -36, -48, -61]
-    private static let segments = 24
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -859,7 +888,7 @@ private struct MixerFaderFace: View {
                 ForEach(ticks, id: \.self) { value in
                     rulerMark(value, y: 16 + CGFloat((6 - value) / 67) * travel)
                 }
-                engineMeter(height: travel)
+                EngineMeterLights(audio: audio, meter: meter, color: color, increasedContrast: increasedContrast, height: travel)
                     .frame(width: 7, height: travel)
                     .position(x: geometry.size.width - 5, y: geometry.size.height / 2)
                 faderCap.position(x: railX, y: capY)
@@ -900,13 +929,23 @@ private struct MixerFaderFace: View {
             .scaleEffect(active && !reduceMotion ? 1.06 : 1)
             .animation(reduceMotion ? nil : Luz.Motion.snap, value: active)
     }
+}
 
-    /// LED segments with a held peak; colours change at -12 and -3 dBFS.
-    private func engineMeter(height: CGFloat) -> some View {
-        let count = Self.segments
+/// LED segments with a held peak; colours change at -12 and -3 dBFS. 84: the meters read the engine themselves (`EngineMeter`), so the Mixer
+/// with its menus, knobs and faders is not drawn thirty times a second.
+private struct EngineMeterLights: View {
+    let audio: AudioController
+    let meter: EngineMeter
+    let color: Color
+    let increasedContrast: Bool
+    let height: CGFloat
+    private static let segments = 24
+
+    var body: some View {
+        let level = meter.level(audio), peak = meter.peak(audio), count = Self.segments
         let lit = Int((CGFloat(min(1, max(0, level))) * CGFloat(count)).rounded(.up))
         let held = min(count - 1, max(0, Int((CGFloat(min(1, max(0, peak))) * CGFloat(count)).rounded(.up)) - 1))
-        return VStack(spacing: 1.5) {
+        VStack(spacing: 1.5) {
             ForEach((0..<count).reversed(), id: \.self) { segment in
                 let fraction = Double(segment + 1) / Double(count)
                 let hue: Color = fraction > 0.92 ? .record : fraction > 0.75 ? .harmony : color
@@ -920,6 +959,35 @@ private struct MixerFaderFace: View {
         .background(Color.ink, in: Capsule())
         .overlay { Capsule().stroke(Color.outline.opacity(increasedContrast ? 1 : 0.65), lineWidth: 0.75) }
         .accessibilityHidden(true)
+    }
+}
+
+/// The thin line under a row's fader.
+private struct EngineMeterLine: View {
+    let audio: AudioController
+    let meter: EngineMeter
+    let color: Color
+    let width: CGFloat
+    var body: some View {
+        Capsule().fill(color).frame(width: max(0, width * CGFloat(min(1, max(0, meter.level(audio))))), height: 2)
+            .padding(.leading, 7).offset(y: 9).accessibilityHidden(true)
+    }
+}
+
+/// OUT, or CLIP while the master's peak stands at the top.
+private struct MasterOutputState: View {
+    let audio: AudioController
+    var body: some View {
+        let clipped = EngineMeter.bus(masterBus).level(audio) >= 0.98
+        HStack(spacing: 5) {
+            Circle().fill(clipped ? Color.record : Color.mint).frame(width: 5, height: 5)
+                .accessibilityHidden(true)
+            Text(LocalizedStringKey(clipped ? "CLIP" : "OUT"))
+                .font(.system(.caption2, design: .monospaced, weight: .semibold))
+                .foregroundStyle(clipped ? Color.record : Color.muted)
+        }
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .background(Color.ink, in: RoundedRectangle(cornerRadius:8,style:.continuous))
     }
 }
 
@@ -1169,7 +1237,7 @@ private struct MixerAudioStrip: View {
                     .frame(width: 84, height: 44)
             }
             HStack(spacing: 6) {
-                MixerRowFader(gain: track.gain, level: session.audio.audioMeter(lane), color: Color.record, label: track.name,
+                MixerRowFader(gain: track.gain, audio: session.audio, meter: .recording(lane), color: Color.record, label: track.name,
                               identifier: "mixer.audio-fader.\(lane)",
                               set: { value in setGain(value) },
                               began: { session.mixerGesture = false },
@@ -1178,7 +1246,7 @@ private struct MixerAudioStrip: View {
                 LuzKnob(title: "Pan", value: Binding(get: { track.pan }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, pan: value, in: &p) } }),
                         range: -1...1, defaultValue: 0, detents: [0], bipolar: true, tint: Color.record,
                         format: { v in abs(v) < 0.01 ? "C" : v < 0 ? "L\(Int((-v * 50).rounded()))" : "R\(Int((v * 50).rounded()))" },
-                        onEditingChanged: { _ in session.mixerGesture = false }, identifier: "mixer.audio-pan.\(lane)", size: 40, showsTitle: false)
+                        onEditingChanged: { _ in session.mixerGesture = false }, identifier: "mixer.audio-pan.\(lane)", size: 40, showsTitle: false, spokenValue: SpokenLevel.pan)
                 switches.frame(width: 94)
             }
         }
@@ -1226,8 +1294,7 @@ private struct MixerAudioStrip: View {
     }
 
     private var fader: some View {
-        let level = session.audio.audioMeter(lane)
-        return MixerFaderFace(gain: track.gain, level: level, peak: level, color: Color.record, active: dragStart != nil, increasedContrast: contrast == .increased)
+        MixerFaderFace(gain: track.gain, audio: session.audio, meter: .recording(lane), color: Color.record, active: dragStart != nil, increasedContrast: contrast == .increased)
             .contentShape(Rectangle())
             .overlay {
                 GeometryReader { geometry in
@@ -1300,7 +1367,8 @@ private struct MixerAudioStrip: View {
 /// back to 0 dB. The thin line under the travel is the engine's meter.
 private struct MixerRowFader: View {
     let gain: Double
-    let level: Float
+    let audio: AudioController
+    let meter: EngineMeter
     let color: Color
     let label: String
     let identifier: String
@@ -1321,8 +1389,7 @@ private struct MixerRowFader: View {
                     .overlay { Capsule().stroke(Color.outline.opacity(contrast == .increased ? 1 : 0.6), lineWidth: 0.75) }
                     .padding(.horizontal, 7)
                 Capsule().fill(color.opacity(0.4)).frame(width: max(6, width * unit(gain)), height: 6).padding(.leading, 7)
-                Capsule().fill(color).frame(width: max(0, width * CGFloat(min(1, max(0, level)))), height: 2)
-                    .padding(.leading, 7).offset(y: 9).accessibilityHidden(true)
+                EngineMeterLine(audio: audio, meter: meter, color: color, width: width)
                 Rectangle().fill(Color.muted).frame(width: 1, height: 16).offset(x: 7 + width * unit(0))
                 RoundedRectangle(cornerRadius: 4, style: .continuous).fill(Color.lifted)
                     .overlay { RoundedRectangle(cornerRadius: 4, style: .continuous).stroke(origin == nil ? Color.outline : color, lineWidth: 1) }
@@ -1377,11 +1444,9 @@ private struct MixerAudioRows: View {
             LabeledContent(VocalCopy.text("Processing"), value: ChainEditing.presetTitle(track.inserts))
         }
         .accessibilityIdentifier("mixer.audio.\(lane).fx")
-        Slider(value: Binding(get: { track.gain }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, gain: value, in: &p) } }), in: -61...6, step: 1,
-               onEditingChanged: { _ in session.mixerGesture = false })
+        SteadySlider(Binding(get: { track.gain }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, gain: value, in: &p) } }), in: -61...6, step: 1, ends: { session.mixerGesture = false })
             .accessibilityLabel(Text(verbatim: track.name)).accessibilityIdentifier("mixer.audio-fader.\(lane)")
-        Slider(value: Binding(get: { track.pan }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, pan: value, in: &p) } }), in: -1...1,
-               onEditingChanged: { _ in session.mixerGesture = false })
+        SteadySlider(Binding(get: { track.pan }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, pan: value, in: &p) } }), in: -1...1, ends: { session.mixerGesture = false })
             .accessibilityLabel("Pan").accessibilityIdentifier("mixer.audio-pan.\(lane)")
         Toggle("Mute", isOn: Binding(get: { track.mute }, set: { value in session.mixerImmediate { p in AudioTrackEditing.setMix(track.id, mute: value, in: &p) } }))
             .accessibilityIdentifier("mixer.audio-mute.\(lane)")

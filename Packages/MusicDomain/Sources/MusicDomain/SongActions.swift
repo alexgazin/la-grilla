@@ -17,7 +17,7 @@ public struct SongAction: Codable, Equatable, Hashable, Sendable {
 
     public static let kinds = ["setEnergy", "setTexture", "setBass", "setRhythm", "setChords", "addTransition", "removeTransition", "repeatBars",
                                "addOutro", "setTempo", "setScale", "trackGain", "trackPan", "masterTweak", "setSpace", "setLimiter", "setStudioMix",
-                               "setInstrument", "setKit", "setComplexity", "setIntensity", "setFills", "setVocalSpace", "setVocalChain"]
+                               "setInstrument", "setKit", "setComplexity", "setIntensity", "setFills", "setVocalSpace", "setVocalChain", "setDrumTouch"]
     /// 59: the actions that choose a recorded instrument (whole tracks, any part).
     public static let instrumentKinds: Set<String> = ["setInstrument", "setKit"]
     /// 60: the session players of a part (part 0 = every part): complexity and intensity per role
@@ -108,6 +108,18 @@ public struct SongAction: Codable, Equatable, Hashable, Sendable {
             // 60: "Voice processing: Radio" (the preset's name from the vocal table).
             let title = VocalChainPreset(rawValue: value).map { NSLocalizedString($0.title, tableName: "Vocal", comment: "Vocal preset") } ?? value
             return WholeSongStrings.t("Voice processing: %@", title)
+        case "setDrumTouch":
+            // 85: how the drums are played.
+            switch value {
+            case "ghosts" where amount <= 0: return NSLocalizedString("No ghost notes", comment: "Drum touch")
+            case "ghosts": return String(format: NSLocalizedString("Ghost notes %d%%", comment: "Drum touch"), Int((amount * 100).rounded()))
+            case "swing" where amount <= 0.5: return NSLocalizedString("Drums straight, no swing", comment: "Drum touch")
+            case "swing": return String(format: NSLocalizedString("Swing %d%%", comment: "Drum touch"), Int((amount * 100).rounded()))
+            case "snare" where amount.rounded() == 0: return NSLocalizedString("Snare on the grid", comment: "Drum touch")
+            case "snare" where amount < 0: return String(format: NSLocalizedString("Snare %d ms ahead of the beat", comment: "Drum touch"), Int(-amount.rounded()))
+            case "snare": return String(format: NSLocalizedString("Snare %d ms behind the beat", comment: "Drum touch"), Int(amount.rounded()))
+            default: return kind
+            }
         default: return kind
         }
     }
@@ -310,7 +322,8 @@ public enum SongActionResolver {
                 try grown.addMelody()
                 try grown.setInstrument(found.entry.id, track: grown.tracks.count - 1)
                 // 63: the new track plays at once (an empty flute track was silent in the preview).
-                MelodyWriting.fillSilent(grown.tracks.count - 1, only: only, in: &grown)
+                // 84: a gong is struck and a tanpura hums, they get no tune.
+                if !NamedTextures.play(grown.tracks.count - 1, only: only, in: &grown) { MelodyWriting.fillSilent(grown.tracks.count - 1, only: only, in: &grown) }
                 project = grown
                 break
             }
@@ -334,6 +347,18 @@ public enum SongActionResolver {
             project.audioTracks?[index].inserts = preset.chain
             project.audioTracks?[index].sends = preset.sends
             AudioTrackEditing.normalize(&project)
+        case "setDrumTouch":
+            // 85: ghosts 0…1, swing 0.5…0.75, the snare −30…30 ms. The strokes in the patterns stay as they are.
+            guard action.amount.isFinite else { throw MusicError.invalidProject }
+            var touch = project.drumTouch ?? DrumTouch()
+            func fitted(_ range: ClosedRange<Double>) -> Double { min(range.upperBound, max(range.lowerBound, action.amount)) }
+            switch action.value {
+            case "ghosts": touch.ghosts = fitted(DrumTouch.ghostRange)
+            case "swing": touch.swing = fitted(DrumTouch.swingRange)
+            case "snare": touch.snareOffset = action.amount.rounded() == 0 ? nil : fitted(DrumTouch.snareOffsetRange)
+            default: throw MusicError.invalidProject
+            }
+            project.drumTouch = touch.stored
         default:
             throw MusicError.invalidProject
         }

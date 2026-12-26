@@ -143,6 +143,95 @@ struct RoomReconnectTests {
         #expect(try harness.converged())
     }
 
+    /// 84 · The chord editor used to write a new chord in place of the old one. Of two people in it at one moment the second one's edit
+    /// was refused as invalid (two chords on one beat), and a little later "Bring mine back" had nothing to bring back.
+    @Test(arguments: [0.001, 0.02, 1]) func twoChordEditorsOnOneChordMeetInIt(_ apart: Double) throws {
+        let harness = RoomHarness(project: try Self.song())
+        let boris = harness.join("Boris"), vera = harness.join("Vera")
+        let old = harness.host.project.patterns[0].chords[1]
+        func apply(_ client: RoomClient, _ chord: Chord) {
+            Self.edit(client) { $0.patterns[0].writeChord(chord, tick: old.tick, duration: old.duration, replacing: old.id) }
+        }
+        apply(boris, Chord(root: 9, quality: .m9))
+        harness.network.run(until: harness.network.now + apart)
+        apply(vera, Chord(root: 9, quality: .m7))
+        harness.settle()
+        func written() -> [ChordEvent] { harness.host.project.patterns[0].chords.filter { $0.tick == old.tick } }
+        #expect(written().map(\.id) == [old.id] && written().first?.chord.quality == .m7)
+        #expect(!harness.clientEvents.flatMap { $0 }.contains { if case .rejected = $0 { return true }; return false }, "nobody's edit is refused")
+        let conflict = try #require(harness.clientEvents[0].compactMap { event -> RoomConflict? in if case .conflict(let c) = event { return c }; return nil }.last)
+        #expect(conflict.by.name == "Vera", "Boris is told who changed the chord")
+        #expect(boris.bringBack(conflict) != nil, "and may bring his back")
+        harness.settle()
+        #expect(written().map(\.id) == [old.id] && written().first?.chord.quality == .m9)
+        #expect(try harness.converged())
+    }
+
+    /// 84 · The same from the backing sheet, which writes the part's chords by beats.
+    @Test(arguments: [0.001, 0.02, 1]) func twoPeopleInTheBackingSheetMeetInOneChord(_ apart: Double) throws {
+        let harness = RoomHarness(project: try Self.song())
+        let boris = harness.join("Boris"), vera = harness.join("Vera"), section = harness.host.project.sections[0]
+        func apply(_ client: RoomClient, _ chord: Chord, _ beat: Int) {
+            Self.edit(client) { project in do { try BackingEditor.setChord(chord, atBeat: beat, beats: 4, sectionID: section.id, in: &project) } catch { Issue.record(error) } }
+        }
+        func written() -> [String] { BackingEditor.chordSlots(harness.host.project, sectionID: section.id).map(\.chord.symbol) }
+        let before = written()
+        apply(boris, Chord(root: 9, quality: .m9), 4)
+        harness.network.run(until: harness.network.now + apart)
+        apply(vera, Chord(root: 9, quality: .m7), 4)
+        harness.settle()
+        #expect(written() == [before[0], "Am7"] + before[2...])
+        #expect(!harness.clientEvents.flatMap { $0 }.contains { if case .rejected = $0 { return true }; return false }, "nobody's edit is refused")
+        let conflict = try #require(harness.clientEvents[0].compactMap { event -> RoomConflict? in if case .conflict(let c) = event { return c }; return nil }.last)
+        #expect(conflict.by.name == "Vera" && boris.bringBack(conflict) != nil)
+        harness.settle()
+        #expect(written() == [before[0], "Am9"] + before[2...])
+        // Two chords of one part are no conflict.
+        apply(boris, Chord(root: 2, quality: .m7), 0)
+        harness.network.run(until: harness.network.now + apart)
+        apply(vera, Chord(root: 7, quality: .seventh), 12)
+        harness.settle()
+        #expect(written() == ["Dm7", "Am9", before[2], "G7"])
+        #expect(try harness.converged())
+    }
+
+    /// 84 · A part's own pattern and clip stay when its chords are written again, with the clip's other versions; a shared one is left to
+    /// the other parts that play it.
+    @Test func aPartKeepsItsOwnPatternUnderNewChords() throws {
+        var project = try Self.song()
+        let section = project.sections[0], track = try #require(project.tracks.firstIndex { $0.role == .harmony })
+        var other = Pattern(length: section.length, chords: [ChordEvent(tick: 0, duration: section.length, chord: Chord(root: 5))])
+        other.template = "kept"
+        project.patterns.append(other)
+        project.tracks[track].clips[0].variants = [other.id]
+        project.tracks[track].clips[0].muted = true
+        let clip = project.tracks[track].clips[0], ids = project.patterns.first { $0.id == clip.patternID }?.chords.map(\.id)
+        try BackingEditor.setChord(Chord(root: 9, quality: .m9), atBeat: 4, beats: 4, sectionID: section.id, in: &project)
+        let now = try #require(project.tracks[track].clips.first)
+        #expect(now.id == clip.id && now.patternID == clip.patternID && now.variants == [other.id] && now.muted == nil, "written chords are heard")
+        #expect(project.patterns.contains(other) && project.patterns.first { $0.id == now.patternID }?.chords.map(\.id) == ids)
+        // The same pattern played by a second clip.
+        var shared = project
+        shared.tracks[track].clips.append({ var copy = now; copy.id = UUID(); copy.variants = nil; copy.start = section.length; return copy }())
+        shared.sections.append({ var next = section; next.id = UUID(); next.start = section.length; return next }())
+        try BackingEditor.setChord(Chord(root: 0), atBeat: 4, beats: 4, sectionID: section.id, in: &shared)
+        #expect(BackingEditor.chordSlots(shared, sectionID: section.id)[1].chord.symbol == "C" && BackingEditor.chordSlots(shared, sectionID: shared.sections[1].id)[1].chord.symbol == "Am9")
+    }
+
+    @Test func aChordWrittenOverOthersKeepsItsPlaceIdentityAndLoudness() {
+        var pattern = Pattern(length: 4 * barTicks, chords: (0..<4).map { ChordEvent(tick: $0 * barTicks, chord: Chord(root: $0), velocity: 60 + $0) })
+        let ids = pattern.chords.map(\.id)
+        pattern.writeChord(Chord(root: 9, quality: .m9), tick: barTicks, duration: barTicks, replacing: ids[1])
+        #expect(pattern.chords.map(\.id) == ids && pattern.chords[1].chord.quality == .m9 && pattern.chords[1].velocity == 61)
+        // Two bars long: the third chord gives way.
+        pattern.writeChord(Chord(root: 4), tick: barTicks, duration: 2 * barTicks, replacing: ids[1])
+        #expect(pattern.chords.map(\.id) == [ids[0], ids[1], ids[3]] && pattern.chords[1].duration == 2 * barTicks)
+        // An empty place: the selection's own id is in no pattern.
+        pattern.chords.removeAll { $0.id == ids[3] }
+        pattern.writeChord(Chord(root: 7), tick: 3 * barTicks, duration: barTicks, replacing: UUID())
+        #expect(pattern.chords.count == 3 && pattern.chords.last?.tick == 3 * barTicks && pattern.chords.last?.velocity == nil)
+    }
+
     @Test func closingTheRoomLeavesEveryoneTheirCopy() throws {
         let harness = RoomHarness(project: try Self.song())
         let boris = harness.join("Boris")

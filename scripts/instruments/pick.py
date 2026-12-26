@@ -6,7 +6,7 @@ Kits: every mapped pad, with its layers and up to `rr` variants.
 """
 from __future__ import annotations
 
-from regions import Region
+from regions import Region, left_out
 
 TOPS = {1: [127], 2: [88, 127], 3: [60, 104, 127], 4: [40, 72, 104, 127], 5: [32, 60, 88, 112, 127],
         6: [24, 48, 72, 96, 112, 127], 7: [20, 40, 60, 80, 100, 114, 127], 8: [16, 32, 48, 64, 80, 96, 112, 127]}
@@ -34,8 +34,13 @@ def tops_for(count: int) -> list[int]:
     return [round(127 * (i + 1) / count) for i in range(count)]
 
 
-def core_zones(regions: list[Region], spec: dict, range_: tuple[int, int], kit: bool) -> list[tuple[Region, int]]:
-    """[(region, velocityTop)] sorted by (pitch, top, variant) as the kernel wants."""
+def plays(region: Region, top: int) -> bool:
+    """Whether the recipe lets a take into the layer that ends at velocity `top` (parse.layerExclude)."""
+    return not left_out(region.extra.get("layerExclude"), region.file, top)
+
+
+def core_zones(regions: list[Region], spec: dict, range_: tuple[int, int], kit: bool) -> list[tuple[Region, int, int]]:
+    """[(region, velocityTop, variant)] sorted by (pitch, top, variant) as the kernel wants."""
     notes = [r for r in regions if r.kind == 0]
     if not notes:
         raise ValueError("no note regions")
@@ -48,12 +53,13 @@ def core_zones(regions: list[Region], spec: dict, range_: tuple[int, int], kit: 
     if kit:
         pads = sorted({r.pitch for r in notes})
         for pad in pads:
-            pad_regions = [r for r in notes if r.pitch == pad]
-            pad_layers = sorted({r.layer for r in pad_regions})
+            everything = [r for r in notes if r.pitch == pad]
+            pad_layers = sorted({r.layer for r in everything})
             # A pad with fewer layers maps its own layers onto the kit's tops (hardest → 127).
             own = spread_layers(pad_layers, len(wanted_layers))
             own_tops = tops[-len(own):] if len(own) < len(tops) else tops
             for layer, top in zip(own, own_tops):
+                pad_regions = [r for r in everything if plays(r, top)]
                 variants = sorted((r for r in pad_regions if r.layer == layer), key=lambda r: r.rr)[:rr_max]
                 # A pad recorded in many fine velocity steps but without round robins (Virtuosity's
                 # snare: 36 layers × 1) lends its neighbouring, unused steps as variants, so repeated
@@ -73,10 +79,12 @@ def core_zones(regions: list[Region], spec: dict, range_: tuple[int, int], kit: 
         for layer in wanted_layers:
             for pitch in grid:
                 best = min(all_pitches, key=lambda p: (abs(p - pitch), p))
+                here = [r for r in notes if r.pitch == best and plays(r, top_of[layer])]
+                if not here:
+                    continue
                 # A note recorded at fewer dynamics lends its nearest layer (as a sampler would).
-                layers_here = sorted({r.layer for r in notes if r.pitch == best})
-                source_layer = min(layers_here, key=lambda l: (abs(l - layer), -l))
-                variants = sorted((r for r in notes if r.layer == source_layer and r.pitch == best), key=lambda r: r.rr)[:rr_max]
+                source_layer = min({r.layer for r in here}, key=lambda l: (abs(l - layer), -l))
+                variants = sorted((r for r in here if r.layer == source_layer), key=lambda r: r.rr)[:rr_max]
                 chosen += [(r, top_of[layer]) for r in variants]
     # Dedupe (two grid points can land on one sample) and sort.
     unique = {}
@@ -146,7 +154,8 @@ def full_zones(regions: list[Region], spec: dict, kit: bool) -> list[tuple[Regio
     rr_max = int(spec.get("rr", 16))
     slots: dict[tuple, list[Region]] = {}
     for region in notes:
-        slots.setdefault((region.pitch, top_of[region.layer]), []).append(region)
+        if plays(region, top_of[region.layer]):
+            slots.setdefault((region.pitch, top_of[region.layer]), []).append(region)
     chosen = []
     for (pitch, top), members in slots.items():
         members.sort(key=lambda r: (r.layer, r.rr, r.file, r.offset))
@@ -162,6 +171,67 @@ def full_zones(regions: list[Region], spec: dict, kit: bool) -> list[tuple[Regio
         rel_tops = dict(zip(rel_layers, spec.get("releaseTops") or tops_for(min(8, len(rel_layers))))) if rel_layers else {}
         rel = renumber_variants([(r, rel_tops.get(r.layer, 127)) for r in releases if r.rr < rr_max])
         out += rel
+    return out
+
+
+# The kernel's own distance (GrillaKernel.cpp lg_sample_seal): a layer with no zone within 3 semitones of a note plays
+# the nearest layer that has one, at that layer's level.
+LAYER_REACH = 3
+
+
+def sounding(slots: list[tuple[int, int, int]], silent: list[bool]) -> list[bool]:
+    """Which zones stay when some recordings hold no sound: `slots` are their (kind, pitch, velocityTop). A silent note
+    goes, and its neighbour (take, note or layer) plays instead. A silent release goes only while a release of its layer
+    within 3 semitones sounds; else one of them stays, as the recording of a damper that is not heard, so that a far
+    note's release is not transposed into its place."""
+    heard: dict[tuple[int, int], set[int]] = {}
+    for (kind, pitch, top), quiet in zip(slots, silent):
+        if not quiet:
+            heard.setdefault((kind, top), set()).add(pitch)
+    keep, stand_ins = [], set()
+    for (kind, pitch, top), quiet in zip(slots, silent):
+        stays = not quiet
+        if quiet and kind == 1 and (pitch, top) not in stand_ins:
+            stays = not any(abs(p - pitch) <= LAYER_REACH for p in heard.get((kind, top), ()))
+            if stays:
+                stand_ins.add((pitch, top))
+        keep.append(stays)
+    return keep
+
+
+def fill_layers(zones: list[dict], fill_db: dict | None) -> list[dict]:
+    """Note zones a layer lacks, taken from the next harder layer at the recipe's `layerFillDB` (dB by layer top): the
+    row points at the harder take and plays it that much quieter, so soft playing does not jump to the harder
+    layer's level where soft recordings are missing. A take the layer already borrows from there gets the same level.
+    Layers without an entry stay as they are."""
+    out = [dict(z) for z in zones]
+    for top_text, level in (fill_db or {}).items():
+        top = int(top_text)
+        layer = [z for z in out if z["kind"] == 0 and z["velocityTop"] == top]
+        harder = min((z["velocityTop"] for z in out if z["kind"] == 0 and z["velocityTop"] > top), default=None)
+        lenders = [z for z in out if z["kind"] == 0 and z["velocityTop"] == harder]
+        have = {z["pitch"] for z in layer}
+        # Keys between the layer's own notes that none of them reaches: the kernel would play the harder take there at full level.
+        bare = [k for k in range(min(have), max(have) + 1) if min(abs(p - k) for p in have) > LAYER_REACH] if have else []
+        for z in lenders:
+            gain = round(z["gainDB"] + float(level), 2)
+            for lent in layer:
+                if lent["pitch"] == z["pitch"] and lent.get("source") == z.get("source"):
+                    lent["gainDB"] = gain
+            if have and z["pitch"] not in have and (min(abs(p - z["pitch"]) for p in have) > LAYER_REACH
+                                                    or any(abs(k - z["pitch"]) <= LAYER_REACH for k in bare)):
+                out.append(dict(z, velocityTop=top, gainDB=gain))
+    return out
+
+
+def ordered(zones: list[dict]) -> list[dict]:
+    """The rows as the kernel wants them: notes then releases, by pitch and velocity layer, each group's takes numbered
+    0, 1, 2… in the order they had."""
+    out, previous = [], None
+    for z in sorted(zones, key=lambda z: (z["kind"], z["pitch"], z["velocityTop"])):
+        slot = (z["kind"], z["pitch"], z["velocityTop"])
+        out.append(dict(z, variant=out[-1]["variant"] + 1 if slot == previous else 0))
+        previous = slot
     return out
 
 

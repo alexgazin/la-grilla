@@ -220,8 +220,11 @@ public struct GrooveSpec: Codable, Equatable, Hashable, Sendable {
         var noBoomBap = false
         var minimal = false
         var liveKit = false
+        /// 84: what the words leave out ("no cajon", «без щёток») is not the kit that plays.
+        let refusals: InstrumentRequest.Refusals
 
         init(_ text: String) {
+            refusals = InstrumentRequest.Refusals(text)
             let words = RulesBackingComposer.genreWords(text)
             func has(_ key: String) -> Bool { RulesBackingComposer.includes(words, key: key) }
             func any(_ keys: [String]) -> Bool { keys.contains(where: has) }
@@ -247,7 +250,8 @@ public struct GrooveSpec: Codable, Equatable, Hashable, Sendable {
             hipHop = wanted(hipHopKeys)
             noBoomBap = refused(["boom bap", "boombap", "бум бэп", "hip hop", "хип хоп"])
             jazzy = any(["jazz", "джаз", "bebop", "бибоп", "fusion", "фьюжн"])
-            acoustic = any(["acoustic", "акуст", "unplugged"])
+            // 84: "house with an acoustic guitar" is no acoustic song.
+            acoustic = ["acoustic", "акуст", "unplugged"].contains { [own = RulesBackingComposer.styleOnly(words)] in RulesBackingComposer.includes(own, key: $0) }
             let straight = any(["straight", "unswung", "even eighths", "ровн"]) || refused(["swing", "свинг", "swung"])
             london = straight || any(["london", "лондон", "uk jazz", "nu jazz", "modern", "современн", "contemporary", "portico", "penguin",
                                        "ecm", "broken", "ломан", "spiritual jazz"])
@@ -258,16 +262,19 @@ public struct GrooveSpec: Codable, Equatable, Hashable, Sendable {
             if any(["half time", "halftime", "халф тайм", "полутемп"]) { feel = .halfTime }
             if any(["four on the floor", "4 on the floor", "прямая бочка", "прямой бочкой", "прямой бочки"]) { feel = .fourOnTheFloor }
             if any(["ballad", "баллад"]) { feel = .brushesBallad }
-            if wanted(["bossa", "босса", "samba", "самба", "latin", "латин", "salsa", "сальс", "cumbia", "кумби", "reggaeton", "реггетон"]) { feel = .latin }
+            // 84: latin house and latin trap keep the beat of house and trap.
+            if !any(["house", "хаус", "techno", "техно", "trap", "трэп"]), wanted(["bossa", "босса", "samba", "самба", "latin", "латин", "salsa", "сальс", "cumbia", "кумби", "reggaeton", "реггетон"]) { feel = .latin }
             if wanted(["afro", "афро", "highlife", "amapiano", "амапиано"]) { feel = .afro }
             if wanted(["boom bap", "boombap", "бум бэп", "бумбэп"]) { feel = .boomBap }
             if any(["broken beat", "broken", "ломан", "breakbeat", "брейкбит", "two step", "2 step"]) { feel = .brokenBeat }
             if feel == nil && jazzy && london && !hipHop { feel = .brokenBeat }
 
-            if any(["brush", "щетк", "щеточ"]) { kit = .brushes }
-            else if words.contains("808") || words.contains("tr808") { kit = .tr808 }
-            else if words.contains("909") || words.contains("tr909") { kit = .tr909 }
-            else if any(["percussion", "перкусс", "cajon", "кахон", "conga", "конг", "bongo", "бонго", "hand drum", "ручн барабан"]) { kit = .percussion }
+            // 84: "no cajon", "no 909" and «без щёток» chose the very kit they leave out.
+            func named(_ keys: [String]) -> Bool { keys.contains { wanted([$0]) } }
+            if named(["brush", "щетк", "щеток", "щеточ"]) { kit = .brushes }
+            else if named(["808", "tr808"]) { kit = .tr808 }
+            else if named(["909", "tr909"]) { kit = .tr909 }
+            else if named(["percussion", "перкусс", "cajon", "кахон", "conga", "конг", "bongo", "бонго", "hand drum", "ручн барабан"]) { kit = .percussion }
             else if any(["breakbeat", "брейкбит", "breaks"]) { kit = .breakbeat }
 
             if any(["busy", "dense", "плотн", "насыщ", "intricate"]) { density = 0.75 }
@@ -288,6 +295,8 @@ public struct GrooveSpec: Codable, Equatable, Hashable, Sendable {
                 spec.feel = london ? .brokenBeat : .swing
             }
             if let feel { spec.feel = feel }
+            // 84: a ballad without brushes is no "Brush ballad".
+            if spec.feel == .brushesBallad, InstrumentCatalog.entry("kit-brushes").map(refusals.covers) == true { spec.feel = .sparse }
             // Jazz plays a jazz kit (brushes or sticks), not a machine, a break or hand drums alone.
             if jazzFamily, [.swing, .brokenBeat, .straight8, .straight16, .sparse, .halfTime, .shuffle].contains(spec.feel),
                spec.kitFamily != .jazzKit && spec.kitFamily != .brushes {
@@ -1002,7 +1011,10 @@ public struct GrooveBacking: Sendable {
         avoid = GrooveFingerprint.of(project: project)
         variation = max(0, brief.variation)
         newForm = brief.form == .free
-        let planned = RecordedKits.planWish(plan.instruments?.drums)
+        // 84: a kit the words leave out is not named by an answer either.
+        let planned = RecordedKits.planWish(plan.instruments?.drums).flatMap { [refusals = reading.refusals] wish -> RecordedKits.Wish? in
+            if case .kit(let id) = wish, InstrumentCatalog.entry(id).map(refusals.covers) == true { nil } else { wish }
+        }
         let asked = RecordedKits.planWish(InstrumentRequest.plan(words)?.drums) ?? RecordedKits.soundWish(in: words)
         named = planned ?? asked
         let band = lineup.band.flatMap { band in band.kit.flatMap(RecordedKits.valid) }
@@ -1062,8 +1074,18 @@ public struct GrooveBacking: Sendable {
     /// the family's others on later takes; else the groove's. A backing cannot bring a machine's
     /// pads, so a machine gives way to the ready beat's recorded kit where it has one (never the
     /// built-in kit in place of a kit); Whole song stages the machine a groove names.
+    /// 84: none the words leave out.
     func kit(for spec: GrooveSpec, groove: GrooveLibrary.KitChoice, preset: BeatPreset) -> GrooveLibrary.KitChoice {
         if case .kit(let id)? = named { return .recorded(id) }
+        let choice = style(for: spec, groove: groove, preset: preset)
+        guard case .recorded(let id) = choice, let own = RecordedKits.spared(id, reading.refusals), own != id else { return choice }
+        let others = GrooveLibrary.kitChoices(spec.kitFamily, feel: spec.feel, machines: false).filter { other in
+            if case .recorded(let id) = other { RecordedKits.spared(id, reading.refusals) == id } else { false }
+        }
+        return others.isEmpty ? .recorded(own) : others[variation % others.count]
+    }
+
+    private func style(for spec: GrooveSpec, groove: GrooveLibrary.KitChoice, preset: BeatPreset) -> GrooveLibrary.KitChoice {
         if let bandKit {
             var choices = [GrooveLibrary.KitChoice.recorded(bandKit)]
             for choice in GrooveLibrary.kitChoices(spec.kitFamily, feel: spec.feel, machines: false) where !choices.contains(choice) {

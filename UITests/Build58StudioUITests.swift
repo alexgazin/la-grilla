@@ -16,13 +16,13 @@ final class Build58StudioUITests: XCTestCase {
         app.launchArguments = ["--uitesting", "--device-output-startup", "--ai-fixture", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "-studio-mix.seen", "NO"]
             + (screen.map { ["--screen", $0] } ?? []) + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -39,7 +39,8 @@ final class Build58StudioUITests: XCTestCase {
     /// Scrolls the studio sheet until `element` can be tapped (the sheet opens at half height).
     @MainActor private func sheetReveal(_ element: XCUIElement, in app: XCUIApplication) {
         let page = app.scrollViews.containing(.any, identifier: "studio-mix.toggle").firstMatch
-        for _ in 0..<10 where !(element.exists && element.isHittable) {
+        for _ in 0..<10 {
+            if element.exists && element.isHittable { break }
             guard page.exists else { app.swipeUp(); continue }
             let above = element.exists && element.frame.maxY < page.frame.minY + 20
             if above { page.swipeDown() } else { page.swipeUp() }
@@ -149,13 +150,17 @@ final class Build58StudioUITests: XCTestCase {
     @MainActor func testSettingsHaveSoundForNewSongs() {
         let app = launch("settings")
         let studio = app.switches["settings.sound.studio-mix"]
-        for _ in 0..<12 where !(studio.exists && studio.isHittable) { app.swipeUp() }
+        for _ in 0..<12 { if studio.exists && studio.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(studio.exists, "Settings › Sound for new songs › Studio mix")
         XCTAssertTrue(isOn(studio), "New songs start with the studio mix")
-        XCTAssertTrue(any(app, "settings.sound.feel").exists && app.switches["settings.sound.touch"].exists)
+        // 84: the list makes its rows as they come near, and the first row can stand at the very bottom.
+        let feel = any(app, "settings.sound.feel"), touch = app.switches["settings.sound.touch"]
+        for _ in 0..<4 { if feel.exists && touch.exists { break }; app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(feel.exists, "Settings › Sound for new songs › Feel")
+        XCTAssertTrue(touch.exists, "Settings › Sound for new songs › Touch strength")
         shoot("58-settings-sound")
         let thisSong = app.buttons["settings.sound.this-song"]
-        for _ in 0..<4 where !(thisSong.exists && thisSong.isHittable) { app.swipeUp() }
+        for _ in 0..<4 { if thisSong.exists && thisSong.isHittable { break }; app.swipeUp() }
         thisSong.tap()
         XCTAssertTrue(any(app, "studio-mix.toggle").waitForExistence(timeout: 10), "Settings open this song's studio mix")
         XCTAssertFalse(isOn(any(app, "studio-mix.toggle")), "The settings never change an older song")

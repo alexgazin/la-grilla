@@ -53,7 +53,9 @@ struct VariationsView: View {
                         }
                         VStack(alignment: .leading, spacing: 6) {
                             HStack { Text("How bold"); Spacer(); Text("\(Int(boldness * 100))%").monospacedDigit().foregroundStyle(Color.muted) }
-                            Slider(value: $boldness, in: 0.1...1, step: 0.1) { Text("How bold") } onEditingChanged: { editing in if !editing { refresh() } }
+                            SteadySlider(value: boldness, in: 0.1...1, moves: { value in boldness = (value * 10).rounded() / 10 },
+                                         settles: { value in boldness = (value * 10).rounded() / 10; refresh() },
+                                         caption: { Text("How bold") })
                                 .accessibilityIdentifier("variations.boldness")
                             Button { seed &+= 1; refresh() } label: { Label("Another version", systemImage: "dice") }
                                 .frame(minHeight: 44).accessibilityIdentifier("variations.reroll")

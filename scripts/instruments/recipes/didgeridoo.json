@@ -24,12 +24,12 @@
  ],
  "gmProgram": 111,
  "range": [
-  30,
-  42
+  31,
+  43
  ],
  "comfortable": [
   33,
-  42
+  43
  ],
  "roles": [
   "bass",
@@ -51,19 +51,25 @@
   "include": "\\.wav$",
   "pattern": "Didgeridoo1_(?P<art>Sus)(?P<rr>\\d)_Main",
   "defaultPitch": 38,
-  "detectPitch": true
+  "keycenter": {
+   "^Didgeridoo1_Sus": 37
+  },
+  "fileTune": {
+   "Didgeridoo1_Sus8_Main.wav": -46
+  }
  },
  "core": {
   "step": 6,
   "layers": 1,
-  "rr": 1,
+  "rr": 3,
   "seconds": 2.4
  },
  "level": {
-  "pitch": 38
+  "pitch": 37
  },
  "minLoop": 0.6,
  "attack": 0.4,
  "autoTune": false,
- "maxGap": 6
+ "maxGap": 6,
+ "notes": "84: all three sustains are the same C♯2 drone; a pitch detector had filed them on three notes in two octaves."
 }

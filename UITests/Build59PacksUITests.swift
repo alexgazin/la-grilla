@@ -16,13 +16,13 @@ final class Build59PacksUITests: XCTestCase {
         if let source { arguments.append("--pack-source=" + source) }
         if let fixture { arguments.append("--pack-fixture=" + fixture) }
         app.launchArguments = arguments
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["packs.close"].waitForExistence(timeout: 30), "The sound packs sheet opens")
         return app
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 20, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -44,7 +44,7 @@ final class Build59PacksUITests: XCTestCase {
     }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<8 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<8 { if element.exists && element.isHittable { break }; app.swipeUp() }
     }
 
     /// A button of a system dialog (action sheet or alert): by its identifier, else by its title, since

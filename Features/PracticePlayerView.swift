@@ -29,6 +29,17 @@ import MusicDomain
         engine.connect(timePitch, to: engine.mainMixerNode, format: nil)
     }
 
+    /// 84 · The whole chain in the file's format. The time stretch takes one format at both ends: with only its input
+    /// changed the engine refused to start (-10868) for every file that is not in the output's own format, a mono one
+    /// for instance. The mixer converts for the output.
+    private func connect(_ format: AVAudioFormat) {
+        engine.stop()
+        engine.disconnectNodeOutput(node)
+        engine.disconnectNodeOutput(timePitch)
+        engine.connect(node, to: timePitch, format: format)
+        engine.connect(timePitch, to: engine.mainMixerNode, format: format)
+    }
+
     func load(_ url: URL) {
         stop()
         let access = url.startAccessingSecurityScopedResource()
@@ -43,15 +54,19 @@ import MusicDomain
             title = url.deletingPathExtension().lastPathComponent
             duration = Double(opened.length) / opened.processingFormat.sampleRate
             loopStart = 0; loopEnd = duration
-            engine.disconnectNodeOutput(node)
-            engine.connect(node, to: timePitch, format: opened.processingFormat)
+            connect(opened.processingFormat)
             error = nil
         } catch { self.error = NSLocalizedString("This file could not be read as audio.", comment: "Chord import") }
     }
 
     func play() {
         guard let file, loopEnd > loopStart else { return }
-        do { if !engine.isRunning { try engine.start() } } catch { self.error = error.localizedDescription; return }
+        do { if !engine.isRunning { try engine.start() } } catch {
+            // 84: a sentence with what to do, not the system's error number.
+            self.error = NSLocalizedString("Audio could not start. Check the audio route and retry.", comment: "Audio startup")
+            return
+        }
+        error = nil
         node.stop()
         scheduleLoop(file)
         node.play()
@@ -223,7 +238,6 @@ struct PracticePlayerView: View {
                     countBlock
                     Text(verbatim: StemsCopy.text("Speed, loop and key are for practice only: the song and exports don't change."))
                         .font(.caption).foregroundStyle(Color.muted)
-                    if let error = player.error { Text(verbatim: error).font(.caption).foregroundStyle(Color.record) }
                 }
                 .padding(StudioMetrics.standard)
             }
@@ -372,7 +386,7 @@ struct PracticePlayerView: View {
         VStack(alignment: .leading, spacing: StudioMetrics.tight) {
             SmallHeading(verbatim: StemsCopy.text("Speed"))
             Text(verbatim: "\(PracticeSpeed.percent(rate)) %").font(.title2.monospacedDigit().weight(.semibold))
-            Slider(value: Binding(get: { rate }, set: { value in setRate(value) }), in: PracticeSpeed.slowest...1, step: PracticeSpeed.step)
+            SteadySlider(Binding(get: { rate }, set: { value in setRate(value) }), in: PracticeSpeed.slowest...1, step: PracticeSpeed.step)
                 .accessibilityIdentifier("practice.speed")
                 .accessibilityValue(Text(verbatim: "\(PracticeSpeed.percent(rate)) %"))
             HStack(spacing: StudioMetrics.tight) {
@@ -455,21 +469,28 @@ struct PracticePlayerView: View {
 
     private func togglePlay() {
         if fileMode {
-            if player.playing { player.stop() } else { session.audio.stop(); player.play() }
+            // 84: the file has its own player; another app's music stops for it as it does for the song.
+            if player.playing { player.stop() } else { session.audio.stop(); session.audio.takeOutput(); player.play() }
             return
         }
         transport?.togglePlay()
     }
 
     private var playBar: some View {
-        Button { togglePlay() } label: {
-            Label(isPlaying ? NSLocalizedString("Stop", comment: "Transport") : StemsCopy.text("Play loop"), systemImage: isPlaying ? "stop.fill" : "play.fill")
-                .font(.headline).foregroundStyle(Color.ink)
-                .frame(maxWidth: .infinity, minHeight: StudioMetrics.actionHeight)
+        VStack(spacing: StudioMetrics.tight) {
+            // 84: a file that does not open or play says so above the button; at the end of the page the button hid it.
+            if let error = player.error {
+                LuzNotice(kind: .danger, text: LocalizedStringKey(error)).accessibilityIdentifier("practice.error")
+            }
+            Button { togglePlay() } label: {
+                Label(isPlaying ? NSLocalizedString("Stop", comment: "Transport") : StemsCopy.text("Play loop"), systemImage: isPlaying ? "stop.fill" : "play.fill")
+                    .font(.headline).foregroundStyle(Color.ink)
+                    .frame(maxWidth: .infinity, minHeight: StudioMetrics.actionHeight)
+            }
+            .luzFloatingAction(prominent: true)
+            .disabled(fileMode && player.duration <= 0)
+            .accessibilityIdentifier("practice.play")
         }
-        .luzFloatingAction(prominent: true)
-        .disabled(fileMode && player.duration <= 0)
-        .accessibilityIdentifier("practice.play")
         .padding(.horizontal, StudioMetrics.standard)
         .padding(.bottom, StudioMetrics.tight)
     }
@@ -729,9 +750,9 @@ struct PracticeFileOverview: View {
                 .accessibilityIdentifier("practice.wave")
             Text(verbatim: StemsCopy.format("Loop %@–%@", time(player.loopStart), time(player.loopEnd)))
                 .font(.caption.monospacedDigit()).foregroundStyle(Color.muted).accessibilityIdentifier("practice.loop.label")
-            Slider(value: Binding(get: { player.loopStart }, set: { value in player.loopStart = min(value, player.loopEnd - 0.5) }), in: 0...max(0.5, player.duration))
+            SteadySlider(Binding(get: { player.loopStart }, set: { value in player.loopStart = min(value, player.loopEnd - 0.5) }), in: 0...max(0.5, player.duration))
                 .accessibilityIdentifier("practice.loop.start")
-            Slider(value: Binding(get: { player.loopEnd }, set: { value in player.loopEnd = max(value, player.loopStart + 0.5) }), in: 0...max(0.5, player.duration))
+            SteadySlider(Binding(get: { player.loopEnd }, set: { value in player.loopEnd = max(value, player.loopStart + 0.5) }), in: 0...max(0.5, player.duration))
                 .accessibilityIdentifier("practice.loop.end")
         }
     }

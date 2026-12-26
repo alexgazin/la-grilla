@@ -101,7 +101,7 @@ struct DailyIdeaCard: View {
             Text(verbatim: "\(idea.bpm) BPM · " + Chord.roots[idea.keyRoot] + " " + NSLocalizedString(idea.minor ? "minor" : "major", comment: "Key mode"))
                 .font(.caption.monospacedDigit()).foregroundStyle(Color.muted)
             Button {
-                Task { await session.create(name: "", bpm: Double(idea.bpm), root: idea.keyRoot, minor: idea.minor, bars: 8); session.sheet = nil }
+                Task { await session.create(name: "", bpm: Double(idea.bpm), root: idea.keyRoot, minor: idea.minor, bars: 8, picked: [.key, .tempo]); session.sheet = nil }
             } label: { Text("Start this idea").frame(maxWidth: .infinity, minHeight: 44) }
                 .buttonStyle(StudioActionStyle(color: .mint, prominent: false)).accessibilityIdentifier("daily.start")
             if stats.projects > 0 {

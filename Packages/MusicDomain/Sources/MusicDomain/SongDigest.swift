@@ -30,6 +30,10 @@ public enum SongDigest {
             let names = project.scaleIntervals.map { roots[($0 + project.keyRoot) % 12] }.joined(separator: " ")
             key += " · Scale: \(roots[project.keyRoot]) \(kind.name) (\(scale.kind); notes \(names))"
             if let pitches = project.instrumentPitches { key += " · Handpan notes: " + pitches.map(pitchName).joined(separator: " ") }
+        } else if let scale = project.scale, scale.kind == "custom" {
+            let names = project.scaleIntervals.map { roots[($0 + project.keyRoot) % 12] }.joined(separator: " ")
+            key += " · Scale: the player's own handpan, ding \(roots[project.keyRoot]) (notes \(names))"
+            if let pitches = project.instrumentPitches { key += " · Handpan notes: " + pitches.map(pitchName).joined(separator: " ") }
         }
         lines.append(key)
         lines.append("Parts:")
@@ -116,7 +120,7 @@ public enum SongDigest {
             guard let low = bars.map(\.lowerBound).min(), let high = bars.map(\.upperBound).max() else { return [] }
             range = low...high
         }
-        let notes = Compiler.notes(project).filter { $0.track == track }
+        let notes = Compiler.written(project).filter { $0.track == track }
         return range.prefix(32).compactMap { bar in
             let inBar = notes.filter { $0.tick >= bar * barTicks && $0.tick < (bar + 1) * barTicks }
                 .map { NoteEvent(tick: $0.tick - bar * barTicks, duration: $0.duration, pitch: $0.pitch, velocity: $0.velocity) }

@@ -209,7 +209,7 @@ struct BackingSheet: View {
         session.edit { project in try BackingEditor.update([id], in: &project) { $0.feel = level == song ? nil : level } }
         guard session.project.revision != before, !session.audio.playing, !session.recording, !session.armed else { return }
         session.select(part)
-        session.setLoop(bars: max(1, part.length / barTicks), enabled: true)
+        session.setLoop(bars: max(1, part.length / barTicks), enabled: true, byHand: false)
         session.togglePlay()
     }
 
@@ -254,7 +254,7 @@ struct BackingSheet: View {
     private var listenButton: some View {
         Button {
             if session.audio.playing { session.togglePlay() }
-            else { session.select(part); session.setLoop(bars: max(1, part.length / barTicks), enabled: true); session.togglePlay() }
+            else { session.select(part); session.setLoop(bars: max(1, part.length / barTicks), enabled: true, byHand: false); session.togglePlay() }
         } label: { Image(systemName: session.audio.playing ? "stop.fill" : "play.fill") }
             .accessibilityLabel(LocalizedStringKey(session.audio.playing ? "Stop" : "Listen to this part")).accessibilityIdentifier("backing.listen")
     }
@@ -467,6 +467,8 @@ struct BackingSheet: View {
             StudioSegments(title: "Where", selection: $rhythmScope, options: rhythmScopes, identifier: "backing.scope")
             // 60: the drummer of this part or of the whole song.
             playerCard(.drums, wholeSong: rhythmScope == 2)
+            // 85: ghost notes, swing and the snare's place, for every part at once.
+            GrooveDisclosure(session: session)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     filterChip(LocalizedStringKey(String(format: NSLocalizedString("Fits %d BPM", comment: "Backing"), Int(session.project.bpm.rounded()))), on: fitsTempo, id: "backing.fits") { fitsTempo.toggle() }

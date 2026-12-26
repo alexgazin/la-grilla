@@ -6,6 +6,12 @@ public struct CompiledNote: Equatable, Sendable {
     /// 59: the note's bends and vibrato (`NoteEvent.expression`), carried through `PlaybackFeel` to
     /// the kernel's note curves and to MIDI bends. Nil for every note before 59.
     public var expression: NoteExpression? = nil
+    /// 85: how far the song's touch (`DrumTouch`) moved the note, in ticks. The feel looks for the grid at `tick - nudge`.
+    public var nudge = 0
+    /// 85: a quiet stroke of the drummer's hands (`DrumTouch.ghosts`): its loudness is final, no accent is laid on it.
+    public var isGhost = false
+    /// 85: the velocity a file for other programs carries, where it is not `velocity`: that one is chosen for this app's recordings.
+    public var fileVelocity: Int? = nil
 }
 public enum Compiler {
     public static let drumMap = [36,38,42,46,39,37,45,47,50,49,51,54,56,75,70,82]
@@ -15,8 +21,8 @@ public enum Compiler {
         let root=chord.bassPitchClass
         return (root==0 ? 36:24+root)+register*12
     }
-    /// 65 · The lowest note the derived bass plays: its catalog instrument's (E1 for most basses, A♯1
-    /// for the finger bass, whose recordings start there), E1 for the stand-in synth
+    /// 65 · The lowest note the derived bass plays: its catalog instrument's (E1 for most basses, A2
+    /// for the solo cello, whose recordings start there), E1 for the stand-in synth
     /// (`AudibleArrangement`); nil for a classic bass, which plays exactly as before.
     public static func bassFloor(_ track:Track)->Int? {
         if let entry=InstrumentCatalog.entry(track.studioSound),!entry.isKit{return entry.range.lowerBound}
@@ -27,6 +33,13 @@ public enum Compiler {
         var pitch=bassPitch(for:chord,register:register)
         if let floor,chord.rootBassPitch==nil{while pitch<floor && pitch+12<=127{pitch+=12}}
         return pitch
+    }
+    /// 85: the notes as they are written, without the song's drum touch: for what goes back into patterns and for comparing versions.
+    static func written(_ project: Project, range: Range<Int>? = nil) -> [CompiledNote] {
+        guard project.drumTouch != nil else { return notes(project, range: range) }
+        var plain = project
+        plain.drumTouch = nil
+        return notes(plain, range: range)
     }
     public static func notes(_ project: Project, range: Range<Int>? = nil) -> [CompiledNote] {
         let range = range ?? 0..<project.length
@@ -39,10 +52,13 @@ public enum Compiler {
         let shaped = project.sections.contains { !($0.backing?.isClassic ?? true) } || feelOn || !styles.isEmpty
         let bassIndex = project.tracks.firstIndex(where: {$0.role == .bass})
         // 65 · R: a bass line on a melody track (the track builder's) also keeps the voicings' bottom clear.
-        let hasBass = styles.isEmpty ? bassIndex != nil : InstrumentTargets.track(for: .bass, in: project) != nil
+        // 84: a bass that rests in every part ("no bass") leaves the chords their low root.
+        let hasBass = StyleBand.hasBass(project)
         let bassFeel = feelOn ? bassIndex.map { BackingFeel(song: project.feel, bpm: project.bpm, dice: FeelDice(track: project.tracks[$0].id), bass808: BackingFeel.is808(project.tracks[$0])) } : nil
         for (index, track) in project.tracks.enumerated() where track.role != .bass {
-            let chordFeel = feelOn && track.role == .harmony ? BackingFeel(song: project.feel, bpm: project.bpm, dice: FeelDice(track: track.id), hasBass: bassIndex != nil) : nil
+            // 84: locked chords keep the voicing they were locked with (`Track.overBass`).
+            let overBass = track.overBass ?? hasBass
+            let chordFeel = feelOn && track.role == .harmony ? BackingFeel(song: project.feel, bpm: project.bpm, dice: FeelDice(track: track.id), hasBass: track.overBass ?? (bassIndex != nil && hasBass)) : nil
             for clip in track.clips where clip.muted != true {
                 guard let pattern = project.patterns.first(where: {$0.id == clip.patternID}), pattern.length > 0 else { continue }
                 let ordered = track.role == .harmony && shaped ? pattern.chords.sorted { $0.tick < $1.tick } : pattern.chords
@@ -51,11 +67,10 @@ public enum Compiler {
                 // 65 · R: each chord in every voicing the parts ask for, voice-led across the pattern in
                 // the register of the chord track's instrument (one voicing per chord on every pass).
                 var styled: [ChordVoicing: [[Int]?]] = [:]
-                let entry = styles.isEmpty ? nil : InstrumentCatalog.entry(track.studioSound)
+                let entry = styles.isEmpty && !project.sections.contains { BackingVariety.variant($0.backing?.variety) != nil } ? nil : InstrumentCatalog.entry(track.studioSound)
                 let reach = entry?.range ?? 0...127
                 if track.role == .harmony, !styles.isEmpty {
-                    let register = VoiceLeading.register(for: entry, hasBass: hasBass)
-                    for style in styles { styled[style] = VoiceLeading.voicings(ordered.map(\.chord), style: style, register: register, scale: project.pitchClasses) }
+                    for style in styles { styled[style] = VoiceLeading.voicings(ordered.map(\.chord), style: style, for: entry, hasBass: overBass, scale: project.pitchClasses) }
                 }
                 for cycle in stride(from: -clip.offset, to: clip.length, by: pattern.length) {
                     if track.role == .harmony {
@@ -67,9 +82,13 @@ public enum Compiler {
                                 if voiced.indices.contains(position) { feel?.voicing = voiced[position] }
                                 let chordStyles = styled.compactMapValues { $0.indices.contains(position) ? $0[position] : nil }
                                 result += BackingRender.chordNotes(chord.chord, start: clip.start + start, end: clip.start + end, velocity: chord.velocity ?? 88, sections: project.sections, track: index, instrument: project.instrumentPitches, feel: feel,
-                                                                   styled: chordStyles, hasBass: hasBass, reach: reach)
+                                                                   styled: chordStyles, hasBass: overBass, reach: reach, strummed: entry == nil || PartArticulation.kind(of: track) == .strum)
                                 if let bass = bassIndex {
-                                    let next = ordered.count > 1 ? ordered[(position + 1) % ordered.count].chord : nil
+                                    var next = ordered.count > 1 ? ordered[(position + 1) % ordered.count].chord : nil
+                                    // 84: at the end of a part the bass leads into the part that follows, not back into this one.
+                                    if end == clip.length, BackingVariety.variant(BackingRender.section(at: clip.start + start, in: project.sections)?.backing?.variety) != nil,
+                                       let after = track.clips.first(where: { $0.muted != true && $0.start == clip.start + end }), let pattern = project.patterns.first(where: { $0.id == after.patternID }),
+                                       let first = pattern.chords.first(where: { $0.tick == after.offset }) { next = first.chord }
                                     result += BackingRender.bassNotes(chord.chord, next: next, start: clip.start + start, end: clip.start + end, project: project, track: bass, feel: bassFeel)
                                 }
                                 continue
@@ -108,6 +127,8 @@ public enum Compiler {
         if project.sections.contains(where: { !($0.backing?.restingTracks ?? []).isEmpty }) { result = StyleForms.applyRests(result, project: project) }
         // 57: fills, stops and crashes at the ends of parts.
         if project.sections.contains(where: { $0.transition != nil }) { result = TransitionRender.apply(result, project: project) }
+        // 85: the drums' touch last, over everything the drums and the band play: ghosts, swing, the snare's place.
+        if project.drumTouch != nil { result = DrumTouchPlayer.apply(result, project: project) }
         // I22: a section in another key moves its pitched notes (drums keep their pads).
         let shifted = project.sections.contains { ($0.transpose ?? 0) != 0 }
         if shifted {
@@ -119,8 +140,10 @@ public enum Compiler {
             }
         }
         return result.compactMap { note in
+            // 85: a stroke moved ahead of its beat belongs to that beat: it is not lost at the range's start, nor heard at the end before it.
+            if note.nudge < 0, note.tick - note.nudge >= range.upperBound { return nil }
             let start = max(note.tick, range.lowerBound); let end = min(note.tick + note.duration, range.upperBound)
-            guard end > start else { return nil }; var n = note; n.tick = start - range.lowerBound; n.duration = end-start; n.cropExpression(by: start - note.tick); return n
+            guard end > start else { return nil }; var n = note; n.tick = start - range.lowerBound; n.duration = end-start; if n.nudge != 0 { n.nudge += start - note.tick }; n.cropExpression(by: start - note.tick); return n
         }.sorted { $0.tick == $1.tick ? $0.pitch < $1.pitch : $0.tick < $1.tick }
     }
 }
@@ -201,9 +224,9 @@ public enum MIDIExporter {
         guard notes.allSatisfy({$0.tick>=0 && $0.tick<duration && $0.duration>0 && $0.duration<=duration-$0.tick && (0...127).contains($0.pitch) && (1...127).contains($0.velocity) && project.tracks.indices.contains($0.track)}),markers.allSatisfy({(0...duration).contains($0.tick) && $0.text.utf8.count<=512}),controls.allSatisfy({(0...duration).contains($0.tick) && project.tracks.indices.contains($0.track) && (0...127).contains($0.number) && (0...127).contains($0.value)})else{throw MusicError.invalidProject}
         let tempo = Int((60_000_000 / project.bpm).rounded())
         func meta(_ type: UInt8, _ bytes: [UInt8]) -> [UInt8] { [0xff,type] + vlq(bytes.count) + bytes }
-        // Circle-of-fifths signature counts: C, Db, D, Eb, E, F, F#, G, Ab, A, Bb, B.
-        let majorFifths = [0,7,2,-3,4,-1,6,1,-4,3,-2,5]
-        let minorFifths = [-3,4,-1,-6,1,-4,3,-2,-7,0,-5,2]
+        // Circle-of-fifths signature counts for the spelling the app writes (MusicalNotation): major C, Db, D, Eb, E, F, F#, G, Ab, A, Bb, B; minor C, C#, D, Eb, E, F, F#, G, G#, A, Bb, B.
+        let majorFifths = [0,-5,2,-3,4,-1,6,1,-4,3,-2,5]
+        let minorFifths = [-3,4,-1,-6,1,-4,3,-2,5,0,-5,2]
         let fifths = project.minor ? minorFifths[project.keyRoot] : majorFifths[project.keyRoot]
         var conductor = [Event(tick: 0, priority: 0, bytes: meta(3, Array(project.name.utf8))), Event(tick: 0, priority: 1, bytes: meta(0x51, [UInt8((tempo>>16)&255),UInt8((tempo>>8)&255),UInt8(tempo&255)])), Event(tick: 0, priority: 2, bytes: meta(0x58,[4,2,24,8])), Event(tick: 0, priority: 3, bytes: meta(0x59,[UInt8(bitPattern: Int8(fifths)),project.minor ? 1 : 0]))]
         for marker in markers {conductor.append(Event(tick:marker.tick,priority:4,bytes:meta(6,Array(marker.text.utf8))))}
@@ -225,7 +248,7 @@ public enum MIDIExporter {
             for (index,n) in notes.enumerated() where n.track == i {
                 let noteChannel = noteChannels[index] ?? channel
                 if let lyric = n.lyric, !lyric.isEmpty { events.append(Event(tick: n.tick, priority: 1, bytes: meta(5, Array(lyric.utf8.prefix(64))))) }
-                events.append(Event(tick: n.tick, priority: 2, bytes: [UInt8(0x90|noteChannel),UInt8(n.pitch),UInt8(n.velocity)]))
+                events.append(Event(tick: n.tick, priority: 2, bytes: [UInt8(0x90|noteChannel),UInt8(n.pitch),UInt8(min(127,max(1,n.fileVelocity ?? n.velocity)))]))
                 events.append(Event(tick: n.tick+n.duration, priority: 0, bytes: [UInt8(0x80|noteChannel),UInt8(n.pitch),0]))
             }
             result.append(chunk(events))

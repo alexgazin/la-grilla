@@ -53,7 +53,8 @@ struct WholeSongTests {
                 let run = try WholeSongPipeline.run(brief, mode: .fixture)
                 let draft = try #require(run.draft)
                 #expect(run.isReady && run.steps == WholeSongStep.allCases, "\(genre): every step ran")
-                #expect(draft.repairs.isEmpty, "\(genre): no repairs: \(draft.repairs)")
+                // 84: the quiet background nobody asked for is named in the notes; nothing else is.
+                #expect(draft.repairs == draft.project.tracks.filter(Texture.isBed).map(Texture.note(for:)), "\(genre): no repairs: \(draft.repairs)")
                 #expect(draft.fit.isEmpty, "\(genre): every fixture line fits its phrase")
                 #expect(draft.project.sections.count == 6 && draft.project.length <= 64 * barTicks)
                 #expect(draft.project.sections.allSatisfy { $0.backing?.players != nil }, "Whole song turns the session players on")

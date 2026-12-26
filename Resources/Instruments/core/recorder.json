@@ -138,7 +138,10 @@
   "worstErrorDB": -31.7,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "95728c8e55a2211fddd7c1fa5ae872540efd79af2f2e73bec6d7cb36870b8564"
+  }
  },
  "zones": [
   {
@@ -154,7 +157,8 @@
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/Sustain/AltRecorder_Sus_F3_rr1_Main.wav",
    "sourceSha256": "9cbe89054b204a78d353b3c05495d79ab5e0273a023abe005aad49b38133b085",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 68,
@@ -169,7 +173,8 @@
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/Sustain/AltRecorder_Sus_G#3_rr1_Main.wav",
    "sourceSha256": "9132b4c5b8bc6d8ce8cdc85b93f4a8bbf5e8a27676b4ecea7028a91751ba0310",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 72,
@@ -180,11 +185,12 @@
    "frames": 40123,
    "loopStart": 14252,
    "loopEnd": 40123,
-   "tuneCents": 4.57,
+   "tuneCents": -3.0,
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/Sustain/AltRecorder_Sus_C4_rr1_Main.wav",
    "sourceSha256": "aaa4f42f850758a034db08cd42641f85adcb30a99db2fe790db03325c7f78b29",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 74,
@@ -195,11 +201,12 @@
    "frames": 38963,
    "loopStart": 18572,
    "loopEnd": 38963,
-   "tuneCents": 6.09,
+   "tuneCents": -1.0,
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/Sustain/AltRecorder_Sus_D4_rr1_Main.wav",
    "sourceSha256": "a6e2944f433b427574a3c7078ebae2a39991a74f5906f2dead3a35b11262f0a4",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 78,
@@ -210,11 +217,12 @@
    "frames": 40471,
    "loopStart": 26908,
    "loopEnd": 40471,
-   "tuneCents": -9.61,
+   "tuneCents": -5.0,
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/Sustain/AltRecorder_Sus_F#4_rr1_Main.wav",
    "sourceSha256": "c06e6de1961371bdaec39bf63c32eff13e4405872e25f6ee60fdbb7a9592d7ad",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 80,
@@ -225,11 +233,12 @@
    "frames": 38383,
    "loopStart": 26640,
    "loopEnd": 38383,
-   "tuneCents": -3.13,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/Sustain/AltRecorder_Sus_G#4_rr1_Main.wav",
    "sourceSha256": "e602ff3de3cfabe6c23edc23eb93378bb34f7ff2eaabd13ffdb55db2ace8b888",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 84,
@@ -240,11 +249,12 @@
    "frames": 40123,
    "loopStart": 19928,
    "loopEnd": 40123,
-   "tuneCents": 0.0,
+   "tuneCents": -3.0,
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/Sustain/AltRecorder_Sus_C5_rr1_Main.wav",
    "sourceSha256": "cfc9e251d2ad1f2febf20f7d08e732a8ffa596122840f172f5ffd1fc72b4c81b",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 86,
@@ -255,11 +265,12 @@
    "frames": 35947,
    "loopStart": 21620,
    "loopEnd": 35947,
-   "tuneCents": -7.0,
+   "tuneCents": -2.0,
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/Sustain/AltRecorder_Sus_D5_rr1_Main.wav",
    "sourceSha256": "8f01762923e63e44a11aeccf2dc15692eadae7e3f57d40f4deecb65bc6341c81",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 88,
@@ -274,7 +285,8 @@
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Baroque Alto Recorder/Sustain/AltRecorder_Sus_E5_rr1_Main.wav",
    "sourceSha256": "8018db6c7cdbd7d85511d9d3a010a9ed8b9b06f4aa69f747c516cd288d6f9152",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   }
  ]
 }

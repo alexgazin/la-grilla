@@ -72,7 +72,7 @@ public enum StyleHarmony {
     /// The family a request's words name (English or Russian), else the family of the genre they
     /// point to, else nil.
     public static func family(for text: String) -> Family? {
-        let words = RulesBackingComposer.genreWords(text)
+        let words = RulesBackingComposer.positiveGenreWords(text)
         guard !words.isEmpty else { return nil }
         for (family, keys) in styleWords where keys.contains(where: { includes(words, key: $0) }) { return family }
         return RulesBackingComposer.genre(for: text).map(family(for:))
@@ -317,20 +317,22 @@ public enum StyleHarmony {
         (.reggae, ["reggae", "регги", "рэгги", "ska", "ска", "dub", "даб", "dancehall", "дэнсхолл", "rocksteady"]),
         (.blues, ["blues", "блюз", "boogie", "буги"]),
         (.lofi, ["lofi", "lo fi", "лофи", "лоуфай", "лоу фай", "chillhop", "чиллхоп", "chill", "чилл", "чил"]),
-        (.jazz, ["jazz", "джаз", "swing", "свинг", "bebop", "бибоп", "бебоп"]),
+        (.jazz, ["jazz", "джаз", "swing", "свинг", "bebop", "бибоп", "бебоп", "эстрадный оркестр"]),
         (.funk, ["funk", "фанк", "disco", "диско", "afrobeat", "афробит"]),
         (.synthwave, ["synthwave", "синтвейв", "retrowave", "ретровейв", "outrun", "vaporwave", "вейпорвейв", "synthpop", "синтипоп", "80s", "80 х", "восьмидесят"]),
         (.hipHop, ["hip hop", "хип хоп", "хипхоп", "rap", "рэп", "trap", "трэп", "треп", "drill", "дрилл", "boom bap", "бум бэп", "phonk", "фонк", "grime"]),
         (.electronic, ["house", "хаус", "techno", "техно", "trance", "транс", "edm", "eurodance", "евродэнс", "garage", "гараж", "dnb", "drum and bass",
                        "драм н бейс", "драм энд бейс", "dubstep", "дабстеп", "electro", "электро", "club", "клуб", "dance", "танц"]),
         (.latin, ["latin", "латин", "salsa", "сальса", "reggaeton", "реггетон", "cumbia", "кумбия", "bachata", "бачата", "tango", "танго"]),
-        (.cinematic, ["cinematic", "кинематограф", "film", "фильм", "кино", "epic", "эпик", "эпич", "orchestral", "оркестр", "trailer", "трейлер",
+        (.cinematic, ["cinematic", "кинематограф", "film", "фильм", "кино", "epic", "эпик", "эпич", "orchestral", "оркестров", "trailer", "трейлер",
                       "soundtrack", "саундтрек"]),
-        (.ambient, ["ambient", "эмбиент", "эмбиэнт", "drone", "дроун", "meditat", "медитат", "медитац", "handpan", "хэндпан", "хендпан", "ханг", "hang", "new age",
+        (.ambient, ["ambient", "эмбиент", "эмбиэнт", "drone", "дроун", "meditat", "медитат", "медитац", "handpan", "hand pan", "хэндпан", "хендпан", "хэнд пан", "ханг", "hang", "hangdrum", "new age",
                     "нью эйдж", "space", "космич", "yoga", "йога", "relax", "релакс"]),
         (.folk, ["folk", "фолк", "country", "кантри", "bluegrass", "блюграсс", "acoustic", "акуст", "celtic", "кельт", "irish", "ирланд"]),
         (.rock, ["rock", "рок", "punk", "панк", "metal", "метал", "grunge", "гранж", "alternative", "альтернатив"]),
         (.pop, ["pop", "поп", "попс", "ballad", "баллад"]),
+        // 84: beside a named style an orchestra leaves it its chords and its drums («рок с оркестром»); alone it is its own music.
+        (.cinematic, ["orchestra", "оркестр", "symphon", "симфон", "brass band", "wind band", "marching band", "military band", "брасс бэнд"]),
     ]
 
     /// Keys only a whole word matches ("skate" is no ska, «сказка» no ska, «трансформер» no trance).
@@ -421,6 +423,10 @@ public enum StyleHarmony {
             "m| i7*4 iv7*2 i7*2 bVI7 V7 i7 V7 | i7 iv7 i7*2 iv7*2 i7*2 bVI7 V7#9 i7 V7#9 | iv7*2 i7*2 bVI7*2 V7*2",
             "m| i7*2 iv7*2 i7 V7 i7 V7 | i7 iv7 i7 i7 bVI7 V7 i7 V7 | bVI7*2 V7*2 iv7 iv7 bVI7 V7",
             "m| i9*4 iv9*2 i9*2 bVI9 V7#9 i9 V7#9 | i9 iv9 i9*2 iv9*2 i9 bIII7 iih7 V7#9 i9 V7#9 | bVI9*2 V7#9*2 iv9*2 V7#9*2",
+            "m| i7 iv7 i7*2 iv7*2 i7*2 iih7 V7 i7 V7 | i7*4 iv7*2 i7*2 V7 iv7 i7 V7 | iv7*2 bIII7*2 iih7*2 V7*2",
+            "m| i7*2 i7*2 iv7*2 i7*2 V7 iv7 i7*2 | i7 iv7 i7 i7 iv7*2 i7 bVI7 iih7 V7 i7 V7 | bVI7*2 i7*2 iih7*2 V7*2",
+            "m| i6*4 iv7*2 i6*2 bVI7 V7 i6 V7 | i6 V7 i6*2 iv7 bVII7 i6*2 bVI7 V7 i6 V7 | iv7*2 i6*2 bVI7*2 V7*2",
+            "m| i7 V7 i7 i7 iv7 iv7 i7 V7 | iv7*2 i7*2 bVI7 V7 i7 V7 | bIII7*2 bVI7*2 iih7 V7 i7 V7",
         ]),
         .funk: (("IV9 V9", "iv9 V7#9"), [
             "M| I9*4 | IV9*2 I9*2 | bVII9*2 IV9*2",
@@ -540,10 +546,19 @@ public enum StyleHarmony {
             "M| I IV V7 IV | I IV V7 V7 | ii V7 I I",
             "M| I V7 V7 I | IV I V7 I | vi ii V7 V7",
             "M| ii7 V7 Imaj7 Imaj7 | IV V7 iii vi | ii V7 I I",
+            "M| I vi ii V7 | IV V7 I I | vi iii IV V7",
+            "M| IV I V7 I | I IV V7 I | iii vi ii V7",
+            "M| I I IV V7 | vi ii V7 I | IV iv I V7",
+            "M| Imaj7 vi7 ii7 V7 | IVmaj7 V7 iii7 vi7 | ii7 V7 Imaj7 VI7",
+            "M| I ii V7 I | IV V7 vi vi | bVII IV I V7",
             "m| i bVI bIII bVII | bVI bVII i i | iv bVII bIII V7",
             "m| i iv V7 i | i iv bVII bIII | bVI V7 i i",
             "m| iv V7 i i | bVI bVII i i | iih7 V7 i V7",
             "m| i7 iv7 i7 iv7 | bVII7 bIIImaj7 bVImaj7 V7 | iih7 V7b9 i7 i7",
+            "m| i V7 V7 i | iv i V7 i | bVI bIII iih7 V7",
+            "m| i bVII bVI V7 | iv bVII bIII bVI | iih7 V7 i i",
+            "m| i iv i V7 | bVI iv V7 i | bIII bVII iv V7",
+            "m| i6 iih7 V7 i6 | iv6 i6 iih7 V7 | bVI7 V7 i6 i6",
         ]),
         .folk: (("IV V", "bVI bVII"), [
             "M| I IV I V | IV I V I | vi IV I V",
@@ -561,6 +576,11 @@ public enum StyleHarmony {
             "M| I bVI bVII I | IV bVI I I | vi IV bVII V",
             "M| I iii IV iv | I V vi IV | bVI bVII I I",
             "M| I V vi iii | IV I IV V | bVI bIII bVII IV",
+            "M| Iadd9 V vi IV | IV V iii vi | ii IV bVI bVII",
+            "M| I IV vi V | bVI bVII I I | iv I iv V",
+            "M| I bIII IV I | bVI bIII bVII V | vi iii IV V",
+            "M| vi IV I V | I V IV iv | ii vi IV V",
+            "M| I II IV I | bVI IV I V | vi II IV V",
             "m| i bVI bIII bVII | iv bVI i bVII | bVI bVII bIII bIII",
             "m| i*2 bVI*2 | bIII*2 bVII*2 | iv*2 bVI*2",
             "m| i bVI iv V | bVI bVII i i | bII bII bVI V",

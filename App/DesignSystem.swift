@@ -181,16 +181,18 @@ struct LuzArtTile<S: Shape>: View {
     var side: CGFloat = 56
 
     var body: some View {
-        Group {
-            if UIImage(named: asset) != nil {
-                Image(asset).resizable().scaledToFill()
-            } else {
-                Color.raised.overlay { Image(systemName: symbol).font(.title3.weight(.bold)).foregroundStyle(Color.muted) }
+        // 84 · The plate takes the touches and the picture none: a wide picture reached past the tile unseen.
+        Color.raised
+            .overlay {
+                if UIImage(named: asset) != nil {
+                    Image(asset).resizable().scaledToFill().allowsHitTesting(false)
+                } else {
+                    Image(systemName: symbol).font(.title3.weight(.bold)).foregroundStyle(Color.muted)
+                }
             }
-        }
-        .frame(width: side, height: side)
-        .clipShape(shape)
-        .accessibilityHidden(true)
+            .frame(width: side, height: side)
+            .clipShape(shape)
+            .accessibilityHidden(true)
     }
 }
 

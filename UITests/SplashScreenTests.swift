@@ -7,7 +7,7 @@ final class SplashScreenTests: XCTestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
-        executionTimeAllowance = 120
+        executionTimeAllowance = 240
     }
 
     @MainActor func testBrandedLoadingPreviewAndRealStartupPreserveOnboarding() throws {
@@ -24,7 +24,7 @@ final class SplashScreenTests: XCTestCase {
         for variant in variants {
             app.launchArguments = arguments(store: store, appearance: variant.appearance, language: variant.language)
                 + ["--splash-preview"] + variant.flags
-            app.launch()
+            app.keepLogQuiet(); app.launch()
             let status = app.staticTexts["splash.status"]
             XCTAssertTrue(status.waitForExistence(timeout: 15))
             let frame = try settledPreview(in: app, appearance: variant.appearance,
@@ -55,7 +55,7 @@ final class SplashScreenTests: XCTestCase {
         // Remove the preview flag and go through the real readiness/onboarding
         // route. The same actual UUID-scoped ProjectStore is reopened.
         app.launchArguments = arguments(store: store, appearance: "dark", language: "en") + ["--show-welcome"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.staticTexts["welcome.title"].waitForExistence(timeout: 15))
         app.buttons["welcome.skip"].tap()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 10))
@@ -63,7 +63,7 @@ final class SplashScreenTests: XCTestCase {
         app.terminate()
 
         app.launchArguments = arguments(store: store, appearance: "dark", language: "en") + ["--respect-welcome"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         let transport = app.buttons["perform.transport"]
         XCTAssertTrue(transport.waitForExistence(timeout: 15))
         XCTAssertFalse(app.staticTexts["welcome.title"].waitForExistence(timeout: 2))
@@ -106,7 +106,7 @@ final class SplashScreenTests: XCTestCase {
     @MainActor private func settledPreview(in app: XCUIApplication, appearance: String,
                                           largeType: Bool, reduceMotionRequired: Bool) throws -> XCUIScreenshot {
         let status = app.staticTexts["splash.status"]
-        let deadline = Date().addingTimeInterval(8)
+        let deadline = Date().addingTimeInterval(8 * Host.pace)
         var consecutive = 0
         while Date() < deadline {
             if let state = try? previewState(status), state.qaPreview, state.bootstrapReady,

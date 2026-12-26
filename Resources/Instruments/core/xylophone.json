@@ -216,7 +216,10 @@
   "worstErrorDB": -21.4,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "6e8935f614041676b92bc7845179924ff4a1918bb8e64e4ad4a0000ce641446c"
+  }
  },
  "zones": [
   {
@@ -228,11 +231,12 @@
    "frames": 24480,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -12.0,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Xylophone/Medium Mallets/Xylo_Medium_G3_pp_01_far.wav",
    "sourceSha256": "71aed638f20118b13a1e0e282cc77b51fa45c63ab83f08142d6f258521adc581",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 67,
@@ -243,11 +247,12 @@
    "frames": 28800,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -5.72,
+   "tuneCents": -13.3,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Xylophone/Medium Mallets/Xylo_Medium_G3_ff_01_far.wav",
    "sourceSha256": "7fd42d4a659886367b7a54275e4050328385294e680de33eba5ee0007e53eb7c",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 72,
@@ -258,11 +263,12 @@
    "frames": 24480,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -9.35,
+   "tuneCents": -12.7,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Xylophone/Medium Mallets/Xylo_Medium_C4_pp_01_far.wav",
    "sourceSha256": "bea188b7a606c5e75ce78fb5d2b81643899caa7634e9b44afe326257261bb7ec",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 72,
@@ -273,11 +279,12 @@
    "frames": 28800,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -5.64,
+   "tuneCents": -12.4,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Xylophone/Medium Mallets/Xylo_Medium_C4_ff_01_far.wav",
    "sourceSha256": "ef8650516f0734369c5f409f726315db13544e508f59cb82cf46f4206c10518d",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 79,
@@ -288,11 +295,12 @@
    "frames": 24480,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -14.61,
+   "tuneCents": -13.4,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Xylophone/Medium Mallets/Xylo_Medium_G4_pp_01_far.wav",
    "sourceSha256": "32157b9952f62c45db97546734e2a31069de29397702694cb1f6664b231803df",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 79,
@@ -303,11 +311,12 @@
    "frames": 28800,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -17.04,
+   "tuneCents": -14.0,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Xylophone/Medium Mallets/Xylo_Medium_G4_ff_01_far.wav",
    "sourceSha256": "f7e72d629db9b1f7d37b050cc1abf18bbde9629d616c91647d7abe5d7fb249b8",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 84,
@@ -318,11 +327,12 @@
    "frames": 24480,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -16.03,
+   "tuneCents": -15.0,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Xylophone/Medium Mallets/Xylo_Medium_C5_pp_01_far.wav",
    "sourceSha256": "cd9c4e1400e26d1e69806989b1b69b8d49f93466cca7c26dc370bfabcbf031f5",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 84,
@@ -333,11 +343,12 @@
    "frames": 28800,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -15.49,
+   "tuneCents": -15.5,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Xylophone/Medium Mallets/Xylo_Medium_C5_ff_01_far.wav",
    "sourceSha256": "b2ceeb64877d9975afbdf2fafb8892c416ac760c63bb2bc544007ef2331d35fd",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 91,
@@ -348,11 +359,12 @@
    "frames": 24085,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -17.38,
+   "tuneCents": -16.0,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Xylophone/Medium Mallets/Xylo_Medium_G5_pp_01_far.wav",
    "sourceSha256": "74c7cf3c4ddba750a89ca168cb748aec24229ff5154bc212ce1fb6d424697814",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 91,
@@ -363,11 +375,12 @@
    "frames": 22560,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -16.0,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Xylophone/Medium Mallets/Xylo_Medium_G5_ff_01_far.wav",
    "sourceSha256": "d5b45edd0c164356c0425b663b9307bbb77a647ba7554423c6a8aa455ac8b2b3",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 96,
@@ -378,11 +391,12 @@
    "frames": 18470,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -20.25,
+   "tuneCents": -16.0,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Xylophone/Medium Mallets/Xylo_Medium_C6_pp_01_far.wav",
    "sourceSha256": "cd255a44972d733dd8d21a0244297e1ff1ca0482a828474923a25ddadd695c45",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 96,
@@ -393,11 +407,12 @@
    "frames": 18797,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -19.83,
+   "tuneCents": -16.0,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Xylophone/Medium Mallets/Xylo_Medium_C6_ff_01_far.wav",
    "sourceSha256": "183d04381c44705f65c3750383f28695f4b2576311ace8fdbe567134f416ff27",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 103,
@@ -408,11 +423,12 @@
    "frames": 12535,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -27.49,
+   "tuneCents": -18.0,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Xylophone/Medium Mallets/Xylo_Medium_G6_pp_01_far.wav",
    "sourceSha256": "cf9d1796ab4a2cb182d1325af53e4090d77970d2d552cb448be13b97ee6e5bbf",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 103,
@@ -423,11 +439,12 @@
    "frames": 16411,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -27.85,
+   "tuneCents": -19.0,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Xylophone/Medium Mallets/Xylo_Medium_G6_ff_01_far.wav",
    "sourceSha256": "8d46e7cb1d2f61f466458f042bd20ce6086802a2396cfc1dab13a5d72232d8bf",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 108,
@@ -438,11 +455,12 @@
    "frames": 14973,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -24.1,
+   "tuneCents": -16.0,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Xylophone/Medium Mallets/Xylo_Medium_C7_pp_01_far.wav",
    "sourceSha256": "158cad742278f85a1e76b2fc6abc5a6415fd8427c380eb896b8c1cac54fea31e",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 108,
@@ -453,11 +471,12 @@
    "frames": 13929,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -26.52,
+   "tuneCents": -16.0,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Xylophone/Medium Mallets/Xylo_Medium_C7_ff_01_far.wav",
    "sourceSha256": "f922a9ca996341c3cd6d54d3f3c569812e5c4c3325b1bb19de503b113b9a9197",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   }
  ]
 }

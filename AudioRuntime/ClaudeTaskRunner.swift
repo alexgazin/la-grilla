@@ -50,11 +50,15 @@ final class ClaudeActivity: @unchecked Sendable {
     func begin(_ task: String) -> UUID {
         let token = UUID()
         lock.lock(); value = Current(task: task, started: Date(), token: token); lock.unlock()
+        keepScreenOn()
         return token
     }
     func end(_ token: UUID) {
         lock.lock(); if value?.token == token { value = nil }; lock.unlock()
+        keepScreenOn()
     }
+    /// 84: the screen does not lock while somebody waits for an answer (a locked phone cuts the connection).
+    private func keepScreenOn() { Task { @MainActor in ScreenAwake.hold(.claude, self.current != nil) } }
 }
 
 /// 57 · Requests and spend per day, kept on the device (Settings shows today and this month).

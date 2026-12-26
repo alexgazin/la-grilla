@@ -47,7 +47,7 @@ struct ExportTierTests {
     @Test func waitIsOfferedOnlyWhileAPackIsUnderWay() throws {
         try InstrumentFixtures.with {
             let project = try Self.song()
-            let states: [String: PackState] = ["P07": .downloading(fraction: 0.5), "P16": .installing(done: 1, total: 2), "P11": .installed(version: 1)]
+            let states: [String: PackState] = ["P07": .downloading(fraction: 0.5), "P16": .installing(done: 1, total: 2), "P11": .installed(version: 5)]
             let availability = InstrumentAvailability(states: states, downloadBytes: ["P07": 1, "P16": 2], streaming: true)
             let notice = ExportTier.plan(project, availability: availability)
             #expect(notice.tiers[project.tracks[3].id] == .full, "An installed pack streams the full version")
@@ -63,7 +63,7 @@ struct ExportTierTests {
     @Test func installedAndStreamingMeansFullAndNoNotice() throws {
         try InstrumentFixtures.with {
             let project = try Self.song()
-            let states: [String: PackState] = ["P07": .installed(version: 1), "P16": .updateAvailable(installed: 1, latest: 2), "P11": .installed(version: 1)]
+            let states: [String: PackState] = ["P07": .installed(version: 1), "P16": .updateAvailable(installed: 2, latest: 3), "P11": .installed(version: 5)]
             let notice = ExportTier.plan(project, availability: InstrumentAvailability(states: states, streaming: true))
             #expect(!notice.isNeeded && Set(notice.tiers.values) == [.full])
             // Installed but no stream engine (or too little memory): core, and downloading cannot help.

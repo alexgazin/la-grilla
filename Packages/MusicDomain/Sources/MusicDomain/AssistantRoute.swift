@@ -37,9 +37,17 @@ public enum AssistantRoute: Equatable, Sendable {
         }
         // 2. Transpose, an exact command of its own.
         if let semitones = transposition(request) { return .transpose(semitones) }
-        // 3. An edit the parser on this iPhone fully understands (or asks which part).
+        // 3. An edit the parser on this iPhone fully understands (or asks which part). 84: a new song described in words the parser
+        // knows too ("an indie rock track with a catchy hook") is none.
         let section = selectedSectionID ?? project.sections.first?.id
-        if SongEditParser.intent(request, project: project) == .edit {
+        let asked = AssistantRequest(request), new = asked.isNewSong
+        // 85: "add ghost notes", «снейр с оттяжкой»: how the whole song's drums are played (`DrumTouch`), understood on this iPhone. The words for
+        // one part stay an edit of its strokes, and so does "more swing" alone, unless the song plays with a swing of its own: that one is heard.
+        let touch = DrumTouchWords(request)
+        // «Свинг на гоустах и хэте» names no new song, though "swing" is a kind of music too.
+        let swings = new && touch.isWhole && touch.swing != nil && !AssistantRequest(["swing", "свинг"].reduce(request.lowercased()) { $0.replacingOccurrences(of: $1, with: "") }).isNewSong
+        if !new || swings, touch.isWhole, touch.ghosts != nil || touch.movesSnare || touch.swing == .straight || project.drumTouch?.swing != nil, namedSections(request, project: project).isEmpty { return .claudeMix }
+        if !new, SongEditParser.intent(request, project: project) == .edit {
             let plan = SongEditParser.plan(request, project: project, selectedSectionID: section)
             if plan.needsClarification && plan.problems.isEmpty { return .localEdit }
             // 65: a plan that changes nothing you can hear (the drums of a bar that only plays a fill)
@@ -52,9 +60,12 @@ public enum AssistantRoute: Equatable, Sendable {
         // 4. The Assistant's own commands: tempo, key, chords, jazz up, a sketch.
         if let section, commandWorks(request, project: project, sectionID: section) { return .command }
         // 5. Words for Claude.
-        if isNewSong(request) { return .composer }
+        // 84: over a song with nothing in it, words that describe music are the new song («грустное пианино, дождь за окном»). "Add strings" stays an edit.
+        let blank = !project.patterns.contains { !$0.chords.isEmpty || !$0.drums.isEmpty || !($0.notes ?? []).isEmpty } && (project.audioTracks ?? []).isEmpty
+        let described = blank && asked.describesASong
+        if new || (described && asked.noun != nil) { return .composer }
         if isMixOnly(request, project: project) { return .claudeMix }
-        return .claudeEdit(bars(for: request, project: project, selectedSectionID: section))
+        return described ? .composer : .claudeEdit(bars(for: request, project: project, selectedSectionID: section))
     }
 
     // MARK: Exact commands
@@ -94,23 +105,8 @@ public enum AssistantRoute: Equatable, Sendable {
         words.contains { word in stems.contains { stem in word.hasPrefix(stem) } }
     }
 
-    static let creationVerbs = ["create", "compose", "write", "generate", "сочини", "напиши", "создай", "сгенерируй", "придумай", "сочинить", "написать", "создать"]
-    static let makeVerbs = ["make", "сделай", "сделать"]
-    static let songNouns = ["song", "track", "tune", "beat", "instrumental", "groove", "composition", "form",
-                            "песн", "трек", "бит", "композици", "инструментал", "грув", "форм"]
-    static let newPhrases = ["new song", "new track", "from scratch", "новую песню", "новая песня", "новый трек", "новую композицию", "с нуля", "в стиле", "in the style"]
-
-    /// A request for new music: «сочини трек в стиле лоу-фай», "write a song: verse–chorus".
-    public static func isNewSong(_ text: String) -> Bool {
-        let lower = text.lowercased().replacingOccurrences(of: "ё", with: "е")
-        let list = words(text)
-        guard let first = list.first else { return false }
-        let noun = has(list, songNouns), genre = RulesBackingComposer.genre(for: text) != nil
-        if creationVerbs.contains(where: { verb in first.hasPrefix(verb) }) { return noun || genre }
-        let phrase = newPhrases.contains { candidate in lower.contains(candidate) }
-        if makeVerbs.contains(first) { return phrase || (noun && list.count > 1 && ["a", "an"].contains(list[1])) }
-        return phrase && noun
-    }
+    /// A request for new music: «сочини трек в стиле лоу-фай», "write a song: verse–chorus" (`AssistantRequest` reads the words).
+    public static func isNewSong(_ text: String) -> Bool { AssistantRequest(text).isNewSong }
 
     static let mixStems = ["mix", "микс", "свед", "мастер", "master", "громкост", "volume", "loudness", "панорам", "panning", "эквал", "компресс", "compress", "reverb", "реверб", "лимитер", "limiter"]
 

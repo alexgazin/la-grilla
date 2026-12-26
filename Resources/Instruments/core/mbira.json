@@ -182,7 +182,10 @@
   "worstErrorDB": -25.7,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "85b17fd4971b287b17a5def2e4cee3aad4f0907a8da5a43691bce7a696072ff0"
+  }
  },
  "zones": [
   {
@@ -194,11 +197,12 @@
    "frames": 51200,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 12.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Mbira Mavembe (Gandanga), Zimbabwe, Low G/Mbira5_Normal_MainSpirit_A#1_k12_vl2_rr1.wav",
    "sourceSha256": "ae487ea312cc093183fc4e065eac04adc1a015b90c13939bbeb5c9e829226ac1",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 48,
@@ -209,11 +213,12 @@
    "frames": 51200,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 21.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Mbira Mavembe (Gandanga), Zimbabwe, Low G/Mbira5_Normal_MainSpirit_C2_k10_vl2_rr1.wav",
    "sourceSha256": "af79c9e501ffc7ffec5ceee724fd6925cab040d925b0b09050765e52441b2184",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 51,
@@ -224,11 +229,12 @@
    "frames": 51200,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 12.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Mbira Mavembe (Gandanga), Zimbabwe, Low G/Mbira5_Normal_MainSpirit_D#2_k6_vl2_rr1.wav",
    "sourceSha256": "61954fec080d193fba16891053e3e5fccec97a3803ab31d866b2b1bcd8c22aaa",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 53,
@@ -239,11 +245,12 @@
    "frames": 51200,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -12.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Mbira Mavembe (Gandanga), Zimbabwe, Low G/Mbira5_Normal_MainSpirit_F2_k4_vl2_rr1.wav",
    "sourceSha256": "9462d30dc81cbeb4655ce473a4bb5bc4c47ddf8016d3009aca922435ef94c2bd",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 56,
@@ -254,11 +261,12 @@
    "frames": 51200,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -13.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Mbira Mavembe (Gandanga), Zimbabwe, Low G/Mbira5_Normal_MainSpirit_G#2_k2_vl2_rr1.wav",
    "sourceSha256": "d9340a82773c4a8c40c7b30b8ae449263003a1c0dfa1457f125a1dde504ad9e7",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 60,
@@ -269,11 +277,12 @@
    "frames": 51200,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 5.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Mbira Mavembe (Gandanga), Zimbabwe, Low G/Mbira5_Normal_MainSpirit_C3_k9_vl2_rr1.wav",
    "sourceSha256": "f24240b36d976231881cbb76b5826428b1436ec0c29e5c5d997d21e5578e199e",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 63,
@@ -284,11 +293,12 @@
    "frames": 51200,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 16.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Mbira Mavembe (Gandanga), Zimbabwe, Low G/Mbira5_Normal_MainSpirit_D#3_k7_vl2_rr1.wav",
    "sourceSha256": "55586244e885c8090aed8e699f7110427cbdf0129d3481dc05548e15b2c98f63",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 65,
@@ -299,11 +309,12 @@
    "frames": 51200,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 13.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Mbira Mavembe (Gandanga), Zimbabwe, Low G/Mbira5_Normal_MainSpirit_F3_k5_vl2_rr1.wav",
    "sourceSha256": "397c43d11d7a6027d1cc24d985e72fc5554a02af7d6f03912c93fd4d57b96d97",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 68,
@@ -314,11 +325,12 @@
    "frames": 51200,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -10.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Mbira Mavembe (Gandanga), Zimbabwe, Low G/Mbira5_Normal_MainSpirit_G#3_k17_vl2_rr1.wav",
    "sourceSha256": "c5d6fc5961fa39d4a4680a18e1e558614bed33278e6a0d0cc22402680ffa68c8",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 72,
@@ -329,11 +341,12 @@
    "frames": 51200,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 22.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Mbira Mavembe (Gandanga), Zimbabwe, Low G/Mbira5_Normal_MainSpirit_C4_k19_vl2_rr1.wav",
    "sourceSha256": "0c0b0d22c4d6621ab524a1d53a7c99f86970bf99e417b430dca027e4579249e4",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 75,
@@ -344,11 +357,12 @@
    "frames": 51200,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -9.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Mbira Mavembe (Gandanga), Zimbabwe, Low G/Mbira5_Normal_MainSpirit_D#4_k21_vl2_rr1.wav",
    "sourceSha256": "0b1553672e39a455049fc9d8c6bcd69bb07fc7b2e1ad0d35af6680973e70f4da",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 77,
@@ -359,11 +373,12 @@
    "frames": 51200,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -14.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Mbira Mavembe (Gandanga), Zimbabwe, Low G/Mbira5_Normal_MainSpirit_F4_k22_vl2_rr1.wav",
    "sourceSha256": "40e20f9148bf3a46ccddf954739f732e50ef3beba1ff617c203eb1b70d8999b4",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 79,
@@ -374,11 +389,12 @@
    "frames": 51200,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 43.0,
    "gainDB": 0.0,
    "source": "Idiophones/Plucked Idiophones/Mbira Mavembe (Gandanga), Zimbabwe, Low G/Mbira5_Normal_MainSpirit_G4_k23_vl2_rr1.wav",
    "sourceSha256": "fc234f2594df028860e8c3882ccd5c83683dc221e88bfe2a682705688bfda975",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   }
  ]
 }

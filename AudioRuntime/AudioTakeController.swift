@@ -152,80 +152,34 @@ enum TakePlacement {
             guard let bars = take.plan.loop, !bars.isEmpty else { throw TakePlacementError.nothingKept }
             let cycle = AudioTrackEditing.seconds(ticks: bars.count, bpm: bpm)
             guard cycle > 0.05 else { throw TakePlacementError.nothingKept }
-            var groups = track.takeGroups ?? []
-            let at = groups.firstIndex { $0.start == bars.lowerBound && $0.length == bars.count }
-            var group = at.map { groups[$0] } ?? TakeGroup(start: bars.lowerBound, length: bars.count)
-            var added: [TakeRef] = []
+            var passes: [Double] = []
             var offset = skip
-            while offset + cycle / 2 <= usable, offset.isFinite {
-                added.append(TakeRef(assetID: record.id, offset: offset, number: (group.takes.map(\.number).max() ?? 0) + added.count + 1))
-                offset += cycle
-            }
-            guard let newest = added.last else { throw TakePlacementError.nothingKept }
-            group.takes = Array((group.takes + added).suffix(TakeGroup.maximumTakes))
-            group.comp = [CompSegment(start: group.start, end: group.start + group.length, take: newest.id)]
-            if let at { groups[at] = group } else { guard groups.count < 256 else { throw TakePlacementError.tooManyClips }; groups.append(group) }
-            track.takeGroups = groups
-            number = added.count
+            while offset + cycle / 2 <= usable, offset.isFinite { passes.append(offset); offset += cycle }
+            guard let added = AudioComp.joinLoop(record.id, passes: passes, over: bars, track: &track, bpm: bpm) else { throw TakePlacementError.nothingKept }
+            number = added
         case .punch:
             guard let range = take.plan.punch else { throw TakePlacementError.nothingKept }
-            number = try punch(record, range: range, startTick: take.plan.startTick, skip: skip, usable: usable, track: &track, bpm: bpm)
+            // 84: Stop in the middle, or a spoken "stop": the old take goes on where the new one ends. A recording that lacks less than half
+            // a beat is whole (its latency at the end of the song).
+            let end = take.plan.startTick + AudioTrackEditing.ticks(seconds: usable - skip, bpm: bpm)
+            let whole = end >= range.upperBound || (take.keep == nil && range.upperBound - end < ppq / 2)
+            guard whole || end > range.lowerBound else { throw TakePlacementError.nothingKept }
+            number = try punch(record, range: whole ? range : range.lowerBound..<end, startTick: take.plan.startTick, skip: skip, usable: usable, track: &track, bpm: bpm)
         }
+        guard track.clips.count <= AudioTrackEditing.audio2MaximumClips, (track.takeGroups ?? []).count <= 256 else { throw TakePlacementError.tooManyClips }
         project.audioTracks![index] = track
         AudioTrackEditing.normalize(&project)
         return number
     }
 
-    /// Punch-in over `range`: into the take group that already covers it, else a new group whose take
-    /// 1 is the old clip under the range (when one clip covers it all) and take 2 the punch.
+    /// Punch-in over `range`: into the take group it touches, else a new group with the clips that
+    /// lay under the range as its older takes.
     private static func punch(_ record: AudioAssetRecord, range: Range<Int>, startTick: Int, skip: Double, usable: Double, track: inout AudioTrack, bpm: Double) throws -> Int {
         func fileTime(_ tick: Int) -> Double { skip + AudioTrackEditing.seconds(ticks: tick - startTick, bpm: bpm) }
         guard fileTime(range.lowerBound) >= 0, fileTime(range.lowerBound) < usable else { throw TakePlacementError.nothingKept }
-        var groups = track.takeGroups ?? []
-        if let at = groups.firstIndex(where: { $0.start <= range.lowerBound && range.upperBound <= $0.start + $0.length && fileTime($0.start) >= 0 }) {
-            var group = groups[at]
-            let pass = TakeRef(assetID: record.id, offset: fileTime(group.start), number: (group.takes.map(\.number).max() ?? 0) + 1)
-            group.takes = Array((group.takes + [pass]).suffix(TakeGroup.maximumTakes))
-            group.comp = CompEditing.choose(pass.id, in: range, comp: group.comp, group: group)
-            groups[at] = group
-            track.takeGroups = groups
-            return pass.number
-        }
-        var group = TakeGroup(start: range.lowerBound, length: range.count)
-        if let old = track.clips.first(where: { $0.start <= range.lowerBound && $0.end(bpm: bpm) >= range.upperBound }) {
-            group.takes.append(TakeRef(assetID: old.assetID, offset: old.offset + AudioTrackEditing.seconds(ticks: range.lowerBound - old.start, bpm: bpm), number: 1))
-        }
-        let pass = TakeRef(assetID: record.id, offset: fileTime(range.lowerBound), number: group.takes.count + 1)
-        group.takes.append(pass)
-        group.comp = [CompSegment(start: range.lowerBound, end: range.upperBound, take: pass.id)]
-        track.clips = carve(range, from: track.clips, bpm: bpm)
-        guard track.clips.count <= AudioTrackEditing.audio2MaximumClips, groups.count < 256 else { throw TakePlacementError.tooManyClips }
-        groups.append(group)
-        track.takeGroups = groups
-        return pass.number
-    }
-
-    /// The clips with `range` cut out: what lies before and after it stays where it was heard.
-    static func carve(_ range: Range<Int>, from clips: [AudioClip], bpm: Double) -> [AudioClip] {
-        var result: [AudioClip] = []
-        for clip in clips {
-            let end = clip.end(bpm: bpm)
-            guard clip.start < range.upperBound, end > range.lowerBound else { result.append(clip); continue }
-            if clip.start < range.lowerBound {
-                var left = clip
-                left.duration = AudioTrackEditing.seconds(ticks: range.lowerBound - clip.start, bpm: bpm)
-                left.fadeOut = 0; left.fadeIn = min(left.fadeIn, left.duration / 2)
-                if left.duration >= 0.05 { result.append(left) }
-            }
-            if end > range.upperBound {
-                var right = clip
-                let cut = AudioTrackEditing.seconds(ticks: range.upperBound - clip.start, bpm: bpm)
-                right.id = UUID(); right.start = range.upperBound; right.offset = clip.offset + cut; right.duration = clip.duration - cut
-                right.fadeIn = 0; right.fadeOut = min(right.fadeOut, right.duration / 2)
-                if right.duration >= 0.05 { result.append(right) }
-            }
-        }
-        return result.sorted { $0.start < $1.start }
+        // 84: also when the recording began after the group did: the pass went into a group of its own, and both sounded at once.
+        if let number = AudioComp.joinPunch(record.id, over: range, recordStart: startTick, skip: skip, track: &track, bpm: bpm) { return number }
+        return AudioComp.newPunch(record.id, over: range, recordStart: startTick, skip: skip, track: &track, bpm: bpm)
     }
 }
 
@@ -242,8 +196,12 @@ enum TakePlacement {
     var duration: Double { get }
     var channels: Int { get }
     var startHostTime: UInt64 { get }
+    /// 84 · Why the input ended by itself, or nil. What came before is in the file.
+    var cutShort: String? { get }
     func stop() throws
 }
+
+extension TakeInput { var cutShort: String? { nil } }
 
 extension LiveMicrophone: TakeInput {}
 
@@ -392,6 +350,7 @@ private final class FixtureFeed: @unchecked Sendable {
     private var folder: URL?
     private var keep: Double?
     private var finish: ((RecordedTake) -> Void)?
+    private var dropped: (@MainActor () -> Void)?
     private var origin: AudioAssetRecord.Origin = .microphone
     private var latency = 0.0
     @ObservationIgnored private var lowLatencyHeld = false
@@ -434,8 +393,9 @@ private final class FixtureFeed: @unchecked Sendable {
 
     /// `schedule(lead)` starts the song if needed and plans the take at least `lead` seconds ahead;
     /// `channels` 2 asks for stereo; `monitor` is the kernel to hear the input through, or nil.
+    /// `dropped` (84): the take ended without a recording (stopped in its count-in, or failed).
     func start(audio: AudioController, bpm: Double, maximum: Double, channels requested: Int, monitor: KernelHandle?, latency: Double,
-               schedule: @escaping @MainActor (Double) -> TakePlan?, finished: @escaping (RecordedTake) -> Void) async {
+               schedule: @escaping @MainActor (Double) -> TakePlan?, finished: @escaping (RecordedTake) -> Void, dropped: @escaping @MainActor () -> Void = {}) async {
         guard state == .idle else { return }
         error = nil; elapsed = 0; level = 0; limitReached = false; keep = nil; plan = nil; generation += 1
         self.bpm = bpm; self.latency = latency
@@ -470,7 +430,7 @@ private final class FixtureFeed: @unchecked Sendable {
             let stream: any TakeInput
             if let fixture {
                 origin = .syntheticFixture
-                stream = try FixtureMicrophone(samples: FixtureMicrophone.samples(fixture, bpm: bpm), channels: requested == 2 && MonitorInput.stereoInputAvailable() ? 2 : 1,
+                stream = try FixtureMicrophone(samples: FixtureMicrophone.samples(fixture, bpm: bpm), channels: requested == 2 && MonitorInput.stereoInputAvailable(audio) ? 2 : 1,
                                                delay: 0.3, maximum: maximum, schedule: scheduled, scheduleDuration: duration, receiver: receiver)
             } else {
                 origin = .microphone
@@ -478,10 +438,11 @@ private final class FixtureFeed: @unchecked Sendable {
                                             shareWithListeners: true, schedule: scheduled, scheduleDuration: duration, receiver: receiver,
                                             onFailure: { [weak self] message in
                                                 guard let self, self.generation == attempt, self.isCapturing else { return }
-                                                self.fail(message)
+                                                // 84: ten minutes of singing are not dropped for the moment that could not be saved.
+                                                if self.state == .recording { self.complete() } else { self.fail(message) }
                                             })
             }
-            input = stream; sink = madeSink; finish = finished; channels = stream.channels
+            input = stream; sink = madeSink; finish = finished; self.dropped = dropped; channels = stream.channels
             limitSeconds = min(maximum, (stream as? LiveMicrophone)?.maximumSeconds ?? maximum)
             plannedDuration = stream.duration; waitingSeconds = stream.secondsUntilStart; state = .waiting
             noteCapturing()
@@ -496,11 +457,7 @@ private final class FixtureFeed: @unchecked Sendable {
         if state == .waiting, waitingSeconds <= 0 { state = .recording; noteCapturing() }
         elapsed = input.elapsed; level = input.level
         if elapsed == 0, input.secondsSinceStart > 2 { fail(LiveInputError.unavailable.localizedDescription); return }
-        if input.complete {
-            // Loop takes only end at the limit; a take planned past the limit was cut by it.
-            if let plan { limitReached = plan.mode == .loop || plan.duration > plannedDuration + 0.05 }
-            complete()
-        }
+        if input.complete { complete(atLimit: true) }
     }
 
     /// Stop early: what was recorded so far becomes the take; before the start nothing is kept.
@@ -526,11 +483,18 @@ private final class FixtureFeed: @unchecked Sendable {
         timer?.invalidate(); timer = nil
         clear(); state = .idle; finish = nil; plan = nil
         noteCapturing()
+        letGo()
     }
 
-    private func complete() {
+    private func letGo() { let told = dropped; dropped = nil; told?() }
+
+    private func complete(atLimit: Bool = false) {
         guard state != .finishing, let plan else { return }
-        do { try input?.stop() } catch { fail(error.localizedDescription); return }
+        // 84: the file is closed before the output comes back. During a call iOS refuses the output, and that must not cost the take.
+        do { try input?.stop() } catch { if sink?.file == nil { fail(error.localizedDescription); return } }
+        let cut = input?.cutShort != nil
+        // Loop takes only end at the limit; a take planned past the limit was cut by it.
+        if atLimit, !cut { limitReached = plan.mode == .loop || plan.duration > plannedDuration + 0.05 }
         holdLowLatency(false)
         input = nil; timer?.invalidate(); timer = nil; state = .finishing
         noteCapturing()
@@ -542,13 +506,22 @@ private final class FixtureFeed: @unchecked Sendable {
                 let record = try await Task.detached(priority: .userInitiated) { try TakeStore.record(file, origin: origin, latency: latency, bpm: bpm) }.value
                 guard generation == attempt else { return }
                 let done = finish
-                state = .idle; finish = nil
+                state = .idle; finish = nil; dropped = nil
+                if cut { error = cutNotice }
                 done?(RecordedTake(file: file, record: record, plan: plan, keep: keep))
             } catch {
                 guard generation == attempt else { return }
                 fail(error.localizedDescription)
             }
         }
+    }
+
+    /// 84: a take that ended by itself. The cause may be a slow or full disk or broken sound from the microphone; only a full disk can be
+    /// told for certain, and the musician can do something about it.
+    private var cutNotice: String {
+        let kept = NSLocalizedString("Recording stopped early. Everything up to that moment was kept.", comment: "Audio take"), missing = TakeStore.missingBytes(channels: channels)
+        guard missing > 0 else { return kept }
+        return kept + " " + String(format: NSLocalizedString("Not enough space: free up %@ more", comment: "Audio take"), ByteCountFormatter.string(fromByteCount: missing, countStyle: .file)) + "."
     }
 
     private func fail(_ message: String) {
@@ -559,6 +532,7 @@ private final class FixtureFeed: @unchecked Sendable {
         timer?.invalidate(); timer = nil
         clear(); state = .idle; finish = nil
         noteCapturing()
+        letGo()
     }
 
     /// Removes the staging folder (after the take moved into the song, or when it was dropped).

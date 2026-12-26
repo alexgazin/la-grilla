@@ -70,7 +70,7 @@ struct SongEditReview: View {
                                   caption: Text(String(format: NSLocalizedString("Both versions play bars %d–%d at the same level.", comment: "Song edit audition"), window.lowerBound / barTicks + 1, window.upperBound / barTicks)),
                                   playA: { previewB = false; audition(source) },
                                   playB: { previewB = true; audition(candidate) },
-                                  stop: { session.endHarmonyPreview() },
+                                  stop: { session.stopPreview() },
                                   apply: apply,
                                   discard: discard.map { action in { session.endHarmonyPreview(); action() } },
                                   captionIdentifier: "assistant.edit.window")

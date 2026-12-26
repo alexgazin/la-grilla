@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import json
 import math
-import re
 import shutil
 import subprocess
 import tempfile
@@ -72,7 +71,30 @@ def legacy_level(rid: str, pitch: int) -> float:
         return audio.lab("measure", cut, 1, entry["rate"], "from=0", f"seconds={REFERENCE['window']}")["lufs"]
 
 
-def load_regions(recipe: dict) -> list[regions_mod.Region]:
+def file_cents(table: dict, path: str) -> float | None:
+    """A file's entry in a recipe's per-file table: by its name, or by a longer tail of its path ("Soft/C4_1.wav") where
+    two folders of a collection hold a file of that name; the longest tail wins."""
+    parts = Path(path).parts
+    for start in range(len(parts)):
+        tail = "/".join(parts[start:])
+        if tail in table:
+            return float(table[tail])
+    return None
+
+
+def row_gain(table: dict, file_gain: float, layer_gain: float) -> float:
+    """The level a row plays its recording at (84): what the build could not put into the stream (`level.makeupDB`), the
+    recipe's level for the file (`fileGain`) and, where the stream does not hold it, for the velocity layer
+    (`layerGainDB`: a full build bakes it into the audio, and a pack's table then says so; a pack re-mapped by `retable`
+    plays it from its rows). Counted from what the table says and not from the row's old level, so writing a table twice
+    changes nothing."""
+    digest = table.get("digest", {})
+    in_audio = digest.get("layerGainInAudio", "retabled" not in digest)
+    return round(table["level"]["makeupDB"] + file_gain + (0.0 if in_audio else layer_gain), 2)
+
+
+def load_regions(recipe: dict, full: bool = False) -> list[regions_mod.Region]:
+    """Every region the recipe reads, with its corrections; `full`: for the pack, so `full.fileGain` counts too."""
     known = sources.load_sources()
     out, per_spec = [], []
     for spec in recipes.parse_specs(recipe):
@@ -83,25 +105,29 @@ def load_regions(recipe: dict) -> list[regions_mod.Region]:
             region.extra["collection"] = spec["collection"]
             if "tune" in spec:
                 region.tune += float(spec["tune"])
-            # Opt-in per-file tuning (cents by file name), measured outside the build where the YIN f0 misreads
-            # the take (distorted guitar); it marks the region tuned, so auto_tune leaves it as it is.
-            if Path(region.file).name in spec.get("fileTune", {}):
-                region.tune += float(spec["fileTune"][Path(region.file).name])
+            region.extra["libraryTune"] = region.tune
+            # Per-file tuning (cents by file name), measured outside the build where the YIN f0 misreads the take
+            # (distorted guitar, bars, long bass strings); it adds to the library's own tuning and marks the region
+            # tuned, so auto_tune leaves it as it is (an entry of 0: in tune as recorded).
+            cents = file_cents(spec.get("fileTune", {}), region.file)
+            if cents is not None:
+                region.tune += cents
                 region.extra["fileTune"] = True
-            # Opt-in key centre (MIDI note by file-name pattern) where a program leaves pitch_keycenter out and
-            # the parser's fallback (the group's lokey) is not the note recorded (Shinyguitar's C4 group).
-            for pattern, centre in spec.get("keycenter", {}).items():
-                if re.search(pattern, Path(region.file).name):
-                    region.pitch = int(centre)
-                    region.extra["keycenter"] = True
+            # The recorded note by file-name pattern, where a program leaves pitch_keycenter out (the C4 groups of
+            # Shinyguitar and its siblings), names its files and keys in another octave than they sound, or the files
+            # say no note at all (timpani).
+            note = regions_mod.recorded_note(spec, region.file)
+            if note is not None:
+                region.pitch = note
+            region.extra["fileGain"] = recipes.file_gain(recipe, spec, region.file, full)
+            if "layerExclude" in spec:   # judged when the zones are picked: a layer's velocity top is not known before
+                region.extra["layerExclude"] = spec["layerExclude"]
             if "volume" in spec:
                 region.volume += float(spec["volume"])
             if "layerOffset" in spec:
                 region.layer += int(spec["layerOffset"])
         if not found:
             raise ValueError(f"{recipe['id']}: no regions from {spec['collection']} {spec.get('program') or spec.get('root')}")
-        if spec.get("detectPitch"):
-            detect_pitches(source, found)
         if spec.get("brightnessLayers"):
             brightness_layers(source, found, int(spec["brightnessLayers"]), spec.get("layerGainDB"))
         per_spec.append((spec, found))
@@ -132,17 +158,26 @@ def autotune_limit(recipe: dict) -> float:
     return float(recipe.get("autoTuneLimit", AUTOTUNE_LIMIT_CENTS))
 
 
-def auto_tune(region, measured_cents: float | None, recipe: dict) -> float:
-    """The zone's tuning: the library's own, or the measured correction where the library gives none, the
-    error is small enough to be a tuning error (not a misread partial) and above the 3-cent threshold."""
-    if (measured_cents is not None and recipe.get("autoTune", True) and region.tune == 0 and not region.extra.get("fileTune")
+def measured_tune(library: float, measured_cents: float | None, recipe: dict) -> float:
+    """The tuning of a take the recipe says nothing about: the library's own, or the measured correction where the
+    library gives none, the error is small enough to be a tuning error (not a misread partial) and above the 3-cent
+    threshold."""
+    if (measured_cents is not None and recipe.get("autoTune", True) and library == 0
             and 3 < abs(measured_cents) <= autotune_limit(recipe)):
         return -measured_cents
-    return region.tune
+    return library
+
+
+def auto_tune(region, measured_cents: float | None, recipe: dict) -> float:
+    """The zone's tuning: the recipe's (`fileTune`), else `measured_tune`."""
+    return region.tune if region.extra.get("fileTune") else measured_tune(region.tune, measured_cents, recipe)
 
 
 def _cache_file(name: str) -> Path:
-    return _pitch_cache().with_name(name)
+    import os
+    folder = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "la-grilla"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder / name
 
 
 def source_cents(source: dict, region) -> float | None:
@@ -226,39 +261,6 @@ def brightness_layers(source: dict, found: list, count: int, gains=None) -> None
                 region.extra["layerGainDB"] = trim
 
 
-def _pitch_cache() -> Path:
-    import os
-    folder = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "la-grilla"
-    folder.mkdir(parents=True, exist_ok=True)
-    return folder / "detected-pitch.json"
-
-
-def detect_pitches(source: dict, found: list) -> None:
-    """Files without note names (timpani, drones, kalimba keys): pitch = the nearest MIDI note to
-    the YIN f0 of the first second. Cached by source file sha256. Unvoiced files are dropped."""
-    cache_path = _pitch_cache()
-    cache = json.loads(cache_path.read_text()) if cache_path.exists() else {}
-    keep = []
-    with tempfile.TemporaryDirectory() as folder:
-        for region in found:
-            sha = sources.file_sha(source, region.file)
-            if sha not in cache:
-                raw = Path(folder) / "probe.raw"
-                out = Path(folder) / "probe.out"
-                audio.decode(sources.source_dir(source) / region.file, raw, RATE, 1, start=region.offset, max_seconds=1.6)
-                stats = audio.lab("prep", raw, out, 1, RATE, "max=1.5")
-                cache[sha] = stats["f0"]
-            f0 = cache[sha]
-            if f0 and f0 > 20:
-                region.pitch = int(round(69 + 12 * math.log2(f0 / 440)))
-                region.lokey = region.hikey = region.pitch
-                region.tune = -round(1200 * math.log2(f0 / nominal_hz(region.pitch)), 1)
-                keep.append(region)
-    cache_path.write_text(json.dumps(cache, indent=0, sort_keys=True))
-    found[:] = keep
-    regions_mod._renumber(found)
-
-
 def _prep_zone(work: Path, index: int, region, recipe: dict, seconds: float, rate: int, channels: int) -> dict:
     known = sources.load_sources()
     source = known[region.extra["collection"]]
@@ -277,7 +279,8 @@ def _prep_zone(work: Path, index: int, region, recipe: dict, seconds: float, rat
     if region.extra.get("stack"):
         audio.decode_stack(sources.source_dir(source), region.extra["stack"], raw, rate, channels, max_seconds=window + 0.5)
     else:
-        audio.decode(path, raw, rate, channels, start=region.offset, end=region.end, max_seconds=window + 0.5)
+        audio.decode(path, raw, rate, channels, start=region.offset, end=region.end, max_seconds=window + 0.5,
+                     af=region.extra.get("filter"))
     args = [f"max={seconds:.3f}", f"fade={recipe.get('fadeMs', 30)}", f"pitch={1 if region.pitched else 0}"]
     if loop_mode:
         args += ["mode=sustain", f"minLoop={recipe.get('minLoop', 0.35)}", f"maxLoop={recipe.get('maxLoop', 2.5)}",
@@ -327,7 +330,8 @@ def build(recipe: dict, out_dir: Path = CORE, keep_work: bool = False) -> dict:
                 if estimate <= disk_cap or attempt == 3:
                     break
                 scale *= (disk_cap / estimate) * 0.97
-            silent = {chosen[i][0].file for i, s in enumerate(stats) if s["sourcePeakDB"] < -55 or s["frames"] < 64}
+            silent = {chosen[i][0].file for i, s in enumerate(stats)
+                      if s["sourcePeakDB"] < -55 or s["frames"] < formats.MIN_ZONE_SECONDS * RATE}
             if not silent:
                 break
             excluded |= silent
@@ -348,8 +352,9 @@ def build(recipe: dict, out_dir: Path = CORE, keep_work: bool = False) -> dict:
                 level_pitch = (lo + hi) // 2
             in_layer = [i for i, (r, t, v) in enumerate(chosen) if t == level_top and v == 0]
             candidates = [min(in_layer, key=lambda i: (abs(chosen[i][0].pitch - level_pitch), chosen[i][0].pitch))]
-        # SFZ `volume` rides on each zone (applied in concat), so it counts in the measurement.
-        measured = 10 * math.log10(sum(10 ** ((stats[i]["lufs"] + chosen[i][0].volume) / 10) for i in candidates) / len(candidates))
+        # SFZ `volume` rides on each zone (applied in concat) and `fileGain` on its row, so both count in the measurement.
+        measured = 10 * math.log10(sum(10 ** ((stats[i]["lufs"] + chosen[i][0].volume + chosen[i][0].extra["fileGain"]) / 10)
+                                       for i in candidates) / len(candidates))
         trim = float(recipe.get("level", {}).get("trimDB", 0))
         wanted_db = reference["lufs"] - measured + trim
         peak_db = max(s["peakDB"] + region.volume for s, (region, _, _) in zip(stats, chosen))
@@ -391,14 +396,20 @@ def build(recipe: dict, out_dir: Path = CORE, keep_work: bool = False) -> dict:
                 deviations.append(measured_cents)
             tune = auto_tune(region, measured_cents, recipe)
             zones.append(formats.zone(region.pitch, top, variant, formats.KIND_NOTE, start, s["frames"],
-                                      s["loopStart"], s["loopEnd"] if s["loopEnd"] else 0, tune, makeup_db,
-                                      source=region.file, source_sha256=sha, collection=source["id"]))
+                                      s["loopStart"], s["loopEnd"] if s["loopEnd"] else 0, tune, makeup_db + region.extra["fileGain"],
+                                      source=region.file, source_sha256=sha, collection=source["id"],
+                                      library_cents=region.extra.get("libraryTune")))
             provenance.append({"collection": source["id"], "path": region.file, "sha256": sha})
             digest_zones.append({"peakDB": round(s["peakDB"] + applied_db + region.volume, 2),
                                  "lufs": round(s["lufs"] + applied_db + region.volume, 2),
                                  "f0": round(s["f0"], 2), "measuredCents": None if measured_cents is None else round(measured_cents, 1),
                                  "seam": s["seam"], "errorDB": c["errorDB"], "seamBurstDB": c["seamBurstDB"], "seamJump": c["seamJump"],
                                  "seamDipDB": c["seamDipDB"]})
+        if recipe.get("layerFillDB"):   # a level in the table, as in a pack and as `retune` writes it, so the three agree
+            for z, detail in zip(zones, digest_zones):
+                z["_detail"] = detail
+            zones = pick.ordered(pick.fill_layers(zones, recipe["layerFillDB"]))
+            digest_zones = [z.pop("_detail") for z in zones]
         flags = formats.FLAG_HERMITE | (formats.FLAG_KIT if kit else 0) | (formats.FLAG_RINGS_OUT if recipe.get("ringsOut") else 0)
         level = {"reference": reference["id"], "referencePitch": reference["pitch"], "referenceTop": reference["velocityTop"],
                  "referenceLUFS": round(reference["lufs"], 2), "measuredLUFS": round(measured + applied_db + makeup_db, 2),
@@ -411,7 +422,7 @@ def build(recipe: dict, out_dir: Path = CORE, keep_work: bool = False) -> dict:
             median = ordered[len(ordered) // 2]
             octave_hint = round(median / 1200 * 12)
         digest = {"zones": digest_zones, "worstErrorDB": worst, "medianSemitoneOffset": octave_hint,
-                  "clipped": concat["clipped"], "timeScale": round(scale, 3)}
+                  "clipped": concat["clipped"], "timeScale": round(scale, 3), "recipeSha256": recipes.sha256(rid)}
         table = formats.zone_table(
             instrument_id=rid, file=target.name, codec=CODEC, encoder=audio.encoder_version(), rate=RATE, channels=1,
             priming=priming, frames=concat["frames"], bytes_=target.stat().st_size, sha256=audio.sha256(target),

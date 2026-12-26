@@ -58,7 +58,25 @@
   "collection": "vcsl",
   "root": "Chordophones/Zithers/Grand Piano, Steinway B/NoSus",
   "include": "\\.wav$",
-  "pattern": "_Close_(?P<note>[A-G]#?-?\\d)_vl(?P<layer>\\d)_rr(?P<rr>\\d)"
+  "pattern": "_Close_(?P<note>[A-G]#?-?\\d)_vl(?P<layer>\\d)_rr(?P<rr>\\d)",
+  "fileTune": {
+   "JHPiano_NoSus_Close_F#6_vl3_rr1.wav": 10,
+   "JHPiano_NoSus_Close_F#6_vl4_rr1.wav": 8,
+   "JHPiano_NoSus_Close_A#6_vl3_rr1.wav": 10,
+   "JHPiano_NoSus_Close_A#6_vl4_rr1.wav": 7,
+   "JHPiano_NoSus_Close_D7_vl2_rr1.wav": -7
+  },
+  "fileGain": {
+   "_A#3_vl": 5.5,
+   "_G#6_vl2": 2.5,
+   "_G#6_vl3": 6.5,
+   "_G#6_vl4": 8,
+   "_A#6_vl2": 2.5,
+   "_A#6_vl3": 7,
+   "_A#6_vl4": 7.5,
+   "_C7_vl3": 3.5,
+   "_C7_vl4": 4.5
+  }
  },
  "core": {
   "step": 3,
@@ -75,7 +93,25 @@
     "collection": "vcsl",
     "root": "Chordophones/Zithers/Grand Piano, Steinway B/NoSus",
     "include": "\\.wav$",
-    "pattern": "_Close_(?P<note>[A-G]#?-?\\d)_vl(?P<layer>\\d)_rr(?P<rr>\\d)"
+    "pattern": "_Close_(?P<note>[A-G]#?-?\\d)_vl(?P<layer>\\d)_rr(?P<rr>\\d)",
+    "fileTune": {
+     "JHPiano_NoSus_Close_F#6_vl3_rr1.wav": 10,
+     "JHPiano_NoSus_Close_F#6_vl4_rr1.wav": 8,
+     "JHPiano_NoSus_Close_A#6_vl3_rr1.wav": 10,
+     "JHPiano_NoSus_Close_A#6_vl4_rr1.wav": 7,
+     "JHPiano_NoSus_Close_D7_vl2_rr1.wav": -7
+    },
+    "fileGain": {
+     "_A#3_vl": 5.5,
+     "_G#6_vl2": 2.5,
+     "_G#6_vl3": 6.5,
+     "_G#6_vl4": 8,
+     "_A#6_vl2": 2.5,
+     "_A#6_vl3": 7,
+     "_A#6_vl4": 7.5,
+     "_C7_vl3": 3.5,
+     "_C7_vl4": 4.5
+    }
    },
    {
     "type": "folder",
@@ -86,5 +122,7 @@
     "release": "."
    }
   ]
- }
+ },
+ "autoTune": false,
+ "notes": "84: a grand's octaves are tuned wide by nature: the tuning follows the piano's own smooth curve, and parse.fileTune holds only takes more than about 6 cents away from it. autoTune is off, it would flatten the curve. fileGain: in A♯3, G♯6, A♯6 and C7 the two channels cancel each other, which left them 3 to 9 dB weaker than the notes beside them (a note plays at the level of the mean of its channels)."
 }

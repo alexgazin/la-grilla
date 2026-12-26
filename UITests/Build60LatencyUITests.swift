@@ -4,14 +4,14 @@ import XCTest
 /// and the loop (`speaker-23`, `noisy`, `silent`, `spread`, `mic-denied`, `xruns` or a number of ms);
 /// `--route-fixture` and `--route-bluetooth` (59) name the output.
 final class Build60LatencyUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 240 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 360 }
 
     @MainActor private func launch(_ screen: String?, _ extra: [String]) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
             + (screen.map { ["--screen", $0] } ?? []) + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }
@@ -19,7 +19,7 @@ final class Build60LatencyUITests: XCTestCase {
     @MainActor private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -33,7 +33,7 @@ final class Build60LatencyUITests: XCTestCase {
 
     /// Scrolls the open sheet until `element` can be tapped, clear of the home-indicator strip.
     @MainActor private func reach(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<12 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<12 { if element.exists && element.isHittable { break }; app.swipeUp() }
         app.reach(element, in: app.sheetBand())
         XCTAssertTrue(element.isHittable, element.identifier)
     }

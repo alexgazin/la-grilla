@@ -124,5 +124,6 @@
   }
  },
  "gmProgram": 0,
- "autoTune": false
+ "autoTune": false,
+ "notes": "84: in the audio of the pack (percussion-full v1) every drum is in the left channel only, for the reason given in kit-brushes. The player puts such a take in the centre; a new build of the pack reads the pan controllers, or stops if a drum still sits in one ear."
 }

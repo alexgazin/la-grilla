@@ -234,10 +234,12 @@ public extension Project {
     /// 61 · The master stage's settings, live and in exports, next to `applyDynamics`. A song without mastering (or
     /// `includeMaster` false: stems and isolated tracks, as with the glue) sends a disabled setting: a kernel that never
     /// engaged stays bit-identical, and one that was mastering lets go over 20 ms back to the classic master.
+    /// `revision` (84): the submit these settings belong to. A song that waits for the next bar brings its master with it; without the
+    /// revision its make-up gain (often 10 to 18 dB) came on up to a bar before its own faders, over the song that still played.
     @discardableResult
-    func applyMastering(to kernel: OpaquePointer, includeMaster: Bool = true) -> Bool {
+    func applyMastering(to kernel: OpaquePointer, includeMaster: Bool = true, revision: Int = 0) -> Bool {
         var settings = LGMaster2()
         if includeMaster, let mastering { settings = mastering.kernelSettings(faderDB: master) }
-        return lg_master2(kernel, &settings) == 1
+        return lg_master2_at(kernel, &settings, Int32(revision)) == 1
     }
 }

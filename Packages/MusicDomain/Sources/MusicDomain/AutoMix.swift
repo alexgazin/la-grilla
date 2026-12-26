@@ -11,10 +11,13 @@ import Foundation
 // generated song is measured as it will play: every part alone, through the offline renderer, and each
 // fader moves so the parts sit where a mix engineer of the genre puts them against the drums.
 public enum AutoMix {
-    /// The furthest a fader moves, dB.
-    public static let maximumMoveDB = 12.0
+    /// The furthest a fader moves, dB (12 until 84: the heavy guitars' packs need 15 to reach their place in a rock song).
+    public static let maximumMoveDB = 15.0
     /// A part this close to its place keeps its fader.
     public static let toleranceDB = 1.0
+    /// 84 · How far the whole mix steps back when a part needs more than the +6 dB its fader has. The song's master fader has that
+    /// much room above where it starts (−3 dB), so the song does not get quieter (`AutoLevels.masterCeilingDB`).
+    public static let maximumStepBackDB = 3.0
 
     /// Where each part sits against the drums, LU (integrated loudness of the part alone minus that of
     /// the drums alone), by the genre's mixing tradition:
@@ -41,8 +44,9 @@ public enum AutoMix {
         var song = project
         song.mastering = nil
         let settings = WAVSettings(sampleRate: 48_000, bitDepth: 24, dither: false)
+        let sounding = AutoMaster.sounding(song)
         var result: [UUID: Double] = [:]
-        for track in song.tracks where !track.mute && !track.clips.isEmpty {
+        for track in song.tracks where sounding.contains(track.id) {
             try Task.checkCancellation()
             let url = FileManager.default.temporaryDirectory.appendingPathComponent("AutoMix-\(UUID().uuidString).wav")
             defer { try? FileManager.default.removeItem(at: url) }
@@ -58,9 +62,11 @@ public enum AutoMix {
     /// part). Locked tracks and tracks already in place keep their faders.
     public static func moves(_ project: Project, loudness: [UUID: Double], genre: BeatPreset.Genre?, locked: Set<UUID> = []) -> [UUID: Double] {
         let table = targets(for: genre)
-        // The real guitarist's comping (`GuitarPhrases`) plays the chords where the chord track rests.
+        // The real guitarist's comping (`GuitarPhrases`) plays the chords where the chord track rests, and so do the heavy guitar's
+        // palm-muted chugs (84: they were placed as a layer behind the band, 5 LU under the open chords of the same guitar).
+        let guitar = [GuitarPhrases.trackName, DistortedGuitar.palmTrackName]
         let parts = Dictionary(uniqueKeysWithValues: project.tracks.indices.map { index in
-            (project.tracks[index].id, project.tracks[index].name == GuitarPhrases.trackName ? .chords : AudibleArrangement.part(of: index, in: project))
+            (project.tracks[index].id, project.tracks[index].name.map(guitar.contains) == true ? .chords : AudibleArrangement.part(of: index, in: project))
         })
         // The reference: the first measured drums, else the chords, else the loudest part.
         let reference: (id: UUID, target: Double)? = {
@@ -70,15 +76,29 @@ public enum AutoMix {
             return loudness.max { $0.value < $1.value }.flatMap { id, _ in parts[id].map { (id, table[$0] ?? 0) } }
         }()
         guard let reference, let referenceLUFS = loudness[reference.id] else { return [:] }
+        func free(_ track: Track) -> Bool { !locked.contains(track.id) && track.locked != true }
         var result: [UUID: Double] = [:]
-        for track in project.tracks where track.id != reference.id && !locked.contains(track.id) && track.locked != true {
+        for track in project.tracks where track.id != reference.id && free(track) {
             guard let measured = loudness[track.id], let part = parts[track.id], let target = table[part] else { continue }
             let wanted = referenceLUFS + (target - reference.target)
             let move = max(-maximumMoveDB, min(maximumMoveDB, wanted - measured))
             guard abs(move) >= toleranceDB else { continue }
-            result[track.id] = max(-60, min(6, track.gain + move))
+            result[track.id] = track.gain + move
         }
-        return result
+        // 84 · One guitar on two tracks: its open chords and its chugs come from the same hands and amplifier, so they share a fader.
+        if let open = project.tracks.first(where: { $0.name == GuitarPhrases.trackName && loudness[$0.id] != nil }),
+           let palm = project.tracks.first(where: { $0.name == DistortedGuitar.palmTrackName && loudness[$0.id] != nil }), free(open), free(palm) {
+            result[palm.id] = result[open.id] ?? open.gain
+        }
+        // 84 · The packs play quietly, and a fader ends at +6 dB: the guitars of a rock song stayed 3 dB under their place. When a part
+        // needs more than its fader has, every part steps back by that much.
+        let sounding = project.tracks.filter { loudness[$0.id] != nil }
+        let over = (result.values.max() ?? 0) - AutoMaster.faderCeilingDB
+        if over > 0, sounding.allSatisfy(free) {
+            let back = min(maximumStepBackDB, over)
+            for track in sounding { result[track.id] = (result[track.id] ?? track.gain) - back }
+        }
+        return result.mapValues { max(-60, min(AutoMaster.faderCeilingDB, $0)) }
     }
 
     /// Sets the faders `moves` chose.

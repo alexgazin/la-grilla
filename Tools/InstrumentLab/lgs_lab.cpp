@@ -9,6 +9,7 @@
 //   lgs_lab compare orig.s16 decoded.s16 channels zones.txt rate   AAC round trip and loop seams
 //   lgs_lab render  stream.s16 rate zones.txt notes.txt out.s16 [key=value …]   kernel render
 //   lgs_lab measure in.s16 channels rate [from=s] [seconds=s]      peak, K-weighted loudness, DC
+//   lgs_lab partials in.s16|- channels rate zones.txt              84: the harmonics of each take's key in its sound
 #include "GrillaKernel.h"
 #include "InstrumentMetrics.hpp"
 #include <algorithm>
@@ -19,7 +20,10 @@
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <iostream>
+#include <limits>
 #include <map>
+#include <numeric>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -362,8 +366,67 @@ int cmdMeasure(int argc, char **argv) {
     return 0;
 }
 
-// Renders notes through the kernel with an LGS2 bank made from `stream` + zones.
-// zones.txt: pitch top variant offset frames loopStart   notes.txt: tick duration pitch velocity pad
+// zones.txt: start frames hertz (the key's frequency in the recording), one line per take. The stream is read once from
+// front to back and only the part under measurement is kept, so a pack's hours of audio can come through a pipe ("-").
+int cmdPartials(int argc, char **argv) {
+    if (argc < 6) return 2;
+    const std::string path = argv[2];
+    const size_t channels = size_t(std::atoi(argv[3]));
+    const double rate = std::atof(argv[4]);
+    struct Take { size_t from, to; double hertz; };
+    std::vector<Take> takes;
+    std::ifstream list(argv[5]);
+    std::string line;
+    while (std::getline(list, line)) {
+        if (line.empty()) continue;
+        std::istringstream f(line);
+        double start = 0, frames = 0, hertz = 0;
+        f >> start >> frames >> hertz;
+        const double skip = std::min(lgmetrics::PartialsFrom * rate, frames / 4);
+        takes.push_back({size_t(start + skip), size_t(start + std::min(frames, skip + lgmetrics::PartialsSeconds * rate)), hertz});
+    }
+    std::vector<size_t> order(takes.size());
+    std::iota(order.begin(), order.end(), size_t(0));
+    std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return takes[a].from < takes[b].from; });
+    std::ifstream file;
+    if (path != "-") file.open(path, std::ios::binary);
+    std::istream &in = path == "-" ? std::cin : file;
+    if (!in) { std::fprintf(stderr, "cannot read %s\n", path.c_str()); return 2; }
+    std::vector<lgmetrics::Partials> found(takes.size());
+    std::vector<int16_t> held;   // frames [base, base + held.size() / channels) of the stream
+    size_t base = 0;
+    for (size_t index : order) {
+        const Take &take = takes[index];
+        const size_t past = std::min(take.from - std::min(base, take.from), held.size() / channels);
+        held.erase(held.begin(), held.begin() + long(past * channels));
+        base += past;
+        if (base < take.from) { in.ignore(std::streamsize((take.from - base) * channels * 2)); base = take.from; }   // `held` is empty here
+        const size_t have = held.size(), need = (take.to - take.from) * channels;
+        if (have < need) {
+            held.resize(need);
+            in.read(reinterpret_cast<char *>(held.data() + have), std::streamsize((need - have) * 2));
+            held.resize(have + size_t(in.gcount()) / 2 / channels * channels);
+        }
+        std::vector<float> x(std::min(need, held.size()));
+        for (size_t i = 0; i < x.size(); i++) x[i] = float(held[i]) / 32768.f;
+        found[index] = lgmetrics::partials(x, int(channels), rate, take.hertz);
+    }
+    in.ignore(std::numeric_limits<std::streamsize>::max());   // the program at the other end of the pipe finishes in peace
+    std::printf("{\"takes\":[");
+    for (size_t i = 0; i < found.size(); i++) {
+        std::printf("%s{\"levels\":[", i ? "," : "");
+        for (size_t k = 0; k < found[i].level.size(); k++) std::printf("%s%.1f", k ? "," : "", found[i].level[k]);
+        std::printf("],\"between\":[");
+        for (size_t k = 0; k < found[i].between.size(); k++) std::printf("%s%.1f", k ? "," : "", found[i].between[k]);
+        std::printf("],\"strongest\":%.2f,\"db\":%.1f}", found[i].at, found[i].strongestDB);
+    }
+    std::printf("]}\n");
+    return 0;
+}
+
+// Renders notes through the kernel with an LGS3 bank made from `stream` + zones, as the app loads a bundled bank:
+// every zone at its own tuning and gain (84: LGS2 banks have neither, so previews played untuned takes).
+// zones.txt: pitch top variant offset frames loopStart loopEnd tuneCents gainDB   notes.txt: tick duration pitch velocity pad
 int cmdRender(int argc, char **argv) {
     if (argc < 7) return 2;
     const auto stream = readPCM(argv[2]);
@@ -372,15 +435,17 @@ int cmdRender(int argc, char **argv) {
     const std::string outPath = argv[6];
     const auto o = options(argc, argv, 7);
     const double seconds = opt(o, "seconds", 4), outRate = opt(o, "rate", 48000), bpm = opt(o, "bpm", 120);
-    const int flags = int(opt(o, "flags", 0));
-    const bool kit = opt(o, "kit", 0) > 0;
-    std::vector<LGSampleZone2> zones;
+    const int flags = int(opt(o, "flags", 0));   // LG_V3_*
+    const bool kit = (flags & LG_V3_KIT) != 0;
+    std::vector<LGSampleZone3> zones;
     std::string line;
     while (std::getline(zoneFile, line)) {
         if (line.empty()) continue;
         std::istringstream f(line);
-        LGSampleZone2 z{};
-        f >> z.pitch >> z.velocityTop >> z.variant >> z.offset >> z.frames >> z.loopStart;
+        LGSampleZone3 z{};
+        f >> z.pitch >> z.velocityTop >> z.variant >> z.offset >> z.frames >> z.loopStart >> z.loopEnd >> z.tuneCents >> z.gainDB;
+        z.kind = LG_ZONE_NOTE;
+        z.residentFrames = z.frames;
         zones.push_back(z);
     }
     std::vector<LGNote> notes;
@@ -392,8 +457,11 @@ int cmdRender(int argc, char **argv) {
         n.track = 0; n.instrument = kit ? 1 : 0;
         notes.push_back(n);
     }
-    auto *bank = lg_sample_create_v2(rate, zones.data(), int(zones.size()), stream.data(), int(stream.size()), flags);
+    int16_t *pcm = nullptr;
+    auto *bank = lg_sample_alloc_v3(rate, zones.data(), int(zones.size()), int(stream.size()), flags, &pcm);
     if (!bank) { std::printf("{\"error\":\"bank refused\"}\n"); return 3; }
+    std::copy(stream.begin(), stream.end(), pcm);
+    if (!lg_sample_seal(bank)) { std::printf("{\"error\":\"bank not sealed\"}\n"); return 3; }
     auto *k = lg_create(outRate);
     std::array<LGSampleBank *, 8> instruments{};
     std::array<LGSampleBank *, 16> pads{};
@@ -432,13 +500,14 @@ int cmdRender(int argc, char **argv) {
 }  // namespace
 
 int main(int argc, char **argv) {
-    if (argc < 2) { std::fprintf(stderr, "usage: lgs_lab prep|concat|compare|render|measure …\n"); return 2; }
+    if (argc < 2) { std::fprintf(stderr, "usage: lgs_lab prep|concat|compare|render|measure|partials …\n"); return 2; }
     const std::string command = argv[1];
     if (command == "prep") return cmdPrep(argc, argv);
     if (command == "concat") return cmdConcat(argc, argv);
     if (command == "compare") return cmdCompare(argc, argv);
     if (command == "render") return cmdRender(argc, argv);
     if (command == "measure") return cmdMeasure(argc, argv);
+    if (command == "partials") return cmdPartials(argc, argv);
     std::fprintf(stderr, "unknown command %s\n", command.c_str());
     return 2;
 }

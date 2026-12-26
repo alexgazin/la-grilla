@@ -53,7 +53,28 @@
   "root": "Chordophones/Composite Chordophones/Folk Harp",
   "include": "\\.wav$",
   "pattern": "_Normal_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_RR(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "EWHarp_Normal_C1_v2_RR1.wav": -9,
+   "EWHarp_Normal_C1_v3_RR1.wav": -36,
+   "EWHarp_Normal_D1_v2_RR1.wav": -4,
+   "EWHarp_Normal_D1_v3_RR1.wav": -9,
+   "EWHarp_Normal_E1_v2_RR1.wav": -8,
+   "EWHarp_Normal_E1_v3_RR1.wav": -18,
+   "EWHarp_Normal_F#1_v3_RR1.wav": -11,
+   "EWHarp_Normal_G#1_v3_RR1.wav": -12,
+   "EWHarp_Normal_A#1_v3_RR1.wav": -4,
+   "EWHarp_Normal_C2_v3_RR1.wav": 2,
+   "EWHarp_Normal_E2_v3_RR1.wav": -2,
+   "EWHarp_Normal_F#3_v2_RR1.wav": -6,
+   "EWHarp_Normal_A#3_v3_RR1.wav": -3,
+   "EWHarp_Normal_E4_v2_RR1.wav": 6,
+   "EWHarp_Normal_E4_v3_RR1.wav": 5,
+   "EWHarp_Normal_F#4_v3_RR1.wav": -4
+  },
+  "fileGain": {
+   "_Normal_C1_v2_": 10
+  }
  },
  "core": {
   "step": 3,
@@ -63,5 +84,6 @@
    2.2,
    1.4
   ]
- }
+ },
+ "notes": "84: the soft C2 was recorded 11 dB weaker than the strings beside it and plays 10 dB louder."
 }

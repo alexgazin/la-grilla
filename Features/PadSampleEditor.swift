@@ -58,13 +58,15 @@ struct PadSampleEditor: View {
                                 .accessibilityIdentifier("pad-editor.headroom")
                         }
                         // I32: voice treatment of the trimmed sound (EQ, compressor, de-esser, soft tuning).
-                        Picker("Voice treatment", selection: Binding(get: { edit.voice?.rawValue ?? 0 }, set: { value in
-                            var next = edit; next.voice = VoicePreset(rawValue: value); update(next)
-                        })) {
-                            Text("None").tag(0)
-                            ForEach(VoicePreset.allCases, id: \.self) { preset in Text(LocalizedStringKey(preset.title)).tag(preset.rawValue) }
+                        LabeledContent("Voice treatment") {   // 84: outside a form a picker shows its value alone ("None")
+                            Picker("Voice treatment", selection: Binding(get: { edit.voice?.rawValue ?? 0 }, set: { value in
+                                var next = edit; next.voice = VoicePreset(rawValue: value); update(next)
+                            })) {
+                                Text("None").tag(0)
+                                ForEach(VoicePreset.allCases, id: \.self) { preset in Text(LocalizedStringKey(preset.title)).tag(preset.rawValue) }
+                            }
+                            .labelsHidden().disabled(applying).accessibilityIdentifier("pad-editor.voice")
                         }
-                        .disabled(applying).accessibilityIdentifier("pad-editor.voice")
                         // I52: cut the silence before and after the hit in one step.
                         Button("Trim silence") { update(source.autoTrim()) }
                             .font(.subheadline).disabled(applying).accessibilityIdentifier("pad-editor.trim-silence")
@@ -120,7 +122,7 @@ struct PadSampleEditor: View {
         }
         .onDisappear { applyingTask?.cancel(); stopPreview() }
         .onChange(of: isCurrent) { _, current in if !current { stopPreview() } }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { stopPreview() } }
+        .onChange(of: scenePhase) { _, phase in if phase == .background { stopPreview() } }  // 84: not for Control Center
     }
 
     private func waveform(_ source: OneShotSource, _ edit: OneShotEdit) -> some View {
@@ -191,7 +193,7 @@ struct PadSampleEditor: View {
                 adjust(parameter, to: value - step, source: source)
             }
             if range.lowerBound < range.upperBound {
-                Slider(value: Binding(get: { value }, set: { adjust(parameter, to: $0, source: source) }), in: range)
+                SteadySlider(Binding(get: { value }, set: { adjust(parameter, to: $0, source: source) }), in: range)
                     .accessibilityLabel(parameter.title)
                     .accessibilityValue(Text(verbatim: display))
                     .accessibilityAdjustableAction { direction in

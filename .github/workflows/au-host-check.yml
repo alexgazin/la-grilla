@@ -30,11 +30,14 @@ env:
   DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
 jobs:
   check:
-    runs-on: macos-26
-    timeout-minutes: 30
+    # 84: the Intel image, like the other macOS checks: an ARM machine is rarely free, and this check has not had one for days.
+    # Apple's DLS synth and AUSampler are the same there.
+    runs-on: macos-26-intel
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Apple's instruments through the hosted render path
+        timeout-minutes: 38 # less than the job has, so that the log is kept
         env:
           REQUIRE_KERNEL: ${{ github.event_name == 'pull_request' && 'true' || inputs.require_kernel }}
         run: |

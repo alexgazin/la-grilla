@@ -6,7 +6,7 @@
     {"code": "P02", "id": "pianos-full", "title": {"en": "Pianos", "ru": "Пианино"}, "instruments": ["piano-v2", "upright-piano", "honky-tonk", "grand-kawai", "upright-yamaha"]},
     {"code": "P03", "id": "keys-full", "title": {"en": "Harpsichord, organs and reeds", "ru": "Клавесин, органы и язычковые"}, "instruments": ["harpsichord", "organ-church", "organ-drawbar", "harmonica", "accordion", "harpsichord-flemish", "harpsichord-english", "harpsichord-italian", "organ-renaissance", "fm-piano-tx81z", "clavisynth-tx81z"]},
     {"code": "P04", "id": "acoustic-guitars-full", "title": {"en": "Acoustic guitars", "ru": "Акустические гитары"}, "instruments": ["steel-guitar", "nylon-guitar-v2"]},
-    {"code": "P05", "id": "electric-guitars-full", "title": {"en": "Electric guitars", "ru": "Электрогитары"}, "instruments": ["electric-clean", "electric-muted", "electric-overdrive", "archtop-guitar", "hollowbody-guitar", "electric-di"]},
+    {"code": "P05", "id": "electric-guitars-full", "title": {"en": "Electric guitars", "ru": "Электрогитары"}, "instruments": ["electric-clean", "electric-muted", "archtop-guitar", "hollowbody-guitar", "electric-di"]},
     {"code": "P06", "id": "basses-full", "title": {"en": "Basses", "ru": "Басы"}, "instruments": ["bass-finger", "bass-flatwound", "bass-vintage", "upright-pizz", "upright-arco"]},
     {"code": "P07", "id": "strings-full", "title": {"en": "Strings", "ru": "Струнные"}, "instruments": ["violins", "violas", "cellos", "contrabass", "strings-ensemble", "strings-pizz", "strings-tremolo", "strings-spiccato", "violin-solo", "violin-solo-pizz", "cello-solo"]},
     {"code": "P08", "id": "brass-full", "title": {"en": "Brass", "ru": "Медные"}, "instruments": ["trumpet", "trumpet-staccato", "trumpet-muted", "trombone", "french-horn", "brass-section", "tuba"]},
@@ -25,6 +25,11 @@
     {"code": "P21", "id": "salamander-grand-full", "title": {"en": "Salamander grand (lossless)", "ru": "Рояль Salamander (без потерь)"}, "instruments": ["grand-salamander"], "codec": "flac", "minAppBuild": 65},
     {"code": "P22", "id": "black-and-blue-basses-full", "title": {"en": "Five-string basses (lossless)", "ru": "Пятиструнные басы (без потерь)"}, "instruments": ["bass-fivestring", "bass-pick"], "codec": "flac", "minAppBuild": 65},
     {"code": "P23", "id": "clean-amp-guitar-full", "title": {"en": "Clean amp guitar (lossless)", "ru": "Чистая гитара (без потерь)"}, "instruments": ["electric-clean-amp"], "codec": "flac", "minAppBuild": 65},
-    {"code": "P24", "id": "steel-pan-full", "title": {"en": "Steel pan (lossless)", "ru": "Стил-пэн (без потерь)"}, "instruments": ["steel-pan"], "codec": "flac", "minAppBuild": 65}
+    {"code": "P24", "id": "steel-pan-full", "title": {"en": "Steel pan (lossless)", "ru": "Стил-пэн (без потерь)"}, "instruments": ["steel-pan"], "codec": "flac", "minAppBuild": 65},
+    {"code": "P25", "id": "power-guitar-full", "title": {"en": "Power-chord guitar (distorted)", "ru": "Гитара с квинтами (дисторшн)"}, "instruments": ["electric-power-open", "electric-power-palm"], "minAppBuild": 74, "version": 2},
+    {"code": "P26", "id": "frame-drums-full", "title": {"en": "Middle Eastern percussion", "ru": "Ближневосточная перкуссия"}, "instruments": ["kit-frame-drums"], "minAppBuild": 79},
+    {"code": "P27", "id": "crunch-guitar-full", "title": {"en": "Distorted guitar (SG, V30 cabinet)", "ru": "Гитара с перегрузом (SG, кабинет V30)"}, "instruments": ["electric-overdrive", "electric-crunch-open", "electric-crunch-palm"], "minAppBuild": 81, "version": 2},
+    {"code": "P28", "id": "indian-full", "title": {"en": "Tabla and tanpura", "ru": "Табла и танпура"}, "instruments": ["kit-tabla", "tanpura"], "minAppBuild": 81},
+    {"code": "P29", "id": "guitar-body-full", "title": {"en": "Acoustic guitar percussion", "ru": "Удары по акустической гитаре"}, "instruments": ["kit-guitar-body"], "minAppBuild": 81}
   ]
 }

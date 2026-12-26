@@ -1,14 +1,14 @@
 import XCTest
 import UIKit
 final class StudioTests: XCTestCase {
-    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=120}
+    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=240}
     @MainActor func launch(_ screen: String = "grid") -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication();app.launchArguments=["--uitesting","--screen",screen,"-AppleLanguages","(en)","-AppleLocale","en_US"]
-        app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15));waitForOrientation(app,landscape:false);return app
+        app.keepLogQuiet(); app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15));waitForOrientation(app,landscape:false);return app
     }
     @MainActor func waitForOrientation(_ app:XCUIApplication,landscape:Bool){
-        let deadline=Date().addingTimeInterval(8)
+        let deadline=Date().addingTimeInterval(8 * Host.pace)
         while Date()<deadline {
             let frame=app.windows.firstMatch.frame
             if frame.width>0,frame.height>0,(frame.width>frame.height)==landscape{return}
@@ -28,13 +28,13 @@ final class StudioTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--respect-welcome","--show-welcome","-AppleLanguages","(en)","-AppleLocale","en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.staticTexts["welcome.title"].waitForExistence(timeout:15))
         XCTAssertTrue(app.buttons["welcome.skip"].isHittable)
         let welcomeShot=XCTAttachment(screenshot:XCUIScreen.main.screenshot());welcomeShot.name="ProfessionalShell-welcome";welcomeShot.lifetime = .keepAlways;add(welcomeShot)
         app.buttons["welcome.skip"].tap()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:5))
-        app.terminate();app.launchArguments.removeAll{$0=="--show-welcome"};app.launch()
+        app.terminate();app.launchArguments.removeAll{$0=="--show-welcome"};app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
         XCTAssertFalse(app.staticTexts["welcome.title"].waitForExistence(timeout:2),"A completed first session guide must not block the returning studio")
         app.buttons["tools.more"].tap();app.buttons["Settings"].tap()
@@ -50,7 +50,7 @@ final class StudioTests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--respect-appearance","-AppleLanguages","(en)","-AppleLocale","en_US"]
-        app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
+        app.keepLogQuiet(); app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
         app.buttons["tools.more"].tap();app.buttons["Settings"].tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout:5))
         let theme=app.buttons["settings.theme"]
@@ -58,7 +58,7 @@ final class StudioTests: XCTestCase {
         waitForSettingsTheme(theme,light:true)
         XCTAssertTrue(app.buttons["settings.system"].isHittable)
         let shot=XCTAttachment(data:XCUIScreen.main.screenshot().pngRepresentation,uniformTypeIdentifier:"public.png");shot.name="ProfessionalShell-settings-light";shot.lifetime = .keepAlways;add(shot)
-        app.terminate();app.launch()
+        app.terminate();app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
         app.buttons["tools.more"].tap();app.buttons["Settings"].tap()
         XCTAssertTrue(theme.waitForExistence(timeout:5))
@@ -74,7 +74,7 @@ final class StudioTests: XCTestCase {
     /// preference, before preserving a light/dark screenshot. A persistent modal
     /// trait mismatch fails instead of being accepted after a fixed sleep.
     @MainActor private func waitForSettingsTheme(_ element:XCUIElement,light:Bool) {
-        let deadline=Date().addingTimeInterval(5)
+        let deadline=Date().addingTimeInterval(5 * Host.pace)
         var matchingSamples=0
         var lastLuma:Double?
         var lastScreenshot:XCUIScreenshot?
@@ -121,14 +121,15 @@ final class StudioTests: XCTestCase {
     }
     @MainActor func testRussianInterfaceAndLightAppearance() {
         XCUIDevice.shared.orientation = .portrait
-        let app=XCUIApplication();app.launchArguments=["--uitesting","--screen","grid","--appearance","light","-AppleLanguages","(ru)","-AppleLocale","ru_RU"];app.launch()
+        let app=XCUIApplication();app.launchArguments=["--uitesting","--screen","grid","--appearance","light","-AppleLanguages","(ru)","-AppleLocale","ru_RU"];app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["Сетка"].waitForExistence(timeout:15));app.buttons["export.open"].tap()
         XCTAssertTrue(app.navigationBars["Экспорт"].waitForExistence(timeout:5));XCTAssertTrue(app.buttons["Отмена"].exists)
         let shot=XCTAttachment(data:XCUIScreen.main.screenshot().pngRepresentation,uniformTypeIdentifier:"public.png");shot.name="OriginalVision-qa-russian-light-export";shot.lifetime = .keepAlways;add(shot)
         app.buttons["Отмена"].tap();app.buttons["Джем"].tap()
         for title in ["Пэды","Шаги"]{assertMinimumTouchDimension(app.buttons[title].frame.height)}
         let guide=app.buttons["jam.recording-guide"]
-        for _ in 0..<5 {if guide.isHittable{break};app.scrollViews.firstMatch.swipeUp()}
+        // 84: clear of the floating transport. The row was "hittable" under its glass, and the tap went to the glass.
+        app.reach(guide,in:app.studioBand())
         XCTAssertTrue(guide.exists);assertMinimumTouchDimension(guide.frame.height);XCTAssertEqual(guide.value as? String,"Свёрнуто")
         // Tap the row's center, including its empty spacer, as a finger would.
         guide.tap();XCTAssertEqual(guide.value as? String,"Развёрнуто")
@@ -163,7 +164,7 @@ final class StudioTests: XCTestCase {
     }
     @MainActor func testLargeTypeMixerAndAccessibleNoteList() throws {
         XCUIDevice.shared.orientation = .portrait
-        let app=XCUIApplication();app.launchArguments=["--uitesting","--screen","notes","--large-type","-AppleLanguages","(en)","-AppleLocale","en_US"];app.launch()
+        let app=XCUIApplication();app.launchArguments=["--uitesting","--screen","notes","--large-type","-AppleLanguages","(en)","-AppleLocale","en_US"];app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.navigationBars["Piano roll"].waitForExistence(timeout:15));XCTAssertTrue(app.descendants(matching:.any)["notes.list"].waitForExistence(timeout:5))
         let track=app.buttons["notes.tracks"],section=app.buttons["notes.section"]
         XCTAssertTrue(track.waitForExistence(timeout:5));XCTAssertTrue(section.waitForExistence(timeout:5))
@@ -176,12 +177,12 @@ final class StudioTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(row.frame.height,88,"Large-type note rows must reserve height for pitch and wrapped metadata")
         let shot=XCTAttachment(data:XCUIScreen.main.screenshot().pngRepresentation,uniformTypeIdentifier:"public.png");shot.name="OriginalVision-qa-large-type-piano-roll";shot.lifetime = .keepAlways;add(shot)
         app.sheetClose("pianoroll").tap();app.buttons["Mixer"].tap();XCTAssertTrue(app.sliders["Gain Harmony"].waitForExistence(timeout:5))
-        try app.performAccessibilityAudit(for:[.sufficientElementDescription])
+        try app.auditInTime(for:[.sufficientElementDescription])
     }
     @MainActor func testLandscapeKeepsPadsAndTransportReachable() {
         let app=launch();XCUIDevice.shared.orientation = .landscapeLeft;defer{XCUIDevice.shared.orientation = .portrait}
         waitForOrientation(app,landscape:true);app.buttons["Jam"].tap()
-        let deadline=Date().addingTimeInterval(8)
+        let deadline=Date().addingTimeInterval(8 * Host.pace)
         while Date()<deadline && (!app.buttons["Play"].isHittable || !app.buttons["Kick"].isHittable){Thread.sleep(forTimeInterval:0.1)}
         XCTAssertTrue(app.buttons["Play"].isHittable);XCTAssertTrue(app.buttons["Kick"].isHittable)
         // 58-LG: the transport column is a trailing safeAreaBar, beside the pads and never over them.
@@ -206,7 +207,8 @@ final class StudioTests: XCTestCase {
         // Form rows are virtualized. Scroll only the form and stop when the
         // target is reachable; an application-wide downward swipe can dismiss
         // the sheet before a row has been measured.
-        for _ in 0..<8{
+        // 84: Settings has grown to more than eight screens; "Getting started" is in its last section.
+        for _ in 0..<16{
             if element.exists && element.isHittable{return}
             if up{scroll.swipeUp()}else{scroll.swipeDown()}
         }
@@ -248,7 +250,7 @@ final class StudioTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--screen", "perform", "--project-store-id", UUID().uuidString,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch(); defer { app.terminate() }
+        app.keepLogQuiet(); app.launch(); defer { app.terminate() }
         let record = app.buttons["perform.record"]
         XCTAssertTrue(record.waitForExistence(timeout: 15)); record.tap()
         let recording = app.staticTexts.matching(NSPredicate(format: "identifier == 'perform.mode' AND label == 'RECORDING'")).firstMatch
@@ -256,11 +258,10 @@ final class StudioTests: XCTestCase {
         app.buttons["perform.section.Chorus"].tap()
         app.buttons["perform.play"].tap()
         let created = app.buttons["perform.create-song"]
-        let scroll = app.scrollViews.firstMatch
-        for _ in 0..<5 {
-            if created.isHittable { break }
-            scroll.swipeUp()
-        }
+        XCTAssertTrue(created.waitForExistence(timeout: 10), "The take is saved")
+        // 84: the bar with Play live and Record take lies over the end of the list; the button has to stand above it.
+        let band = app.sheetBand(), bar = app.staticTexts["perform.mode"].firstMatch.frame.minY
+        app.reach(created, in: band.lowerBound...max(band.lowerBound + 1, min(band.upperBound, bar - 8)))
         XCTAssertTrue(created.isHittable)
         created.tap()
         let song = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '· Live'")).firstMatch
@@ -316,7 +317,7 @@ final class StudioTests: XCTestCase {
     @MainActor func testHarmonyProposalPreviewApplyAndUndo() {
         let app=launch();app.buttons["harmony.open"].tap();XCTAssertTrue(app.navigationBars["Harmony lab"].waitForExistence(timeout:5))
         let generate=app.buttons["harmony.generate"];XCTAssertTrue(generate.waitForExistence(timeout:5))
-        for _ in 0..<10 where !generate.isHittable{Thread.sleep(forTimeInterval:0.3)}
+        for _ in 0..<10 { if generate.isHittable { break }; Thread.sleep(forTimeInterval:0.3)}
         generate.tap()
         let proposalB=app.buttons["harmony.b"]
         // A tap during the sheet's entrance can be lost; one more tap, then the reason if still nothing.

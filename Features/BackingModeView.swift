@@ -39,7 +39,6 @@ enum BackingCopy {
     @ObservationIgnored private var exportTask: Task<Void, Never>?
     @ObservationIgnored private var pendingPreset: String?
     @ObservationIgnored private var pedalValues: [String: Int] = [:]
-    @ObservationIgnored private var savedIdleTimer = false
     @ObservationIgnored private let store: SetlistStore?
     private static let pedalsKey = "backing.pedals"
 
@@ -57,8 +56,7 @@ enum BackingCopy {
     func begin() {
         guard !running else { return }
         running = true
-        savedIdleTimer = UIApplication.shared.isIdleTimerDisabled
-        UIApplication.shared.isIdleTimerDisabled = true
+        ScreenAwake.hold(.backingMode, true)
         session.finishTake()
         songChanged()
         session.midi.onPedal = { [weak self] channel, controller, value in self?.pedal(channel: channel, controller: controller, value: value) ?? false }
@@ -74,7 +72,7 @@ enum BackingCopy {
         session.backing = nil
         session.sync()
         session.midi.onPedal = nil
-        UIApplication.shared.isIdleTimerDisabled = savedIdleTimer
+        ScreenAwake.hold(.backingMode, false)
     }
 
     /// Another song opened (the setlist, or the first time): its own setup, the preset the setlist names.
@@ -376,7 +374,7 @@ struct BackingModeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    status
+                    BackingStatusCard(transport: transport, songName: session.project.name, summary: summary)
                     transportButtons
                     pads
                     refusals
@@ -425,37 +423,12 @@ struct BackingModeView: View {
             Button(BackingCopy.text("Cue the next part (pedal)")) { transport.cueNext() }.keyboardShortcut(.pageUp, modifiers: [])
             Button(BackingCopy.text("Play or stop")) { transport.togglePlay() }.keyboardShortcut(.space, modifiers: [])
         }
+        // 84: a foot that stays on the pedal plays once, not play, stop, play.
+        .buttonRepeatBehavior(.disabled)
         .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
     }
 
     // MARK: Now and next
-
-    private var status: some View {
-        let current = transport.currentIndex.map { played.sections[$0] }
-        let position = transport.position
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(verbatim: current.map { transport.name($0) } ?? session.project.name)
-                    .font(.system(.largeTitle, weight: .bold)).tracking(-0.8)
-                    .lineLimit(dynamicType.isAccessibilitySize ? 3 : 1).minimumScaleFactor(0.6)
-                Spacer(minLength: 8)
-                if let position {
-                    Text(verbatim: "\(position.bar):\(position.beat)")
-                        .font(.system(.title, design: .monospaced, weight: .semibold))
-                        .foregroundStyle(Color.mint)
-                        .accessibilityLabel(Text(verbatim: BackingCopy.format("Bar %d of %d, beat %d", position.bar, position.bars, position.beat)))
-                }
-            }
-            if let next = transport.nextSection {
-                let landing = transport.cuedSection != nil ? BackingCopy.text("on the next bar") : setup.loopSection == next.id ? BackingCopy.text("vamping") : BackingCopy.text("next")
-                Text(verbatim: BackingCopy.format("Next: %@ · %@", transport.name(next), landing))
-                    .font(.title3.weight(.medium)).foregroundStyle(transport.cuedSection != nil ? Color.mint : Color.muted)
-            }
-            Text(verbatim: summary).font(.subheadline).foregroundStyle(Color.muted)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("backing.status")
-    }
 
     private var setup: BackingSetup { transport.setup }
 
@@ -502,40 +475,9 @@ struct BackingModeView: View {
                 .accessibilityIdentifier("backing.vamp")
             }
             LazyVGrid(columns: dynamicType.isAccessibilitySize ? [GridItem(.flexible())] : [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                ForEach(played.sections.filter { $0.id != BackingSetup.countInSectionID }) { section in pad(section) }
+                ForEach(played.sections.filter { $0.id != BackingSetup.countInSectionID }) { section in BackingPartPad(transport: transport, section: section) }
             }
         }
-    }
-
-    private func pad(_ section: MusicDomain.Section) -> some View {
-        let active = transport.currentIndex.map { played.sections[$0].id == section.id } ?? false
-        let cued = transport.cuedSection == section.id
-        let vamp = setup.loopSection == section.id
-        return Button { transport.cue(section.id) } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Text(verbatim: section.name).font(.title3.weight(.semibold)).lineLimit(dynamicType.isAccessibilitySize ? 3 : 1)
-                    Spacer(minLength: 4)
-                    if vamp { Image(systemName: "repeat").accessibilityHidden(true) }
-                }
-                Text(verbatim: BackingCopy.format("Bars: %d", section.length / barTicks)).font(.caption).foregroundStyle(Color.muted)
-            }
-            .padding(14)
-            .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
-            .litInstrument(SongFormStyle.color(for: section), isDown: active && !cued, radius: Luz.Radius.pad)
-            .overlay {
-                if cued {
-                    RoundedRectangle(cornerRadius: Luz.Radius.pad, style: .continuous)
-                        .strokeBorder(SongFormStyle.color(for: section), style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
-                        .allowsHitTesting(false)
-                }
-            }
-        }
-        .buttonStyle(StudioQuietButtonStyle(plate: false))
-        .accessibilityLabel(Text(verbatim: section.name))
-        .accessibilityValue(Text(verbatim: [active ? BackingCopy.text("Playing") : nil, cued ? BackingCopy.text("Cued for the next bar") : nil, vamp ? BackingCopy.text("Vamping") : nil].compactMap { $0 }.joined(separator: ", ")))
-        .accessibilityHint(Text(verbatim: BackingCopy.text(transport.playing ? "Starts on the next bar." : "Plays from this part.")))
-        .accessibilityIdentifier("backing.part.\(section.name)")
     }
 
     @ViewBuilder private var refusals: some View {
@@ -652,7 +594,7 @@ struct BackingModeView: View {
                 .pickerStyle(.segmented)
                 HStack {
                     Text(verbatim: BackingCopy.text("Click level"))
-                    Slider(value: clickBinding.levelDB, in: ClickSetup.levelRange, step: 1)
+                    SteadySlider(clickBinding.levelDB, in: ClickSetup.levelRange, step: 1)
                         .accessibilityValue(Text(verbatim: BackingCopy.format("%d dB", Int(clickBinding.wrappedValue.levelDB))))
                 }
                 .frame(minHeight: 44)
@@ -866,5 +808,85 @@ private extension View {
             .background(Color.raised, in: Capsule(style: .continuous))
             .overlay { Capsule(style: .continuous).strokeBorder(Color.outline, lineWidth: 0.75).allowsHitTesting(false) }
             .contentShape(Capsule(style: .continuous))
+    }
+}
+
+// 84: the card and the parts follow the song thirty times a second, so they are views of their own; the screen around them holds menus,
+// pickers and a text field.
+
+/// What plays now, its bar and beat, and what comes next.
+private struct BackingStatusCard: View {
+    let transport: BackingTransport
+    let songName: String
+    let summary: String
+    @Environment(\.dynamicTypeSize) private var dynamicType
+    private var played: Project { transport.played }
+    private var setup: BackingSetup { transport.setup }
+
+    var body: some View {
+        let current = transport.currentIndex.map { played.sections[$0] }
+        let position = transport.position
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(verbatim: current.map { transport.name($0) } ?? songName)
+                    .font(.system(.largeTitle, weight: .bold)).tracking(-0.8)
+                    .lineLimit(dynamicType.isAccessibilitySize ? 3 : 1).minimumScaleFactor(0.6)
+                Spacer(minLength: 8)
+                if let position {
+                    Text(verbatim: "\(position.bar):\(position.beat)")
+                        .font(.system(.title, design: .monospaced, weight: .semibold))
+                        .foregroundStyle(Color.mint)
+                        .accessibilityLabel(Text(verbatim: BackingCopy.format("Bar %d of %d, beat %d", position.bar, position.bars, position.beat)))
+                }
+            }
+            if let next = transport.nextSection {
+                let landing = transport.cuedSection != nil ? BackingCopy.text("on the next bar") : setup.loopSection == next.id ? BackingCopy.text("vamping") : BackingCopy.text("next")
+                Text(verbatim: BackingCopy.format("Next: %@ · %@", transport.name(next), landing))
+                    .font(.title3.weight(.medium)).foregroundStyle(transport.cuedSection != nil ? Color.mint : Color.muted)
+            }
+            Text(verbatim: summary).font(.subheadline).foregroundStyle(Color.muted)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("backing.status")
+    }
+}
+
+/// One part of the song: plays from it, or cues it for the next bar.
+private struct BackingPartPad: View {
+    let transport: BackingTransport
+    let section: MusicDomain.Section
+    @Environment(\.dynamicTypeSize) private var dynamicType
+    private var played: Project { transport.played }
+    private var setup: BackingSetup { transport.setup }
+
+    var body: some View {
+        let active = transport.currentIndex.map { played.sections[$0].id == section.id } ?? false
+        let cued = transport.cuedSection == section.id
+        let vamp = setup.loopSection == section.id
+        return Button { transport.cue(section.id) } label: {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(verbatim: section.name).font(.title3.weight(.semibold)).lineLimit(dynamicType.isAccessibilitySize ? 3 : 1)
+                    Spacer(minLength: 4)
+                    if vamp { Image(systemName: "repeat").accessibilityHidden(true) }
+                }
+                Text(verbatim: BackingCopy.format("Bars: %d", section.length / barTicks)).font(.caption).foregroundStyle(Color.muted)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 84, alignment: .topLeading)
+            .litInstrument(SongFormStyle.color(for: section), isDown: active && !cued, radius: Luz.Radius.pad)
+            .overlay {
+                if cued {
+                    RoundedRectangle(cornerRadius: Luz.Radius.pad, style: .continuous)
+                        .strokeBorder(SongFormStyle.color(for: section), style: StrokeStyle(lineWidth: 2, dash: [6, 4]))
+                        .allowsHitTesting(false)
+                }
+            }
+        }
+        .buttonStyle(StudioQuietButtonStyle(plate: false))
+        .accessibilityLabel(Text(verbatim: section.name))
+        .accessibilityValue(Text(verbatim: [active ? BackingCopy.text("Playing") : nil, cued ? BackingCopy.text("Cued for the next bar") : nil, vamp ? BackingCopy.text("Vamping") : nil].compactMap { $0 }.joined(separator: ", ")))
+        .accessibilityHint(Text(verbatim: BackingCopy.text(transport.playing ? "Starts on the next bar." : "Plays from this part.")))
+        .accessibilityIdentifier("backing.part.\(section.name)")
     }
 }

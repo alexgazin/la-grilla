@@ -260,7 +260,10 @@
   "worstErrorDB": -32.4,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "6bda6bd605d56e90d69c7967fdc584b0bc0a7365cb5804156baa365826123691"
+  }
  },
  "zones": [
   {
@@ -272,7 +275,7 @@
    "frames": 32251,
    "loopStart": 17944,
    "loopEnd": 32251,
-   "tuneCents": 4.38,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/Soft/Hohner-Special20_Soft_C3.wav",
    "sourceSha256": "153bcdac7034efd36de628d213c84e82b874b139867d17a0c96a674cf04e3869",
@@ -471,7 +474,8 @@
    "gainDB": 0.0,
    "source": "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/Normal/Hohner-Special20_Normal_C5.wav",
    "sourceSha256": "d06043d7728e9d0a3c5adb05aed635d9fc96dbc6de2107249927a1783d0bd6e2",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 88,
@@ -482,7 +486,7 @@
    "frames": 34225,
    "loopStart": 24260,
    "loopEnd": 34225,
-   "tuneCents": -5.64,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/Soft/Hohner-Special20_Soft_E5.wav",
    "sourceSha256": "88cd3fd60d516bf1a72c7fefb10bca8efce88d3c85e2063bc62b6cca6f9bcb5d",
@@ -497,11 +501,12 @@
    "frames": 38151,
    "loopStart": 28076,
    "loopEnd": 38151,
-   "tuneCents": -5.01,
+   "tuneCents": 2.0,
    "gainDB": 0.0,
    "source": "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/Normal/Hohner-Special20_Normal_E5.wav",
    "sourceSha256": "ddd259e24c519086823e8608ad7f64e102a95cbf0f57bb5aacdba9f487f31f98",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 91,
@@ -512,11 +517,12 @@
    "frames": 32345,
    "loopStart": 21564,
    "loopEnd": 32345,
-   "tuneCents": -5.07,
+   "tuneCents": -1.0,
    "gainDB": 0.0,
    "source": "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/Soft/Hohner-Special20_Soft_G5.wav",
    "sourceSha256": "f34c20cb9aa580e16a3b3d29e6a441adda96964da47935e410f1c2c71186e484",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 91,
@@ -527,11 +533,12 @@
    "frames": 40471,
    "loopStart": 30448,
    "loopEnd": 40471,
-   "tuneCents": -9.93,
+   "tuneCents": -2.0,
    "gainDB": 0.0,
    "source": "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/Normal/Hohner-Special20_Normal_G5.wav",
    "sourceSha256": "48e02d9dd2baf96f2b83eb6f09363013bc8a5c56f7b7b55940292fe7ecc1462f",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 96,
@@ -542,11 +549,12 @@
    "frames": 34225,
    "loopStart": 24268,
    "loopEnd": 34225,
-   "tuneCents": -10.04,
+   "tuneCents": -2.0,
    "gainDB": 0.0,
    "source": "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/Soft/Hohner-Special20_Soft_C6.wav",
    "sourceSha256": "ee3a0e6ffd340a320271b3cf0d0d5793e711606543c60d8d315d4f5b865824bf",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 96,
@@ -561,7 +569,8 @@
    "gainDB": 0.0,
    "source": "Aerophones/Free Aerophones/Harmonica-Hohner-Special20-C/Sustains/Normal/Hohner-Special20_Normal_C6.wav",
    "sourceSha256": "c78ac714f64549b4132e570d0b05f774e7ce6e7723eb8089934c609c296a5ef7",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   }
  ]
 }

@@ -16,7 +16,8 @@ DEVICE=$(python3 scripts/select_simulator.py --name "iPhone 16 Pro Max" --type c
 echo "$DEVICE" > /tmp/grilla-simulator-id
 GRILLA_XCODE_DEVELOPER_DIR=${DEVELOPER_DIR:-$(xcode-select -p)}
 run_limited 60 xcrun simctl boot "$DEVICE" || true
-run_limited 300 xcrun simctl bootstatus "$DEVICE" -b
+# The first start of a new simulator: 1 to 3 minutes on an ARM machine, 4 to more than 5 on an Intel one.
+run_limited "${GRILLA_BOOT_SECONDS:-300}" xcrun simctl bootstatus "$DEVICE" -b
 # A fresh Simulator must open an already booted device. Launching the GUI first
 # intermittently exposed a windowless I/O menu with no audio-device entries.
 run_limited 60 open -a "$GRILLA_XCODE_DEVELOPER_DIR/Applications/Simulator.app" --args -CurrentDeviceUDID "$DEVICE"

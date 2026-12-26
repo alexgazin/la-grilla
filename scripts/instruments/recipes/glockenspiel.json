@@ -58,6 +58,26 @@
    "soft": 0,
    "medium": 1,
    "loud": 2
+  },
+  "fileTune": {
+   "glock_soft_G4_01.wav": -8,
+   "glock_medium_G4_01.wav": -8,
+   "glock_loud_G4_01.wav": -8,
+   "glock_soft_C5_02.wav": -12,
+   "glock_medium_C5_01.wav": -12,
+   "glock_loud_C5_01.wav": -12,
+   "glock_soft_G5_01.wav": -12,
+   "glock_medium_G5_01.wav": -12,
+   "glock_loud_G5_01.wav": -12,
+   "glock_soft_C6_01.wav": -16,
+   "glock_medium_C6_01.wav": -15,
+   "glock_loud_C6_01.wav": -15,
+   "glock_soft_G6_01.wav": -16,
+   "glock_medium_G6_01.wav": -16,
+   "glock_loud_G#6_01.wav": -16,
+   "glock_soft_C7_03.wav": -24,
+   "glock_medium_C7_01.wav": -24,
+   "glock_loud_C7_01.wav": -24
   }
  },
  "core": {
@@ -66,5 +86,9 @@
   "seconds": 1.6
  },
  "autoTune": false,
- "maxGap": 4
+ "maxGap": 4,
+ "layerFillDB": {
+  "88": -11
+ },
+ "notes": "84: layerFillDB: in the bank in the app the soft layer of G♯7 has only the loud take, 11 dB louder than the soft notes beside it."
 }

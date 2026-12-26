@@ -142,14 +142,16 @@ public enum PlaybackFeel {
         // 69 · The backing click stays on the grid.
         let click = project.tracks.firstIndex { $0.id == ClickTrack.id }
         for (index, note) in notes.enumerated() where roles.indices.contains(note.track) && note.track != click {
-            let absolute = max(0, note.tick + origin)
+            // 85: a ghost stroke has its place and its loudness; the grid of a moved stroke is where it was written.
+            guard !note.isGhost else { continue }
+            let absolute = max(0, note.tick - note.nudge + origin)
             groups[GroupKey(track: note.track, step: absolute / step, pad: note.pad >= 0 ? note.pad : -1), default: []].append(index)
         }
         var result = notes
         for (key, indices) in groups {
             let ordered = indices.sorted { notes[$0].tick == notes[$1].tick ? notes[$0].pitch < notes[$1].pitch : notes[$0].tick < notes[$1].tick }
             guard let first = ordered.first else { continue }
-            let firstTick = notes[first].tick + origin
+            let firstTick = notes[first].tick - notes[first].nudge + origin
             let grid = (firstTick + step / 2) / step * step
             guard abs(firstTick - grid) <= playedTolerance, let profile = profile(levels.level(at: firstTick)) else { continue }
             let role = role(of: notes[first], track: roles[key.track])
@@ -166,14 +168,14 @@ public enum PlaybackFeel {
                 var note = original
                 let spread = block ? Int((roll * Double(rank) / Double(byPitch.count - 1)).rounded()) : 0
                 note.tick = original.tick + shift + spread
-                if original.tick + origin >= floorTick { note.tick = max(note.tick, floorTick - origin) }
+                if original.tick - original.nudge + origin >= floorTick { note.tick = max(note.tick, floorTick - origin) }
                 note.tick = min(max(0, note.tick), limit - 1)
                 // A rolled chord still lets go together; nothing moves across the loop start.
                 var duration = original.duration - spread
                 let floorEnd = floorTick - origin
                 if original.tick < floorEnd, original.tick + original.duration <= floorEnd { duration = min(duration, floorEnd - note.tick) }
                 note.duration = max(1, min(duration, limit - note.tick))
-                var velocity = original.velocity + Int((move.dice.signed(tick: original.tick + origin, pitch: original.pitch, salt: 3) * Double(profile.velocity)).rounded())
+                var velocity = original.velocity + Int((move.dice.signed(tick: original.tick - original.nudge + origin, pitch: original.pitch, salt: 3) * Double(profile.velocity)).rounded())
                 if role == .hat, (grid / step) % 4 != 0 { velocity -= profile.hatWeak }
                 if index == top { velocity += profile.topVoice }
                 note.velocity = min(127, max(1, velocity))
@@ -193,10 +195,12 @@ public enum PlaybackFeel {
     public static func performed(_ project: Project, range: Range<Int>) -> [CompiledNote] {
         let articulated = PartArticulation.applies(to: project)
         guard project.playsWithFeel || articulated else { return Compiler.notes(project, range: range) }
-        let felt = apply(Compiler.notes(project), project: project, floor: range.lowerBound, end: project.length)
+        // 73: then the loudness gets its shape (`PhraseDynamics`), the same on every path.
+        let felt = PhraseDynamics.apply(apply(DrumTouchPlayer.hold(Compiler.notes(project), from: range.lowerBound), project: project, floor: range.lowerBound, end: project.length), project: project)
         // 65: each realism track's articulation, as live playback plays it.
         let whole = articulated ? PartArticulation.apply(felt, project: project) : felt
         let cut: [CompiledNote] = whole.compactMap { note in
+            if note.nudge < 0, note.tick - note.nudge >= range.upperBound { return nil }
             let start = max(note.tick, range.lowerBound), end = min(note.tick + note.duration, range.upperBound)
             guard end > start else { return nil }
             var kept = note

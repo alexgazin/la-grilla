@@ -11,6 +11,16 @@ extension Luz {
     /// UI tests check behaviour, not motion: structural transitions are skipped so a
     /// snapshot never catches a half-faded duplicate of a control (like Reduce Motion).
     static let uiTesting = ProcessInfo.processInfo.arguments.contains("--uitesting")
+    /// 84 · With `--notices-stay` the short notices of the app stay long enough for XCTest, whose first look at a screen comes one
+    /// to five seconds after a tap. Only the tests that read a notice ask for it.
+    static let noticesStay = uiTesting && ProcessInfo.processInfo.arguments.contains("--notices-stay")
+    static func stay(_ seconds: Double) -> Double { noticesStay ? max(seconds, 45) : seconds }
+    /// 85 · What takes away the button of an open menu (or the row, bar or page it stands on) waits until the menu has closed back into
+    /// it. A menu's action runs while the menu still closes, and iOS 26 closes the app when the view a menu grows out of is gone ("Attempting
+    /// to morph a view that is not in the view hierarchy"; seen once, as a menu opened).
+    @MainActor static func afterMenu(_ action: @escaping @MainActor () -> Void) {
+        Task { @MainActor in try? await Task.sleep(for: .milliseconds(600)); action() }
+    }
     /// U63 · Eco mode: Low Power Mode is on (or a UI test asks with `--low-power`). The sound never changes.
     static var ecoMode: Bool { ProcessInfo.processInfo.isLowPowerModeEnabled || ProcessInfo.processInfo.arguments.contains("--low-power") }
 

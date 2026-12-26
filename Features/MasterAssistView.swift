@@ -545,7 +545,7 @@ private struct MasterWidthRow: View {
                 Spacer()
                 Text(verbatim: "\(Int((model.setting.width * 100).rounded()))%").font(.subheadline.monospacedDigit()).foregroundStyle(Color.muted)
             }
-            Slider(value: Binding(get: { model.setting.width }, set: { value in model.change { setting in setting.width = (value * 20).rounded() / 20 } }), in: 0...1.5)
+            SteadySlider(Binding(get: { model.setting.width }, set: { value in model.change { setting in setting.width = (value * 20).rounded() / 20 } }), in: 0...1.5)
                 .accessibilityLabel(Text(verbatim: MasterCopy.text("Width")))
                 .accessibilityValue(Text(verbatim: "\(Int((model.setting.width * 100).rounded()))%"))
                 .accessibilityIdentifier("master.width")
@@ -594,7 +594,7 @@ private struct MasterCharacterRow: View {
             }
             HStack {
                 Text(verbatim: MasterCopy.text("Amount")).font(.subheadline)
-                Slider(value: Binding(get: { model.setting.characterAmount }, set: { value in model.change { setting in setting.characterAmount = (value * 20).rounded() / 20 } }), in: 0...1)
+                SteadySlider(Binding(get: { model.setting.characterAmount }, set: { value in model.change { setting in setting.characterAmount = (value * 20).rounded() / 20 } }), in: 0...1)
                     .accessibilityLabel(Text(verbatim: MasterCopy.text("Amount")))
                     .accessibilityValue(Text(verbatim: "\(Int((model.setting.characterAmount * 100).rounded()))%"))
                     .accessibilityIdentifier("master.character.amount")

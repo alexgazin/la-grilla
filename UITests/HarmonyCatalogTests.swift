@@ -1,13 +1,13 @@
 import XCTest
 
 final class HarmonyCatalogTests:XCTestCase {
-    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=120}
+    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=240}
 
     @MainActor private func launch()->XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--screen","grid","-AppleLanguages","(en)","-AppleLocale","en_US"]
-        app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
+        app.keepLogQuiet(); app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
         return app
     }
 
@@ -34,7 +34,7 @@ final class HarmonyCatalogTests:XCTestCase {
         let app=launch();openFirstChord(app)
         assertMinimumTouchDimension(app.buttons["chord.set-symbol"].frame.width)
         assertMinimumTouchDimension(app.buttons["chord.set-symbol"].frame.height)
-        let custom=app.switches["chord.custom"];reveal(custom,in:app);custom.tap()
+        let custom=app.switches["chord.custom"];reveal(custom,in:app);app.flip(custom,in:app.sheetBand())
         let formula=app.textFields["chord.formula"];reveal(formula,in:app)
         replace(formula,with:"0, 3, 7, 11, 14")
         XCTAssertFalse(app.staticTexts["chord.error"].exists)

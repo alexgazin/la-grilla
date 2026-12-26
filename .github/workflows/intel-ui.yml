@@ -1,0 +1,137 @@
+name: Selected UI tests on an Intel machine
+# 84: on some days GitHub has too few ARM machines: a job is dropped after an hour in the queue ("The job was not acquired
+# by Runner"). Intel machines are free at once. A push with [intel-ui] in its message compiles the iPhone app (ios.yml,
+# job iphone) and runs the tests named in scripts/ci/intel_ui_cases.txt here, shared out over four machines (with the
+# job iphone that is all an account may run at once). It is a quick look at what a change touches; the release check
+# still needs the whole suite of ios.yml. With [rest] as well, the list is scripts/ci/intel_ui_rest.txt: the tests of the
+# parts whose ARM jobs never got a machine.
+on:
+  push:
+    branches-ignore: [main]
+  workflow_dispatch:
+    inputs:
+      # 85: a question to a few cases (a trace, a recording) without the whole list: one machine, beside a run of the list.
+      only_testing:
+        description: 'Cases for one machine, with commas: Class/test,Class/test. Empty: the whole list on four machines.'
+        required: false
+        default: ''
+env:
+  GRILLA_CASES: ${{ contains(github.event.head_commit.message, '[rest]') && 'scripts/ci/intel_ui_rest.txt' || 'scripts/ci/intel_ui_cases.txt' }}
+  # The Xcode of ios.yml. This image has the iOS 26.2 simulator that goes with it, for Intel too.
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+concurrency:
+  group: intel-ui-${{ inputs.only_testing && 'few-' || '' }}${{ contains(github.event.head_commit.message, '[rest]') && 'rest-' || '' }}${{ github.ref }}
+  cancel-in-progress: ${{ contains(github.event.head_commit.message, '[intel-ui]') }}
+jobs:
+  selected:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[intel-ui]')
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.only_testing && '[1]' || '[1, 2, 3, 4]') }}
+    name: selected (${{ matrix.part }})
+    runs-on: macos-26-intel
+    timeout-minutes: 170
+    steps:
+      - name: Reserve time for native evidence preservation
+        run: |
+          python3 - <<'PY'
+          import os,time
+          with open(os.environ['GITHUB_ENV'],'a') as output:
+              output.write(f'GRILLA_NATIVE_DEADLINE_EPOCH={time.time()+155*60}\n')
+          PY
+      - uses: actions/checkout@v4
+      - name: Record the machine and its simulators
+        run: |
+          set -o pipefail
+          sw_vers; uname -m; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize; df -h / | tail -1
+          ls -d /Applications/Xcode*.app
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcrun simctl list runtimes -j > simulator-runtimes.json
+      - name: Build iOS app
+        run: |
+          # The sound engine (C++) as in a release build: unoptimised, a song that takes seconds to measure on a phone took over four minutes here.
+          xcodebuild -project LaGrilla.xcodeproj -scheme LaGrilla -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES GCC_OPTIMIZATION_LEVEL=s -configuration Debug -derivedDataPath DerivedData CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build-for-testing > build.log 2>&1 || { grep -E 'error:' build.log | sort -u | head -60; tail -30 build.log; exit 1; }
+          tail -3 build.log
+      - name: Configure virtual host microphone for native PCM
+        continue-on-error: true
+        run: bash scripts/setup_ci_audio.sh
+      - name: Prepare iOS Simulator
+        timeout-minutes: 20
+        env:
+          GRILLA_CAPTURE_SCREENS: '0'
+          GRILLA_BOOT_SECONDS: '780'
+          GRILLA_SIMULATOR_SELECTION_INVENTORY: simulator-inventory-at-selection.json
+        run: bash scripts/screenshots.sh
+      # Two of four simulators did not answer the test runner in the minutes after their first boot (23 December): the machine was still busy
+      # with it. This waits for a quiet minute, six at most, and decides nothing. `run_ui_cases.py` restarts a simulator that stays deaf.
+      - name: Let the simulator settle
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          for TURN in $(seq 1 24); do
+            LOAD=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+            echo "$(date +%T) load $LOAD"
+            if [ "$LOAD" -lt 8 ]; then break; fi
+            sleep 15
+          done
+      # As in ios.yml. Without it the first drag of a clip waits for the service to start, and on this slower machine it answered after the
+      # finger was up (ArrangementUITests, 23 December). Diagnostic only: the cases below decide.
+      - name: Start the simulator's drag service
+        continue-on-error: true
+        timeout-minutes: 7
+        run: |
+          python3 scripts/ci/prepare_simulator_drag_service.py --device "$(cat /tmp/grilla-simulator-id)" --output-dir SimulatorDragReadiness --start-confirmed-system-app --start-confirmed-daemon --slowness 4
+      # The time allowances written in the tests are for the ARM machines and do not apply here (UITests/Host.swift).
+      - name: Selected user flows
+        timeout-minutes: 125
+        env:
+          TEST_RUNNER_GRILLA_INTEL_HOST: '1'
+          GRILLA_PART: ${{ matrix.part }}
+          GRILLA_ONLY: ${{ inputs.only_testing }}
+        run: |
+          set -o pipefail
+          MACHINES=4
+          if [ -n "$GRILLA_ONLY" ]; then
+            [[ "$GRILLA_ONLY" =~ ^[A-Za-z0-9_/,]+$ ]] || { echo "Cases are named Class/test, with commas between them."; exit 1; }
+            MACHINES=1; GRILLA_CASES=only-cases.txt; tr ',' '\n' <<< "$GRILLA_ONLY" > "$GRILLA_CASES"
+          fi
+          DEVICE=$(cat /tmp/grilla-simulator-id)
+          # run_ui_cases.py: when the simulator's system shell crashes, the simulator starts anew and the undecided cases go on.
+          # Every fourth case. xcodebuild runs them by class and name, whatever their order here; when a machine runs out of time, the
+          # classes late in the alphabet are the ones reported as not observed.
+          FILTER=(); REQUIRED=(); INDEX=0
+          while read -r case_id; do
+            case "$case_id" in ''|'#'*) continue;; esac
+            INDEX=$((INDEX+1))
+            [ $(((INDEX-1)%MACHINES+1)) -eq "$GRILLA_PART" ] || continue
+            FILTER+=("-only-testing:LaGrillaUITests/$case_id"); REQUIRED+=(--require-test "$case_id")
+          done < "$GRILLA_CASES"
+          if [ "${#FILTER[@]}" -eq 0 ]; then echo "No case for this machine."; exit 0; fi
+          bash scripts/ci/watch_busy_app.sh BusySamples & WATCH=$!
+          trap 'kill $WATCH 2>/dev/null || true' EXIT
+          python3 scripts/ci/run_native.py --timeout-seconds 7200 --deadline-env GRILLA_NATIVE_DEADLINE_EPOCH --label intel-selected --scope focused "${REQUIRED[@]}" --log uitests.log --status native-process-status.json -- python3 scripts/ci/run_ui_cases.py "$DEVICE" -- xcodebuild "${FILTER[@]}" -retry-tests-on-failure -test-iterations 2 -test-timeouts-enabled NO -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath TestResults.xcresult ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building
+      - name: Export the attachments
+        if: always() && !cancelled()
+        timeout-minutes: 5
+        run: |
+          for BUNDLE in TestResults*.xcresult; do
+            if test -d "$BUNDLE"; then xcrun xcresulttool export attachments --path "$BUNDLE" --output-path "NativeAttachments${BUNDLE//[!0-9]/}" || true; fi
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        timeout-minutes: 10
+        with:
+          name: intel-ui-${{ matrix.part }}
+          path: |
+            build.log
+            uitests.log
+            native-process-status.json
+            simulator-runtimes.json
+            simulator-inventory-at-selection.json
+            ci-audio.log
+            SimulatorDragReadiness
+            NativeAttachments*
+            BusySamples
+            TestResults*.xcresult

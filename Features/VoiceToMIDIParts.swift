@@ -451,6 +451,8 @@ struct VoiceCalibrationView: View {
             }
             .padding(StudioMetrics.standard)
         }
+        // On the scroll view itself: around the bottom bar it replaced the Done button's own identifier.
+        .accessibilityIdentifier("voice.beatbox.calibration")
         .background(Color.ink)
         .navigationTitle("Teach me your sounds").navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Skip") { finish(save: false) }.accessibilityIdentifier("voice.beatbox.skip") } }
@@ -461,7 +463,6 @@ struct VoiceCalibrationView: View {
                 .padding(.horizontal, StudioMetrics.standard)
                 .accessibilityIdentifier("voice.beatbox.done")
         }
-        .accessibilityIdentifier("voice.beatbox.calibration")
         .onChange(of: capture.trace) { _, trace in take(trace) }
         .task { start() }
         .onDisappear { stopListening() }

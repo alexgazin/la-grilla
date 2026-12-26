@@ -29,18 +29,42 @@ extension Session {
     /// playing. Each starter is local, editable music (`SongStarters`).
     @discardableResult func openStarter(_ starter: SongStarter, play: Bool = true) async -> Bool {
         do {
-            var song = try SongStarters.make(starter, name: OnboardingCopy.text(starter.title))
-            var defaults = SoundDefaults.load()
-            if !Build59Launch.current.genreInstruments { defaults.instruments = false }
-            defaults.apply(to: &song, genre: nil)
-            if Build60Launch.current.playersOnNewSongs { SessionPlayers.turnOn(in: &song) }
+            var song = Self.begun(try SongStarters.make(starter, name: OnboardingCopy.text(starter.title)), genre: starter.genre, levels: starter.levels)
+            // With other sounds for new songs than the app's own, the levels are measured first.
+            if AutoMaster.wants(song) { song = await SongLevels.begun(song, words: starter.genre.title, saved: song.revision) }
             guard await saveNewProject(song) else { return false }
         } catch { message = error.localizedDescription; return false }
         FirstRun.shared.adopt(project.id)
         sheet = nil
         tab = 0
-        if play, !audio.playing { togglePlay() }
+        guard play, !audio.playing else { return true }
+        // 84: the first sound is the recorded instruments, not the stand-ins that play until they are decoded (a second or two).
+        let id = project.id, touches = playTouches
+        await SongLevels.decoded(for: project, base: audio.samples)
+        // Played and stopped by hand in the meantime, it stays stopped.
+        if project.id == id, touches == playTouches, !audio.playing, sheet == nil { togglePlay() }
         return true
+    }
+
+    /// 84 · A new song with "Sound for new songs" of its `genre` and, when asked for, the players.
+    static func dressed(_ song: Project, genre: BeatPreset.Genre?) -> Project {
+        var song = song
+        // 59: recorded instruments by genre stay off under UI tests unless --sound-defaults=59.
+        var defaults = SoundDefaults.load()
+        if !Build59Launch.current.genreInstruments { defaults.instruments = false }
+        defaults.apply(to: &song, genre: genre)
+        // 60: new songs are classic (D8) unless --players-defaults=60 (group R).
+        if Build60Launch.current.playersOnNewSongs { SessionPlayers.turnOn(in: &song) }
+        return song
+    }
+
+    /// 84 · A song the app itself begins with: `dressed`, known as the app's own music (`AppMusic`), so a song asked for later may
+    /// replace it, and with the levels that were worked out for it in advance.
+    static func begun(_ song: Project, genre: BeatPreset.Genre, levels: KnownLevels) -> Project {
+        var song = dressed(song, genre: genre)
+        AppMusic.record(&song)
+        if SongLevels.on { levels.apply(to: &song, revision: song.revision) }
+        return song
     }
 
     /// 66 · The first run: "Pop in four chords" (I–V–vi–IV in C) as the first song, already playing unless another

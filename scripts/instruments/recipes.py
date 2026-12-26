@@ -9,20 +9,35 @@ Opt-in processing (each changes only the recipes that set it): autoTuneLimit (ce
 tailDB (tail threshold re the peak, lgs_lab default −60), parse spec brightnessLayers + layerGainDB (one-dynamic
 takes split into velocity layers by brightness, core.brightness_layers), full.autoTune (measured tuning in the
 full pack too), fadeMs (fade at a truncated zone end, default 30), parse spec fileTune {file name: cents} (tuning
-measured outside the build for takes the YIN f0 misreads; those regions skip autoTune), parse spec keycenter
-{file-name regex: MIDI note} (the recorded note where a program leaves pitch_keycenter out).
+measured outside the build, added to the library's own; those regions skip autoTune, and an entry of 0 says "in tune as
+recorded"), parse spec keycenter {file-name regex: MIDI note} (the recorded note where a program leaves pitch_keycenter
+out, where files are named in another octave than they sound, or where they say no note at all).
 65 (opt-in): full.maxLayers (velocity layers the full pack keeps, default 8, at most 16; tops spread evenly past 8),
 full.keepLayers (exactly these source layers, by index softest first; the others are left out, not folded in),
 full.releaseTops (the release layers' velocity tops), parse spec gainDB (a level offset for that spec's regions, e.g.
 release samples recorded hotter than the notes), parse spec releaseLayers (a release-only folder keeps its own layer
 count instead of the notes').
+84 (opt-in): layerFillDB {velocity top: dB} (a layer without a take near a note borrows the next harder layer's at that
+level, and a take the note plays in both layers sounds at that level in the softer one), parse spec layerExclude
+{velocity top: file regex} (what `exclude` does for the whole instrument, for one velocity layer: takes that stay out of
+it though another layer plays them), soundsAt (semitones: where the build's own pitch reading finds the takes of a sound
+that reads elsewhere than on its note by nature: a 16′ organ stop, the lowest string of a tanpura, bells, timpani). A
+fileTune key may be a longer tail of the path ("Soft/C4_1.wav") where two folders of a collection hold a file of the
+same name. Parse spec fileGain {file-name regex: dB} (a recording louder or weaker than the notes beside it, the first
+pattern that answers; its row plays it at that level, the audio stays as recorded; at most ±12 dB, the player's limit),
+full.fileGain (the same for the pack alone, and asked first: it makes up for what the pack's audio holds now, so a new
+build of the pack says to measure it again). An SFZ program's `pan` is read with its controllers where the program
+leaves them (set_cc); parse spec cc {number: value} states one, and a kit whose drum would sit in one ear stops the build.
 """
 from __future__ import annotations
 
 import hashlib
 import json
 import re
+import subprocess
 from pathlib import Path
+
+import regions
 
 HERE = Path(__file__).resolve().parent
 RECIPES = HERE / "recipes"
@@ -42,6 +57,7 @@ TIER_CORE = {
 # Legacy entries (build 58) live in Resources/FactoryInstruments and are hand-written in
 # InstrumentCatalog.swift; recipes must never reuse these ids.
 LEGACY_IDS = {"piano-v2", "steel-guitar"}
+MAX_FILE_GAIN_DB = 12   # GrillaKernel.cpp checkZones3: a row plays at most this much louder or weaker than its recording
 # Palette ids (FactoryInstrument, FactorySynth, FactoryDrumKit) stay distinct from catalog ids.
 RESERVED_IDS = {"piano", "nylon-guitar", "handpan", "flute", "bansuri", "gong", "ambientPad", "electric-piano", "marimba",
                 "vibraphone", "organ", "alto-sax", "tenor-sax", "soprano-sax", "baritone-sax", "pocket", "dusty", "coast",
@@ -51,6 +67,13 @@ RESERVED_IDS = {"piano", "nylon-guitar", "handpan", "flute", "bansuri", "gong", 
 
 def load(recipe_id: str) -> dict:
     return validate(json.loads((RECIPES / f"{recipe_id}.json").read_text()))
+
+
+def load_at(commit: str, recipe_id: str) -> dict:
+    """The recipe as a commit had it (`git show`)."""
+    path = (RECIPES / f"{recipe_id}.json").relative_to(HERE.parents[1])
+    text = subprocess.check_output(["git", "-C", str(HERE.parents[1]), "show", f"{commit}:{path}"], text=True)
+    return validate(json.loads(text))
 
 
 def all_ids() -> list[str]:
@@ -95,6 +118,9 @@ def validate(recipe: dict) -> dict:
         problems.append("range")
     if recipe["kind"] == "kit" and not recipe.get("padLabels"):
         problems.append("kits need padLabels")
+    levels = [spec.get("fileGain", {}) for spec in parse_specs(recipe) + pack_specs(recipe)] + [recipe.get("full", {}).get("fileGain", {})]
+    if any(abs(gain) > MAX_FILE_GAIN_DB for patterns in levels for gain in patterns.values()):
+        problems.append(f"fileGain is at most ±{MAX_FILE_GAIN_DB} dB")
     if problems:
         raise ValueError(f"recipe {rid}: " + "; ".join(problems))
     core = dict(TIER_CORE[recipe["tier"]])
@@ -106,6 +132,17 @@ def validate(recipe: dict) -> dict:
 def parse_specs(recipe: dict) -> list[dict]:
     spec = recipe["parse"]
     return spec if isinstance(spec, list) else [spec]
+
+
+def pack_specs(recipe: dict) -> list[dict]:
+    """The parse specs the full pack reads: `full.parse` where the recipe has one (a richer program), else `parse`."""
+    return parse_specs({"parse": recipe.get("full", {}).get("parse") or recipe["parse"]})
+
+
+def file_gain(recipe: dict, spec: dict, path: str, full: bool) -> float:
+    """The level in dB the recipe gives a recording: in a pack `full.fileGain` first, then the parse spec's `fileGain`."""
+    own = regions.file_gain(recipe.get("full", {}).get("fileGain"), path) if full else None
+    return own if own is not None else regions.file_gain(spec.get("fileGain"), path) or 0.0
 
 
 def seconds_for(core: dict, pitch: int, range_: tuple[int, int]) -> float:

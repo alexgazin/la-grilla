@@ -5,14 +5,14 @@ import XCTest
 /// Each launch asks for exactly what it tests (`--first-run`, `--starter-progressions`, `--tipkit`, `--mic-primer`);
 /// without those flags UI tests start as before, so the tests of 60 (`--show-welcome`) are unchanged.
 final class Build66OnboardingUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 240 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 360 }
 
     @MainActor private func launch(_ extra: [String], store: String = UUID().uuidString) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--runtime-trace", "--device-output-startup", "--project-store-id", store,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }
@@ -30,7 +30,7 @@ final class Build66OnboardingUITests: XCTestCase {
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
@@ -209,7 +209,8 @@ final class Build66OnboardingUITests: XCTestCase {
         XCTAssertTrue(eventually(5) { capture.isEnabled }, "A played key can be kept")
         capture.tap()
         XCTAssertTrue(eventually(5) { !capture.isEnabled }, "Kept once")
-        app.buttons["Done"].firstMatch.tap()
+        app.sheetClose("keyboard").tap()   // 66: the sheets close with an X
+        XCTAssertTrue(app.staticTexts["notes.count"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["notes.count"].label, "2")
         app.buttons["notes.undo"].tap()
         XCTAssertEqual(app.staticTexts["notes.count"].label, "1", "One Undo takes the capture back")

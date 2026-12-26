@@ -32,7 +32,7 @@ public struct StyleMemoryProfile: Codable, Equatable, Sendable {
     public var recent: [GenerationFingerprint]?
     public static let decay = 0.9
     /// 65: how many fingerprints the profile keeps.
-    public static let recentLimit = 6
+    public static let recentLimit = 12
 
     public init() {}
 
@@ -78,7 +78,7 @@ public struct StyleMemoryProfile: Codable, Equatable, Sendable {
     }
 
     /// 65 · The last songs for a request like `words`: those of the family its words or its genre
-    /// name (a handpan request matches the acoustic beats it got), newest last, at most four.
+    /// name (a handpan request matches the acoustic beats it got), newest last, at most six (74: and the last two of any style; the weighting in `Variety` counts the newest three most).
     public func recent(similarTo words: String) -> [GenerationFingerprint] {
         let genre = RulesBackingComposer.genre(for: words) ?? StyleBand.fallbackGenre(for: words)
         var families = Set([StyleHarmony.family(for: words), genre.map(StyleHarmony.family(for:))].compactMap { $0 }.map(\.rawValue))
@@ -86,11 +86,11 @@ public struct StyleMemoryProfile: Codable, Equatable, Sendable {
         if let profile = MusicStyleProfile.resolve(words: words) {
             families.formUnion(profile.curatedBeats.compactMap(BeatPreset.preset).map { StyleHarmony.family(for: $0.genre).rawValue })
         }
-        let similar = (recent ?? []).filter { families.isEmpty ? $0.family.isEmpty : families.contains($0.family) }.suffix(4)
+        let similar = (recent ?? []).filter { families.isEmpty ? $0.family.isEmpty : families.contains($0.family) }.suffix(6)
         // 67: and the last two songs of any style, so a chillout after a rapcore does not repeat it.
         var list = Array(similar)
         for song in (recent ?? []).suffix(2) where !list.contains(song) { list.append(song) }
-        return Array(list.suffix(5))
+        return Array(list.suffix(8))
     }
 
     /// Learns the style words of a request ("handpan", "лофи"…).

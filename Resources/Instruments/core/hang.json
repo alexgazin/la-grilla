@@ -436,7 +436,10 @@
   "worstErrorDB": -31.5,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "a283db7a71314870e034816c09c10685a8adff5e5f3d0e3195b726b7c9e3c685"
+  }
  },
  "zones": [
   {
@@ -448,11 +451,12 @@
    "frames": 85403,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -30.78,
+   "tuneCents": -29.2,
    "gainDB": 0.0,
    "source": "samples/A3_03.flac",
    "sourceSha256": "b6b476d44c1e334cf5972b4b94dc73bff5c1693a4db25147e5b3fe54aab0e911",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 57,
@@ -463,11 +467,12 @@
    "frames": 65407,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -32.48,
+   "tuneCents": -31.5,
    "gainDB": 0.0,
    "source": "samples/A3_01.flac",
    "sourceSha256": "38e5ec3b11718bebd6c97b8793d61e37b978b46bf43b67dd8bb268bc55f07942",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 57,
@@ -478,11 +483,12 @@
    "frames": 108800,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -38.14,
+   "tuneCents": -35.9,
    "gainDB": 0.0,
    "source": "samples/A3_04.flac",
    "sourceSha256": "e73bb86dbad17cb959bef0ad22643c7233de7bc944915bfcd121b07d217a49e7",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 57,
@@ -493,11 +499,12 @@
    "frames": 105793,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -33.02,
+   "tuneCents": -31.0,
    "gainDB": 0.0,
    "source": "samples/A3_02.flac",
    "sourceSha256": "860a1a2fcc4263a757c3ada61eaf1b119573cbcc64981088096ff3e6364bd514",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 62,
@@ -508,11 +515,12 @@
    "frames": 100974,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -16.42,
+   "tuneCents": -15.6,
    "gainDB": 0.0,
    "source": "samples/D4_01.flac",
    "sourceSha256": "cb1567a9083c62ea68b9684ae1f3207b410f5cf87b8d2de11c5297edf1f50dd7",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 62,
@@ -523,11 +531,12 @@
    "frames": 75276,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -9.4,
+   "tuneCents": -7.6,
    "gainDB": 0.0,
    "source": "samples/D4_03.flac",
    "sourceSha256": "0fed8cf90724eefabb81eae842928e4e21f431066713d7f365f1beddcb81cbde",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 62,
@@ -538,11 +547,12 @@
    "frames": 87310,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -12.04,
+   "tuneCents": -9.0,
    "gainDB": 0.0,
    "source": "samples/D4_05.flac",
    "sourceSha256": "067ee0ac5ff4d7e9223c389d7532a6a2eae79c6f5492fb09be51e00327060e12",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 62,
@@ -553,11 +563,12 @@
    "frames": 79441,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -6.96,
+   "tuneCents": -10.0,
    "gainDB": 0.0,
    "source": "samples/D4_04.flac",
    "sourceSha256": "8b4a0d189eae5ad3757881e7acdded8e39bf9c4d3af4f17dab5fd8aae52d6141",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 64,
@@ -568,11 +579,12 @@
    "frames": 108800,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -8.68,
+   "tuneCents": -8.3,
    "gainDB": 0.0,
    "source": "samples/E4_01.flac",
    "sourceSha256": "c55c54804e0774d28b94921731a73481724286e194959efe3ef35b0cfced570e",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 64,
@@ -583,11 +595,12 @@
    "frames": 108800,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -4.77,
+   "tuneCents": -7.2,
    "gainDB": 0.0,
    "source": "samples/E4_02.flac",
    "sourceSha256": "2684f0fd702534d5026b0065770c9f38a52eeaa567c7afd65c43624285c3d351",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 64,
@@ -598,11 +611,12 @@
    "frames": 108800,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -6.0,
    "gainDB": 0.0,
    "source": "samples/E4_03.flac",
    "sourceSha256": "a03d6ed2f06e301e22fb1a54bcb0e4e8c225a7a1cd0e077ed6e5ea18b78680cb",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 64,
@@ -632,7 +646,8 @@
    "gainDB": 0.0,
    "source": "samples/F4_01.flac",
    "sourceSha256": "911fb657b02f306f6e90602a1a8f8ac498cd8437b61ae74042e7e66b68500bac",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 65,
@@ -662,7 +677,8 @@
    "gainDB": 0.0,
    "source": "samples/F4_02.flac",
    "sourceSha256": "f6233606c640e329c45ed145ec6ef16b410a0a2a5d392a38f67bb752e33142cb",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 65,
@@ -673,11 +689,12 @@
    "frames": 108015,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -5.95,
+   "tuneCents": -5.0,
    "gainDB": 0.0,
    "source": "samples/F4_04.flac",
    "sourceSha256": "74ed031a23340161658254253ccdd3423b1ee7b800f9acdbdc189fa16058a4f7",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 67,
@@ -688,11 +705,12 @@
    "frames": 75412,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -14.84,
+   "tuneCents": -18.2,
    "gainDB": 0.0,
    "source": "samples/G4_01.flac",
    "sourceSha256": "e2759e3847ea391643440e19eb59f11a97b38d88001319dc20259a8cfbd0136f",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 67,
@@ -703,11 +721,12 @@
    "frames": 81127,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -14.12,
+   "tuneCents": -15.0,
    "gainDB": 0.0,
    "source": "samples/G4_02.flac",
    "sourceSha256": "1ad2d530b49f91697282191da6c040206382fe91c0caa697d1ef2d42c35474c6",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 67,
@@ -718,11 +737,12 @@
    "frames": 80314,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -12.71,
+   "tuneCents": -14.0,
    "gainDB": 0.0,
    "source": "samples/G4_05.flac",
    "sourceSha256": "d0c115dc7736c3420399afe22fec6aa8833d284be1feea407ab20061e20a7891",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 67,
@@ -733,11 +753,12 @@
    "frames": 71051,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -12.56,
+   "tuneCents": -14.0,
    "gainDB": 0.0,
    "source": "samples/G4_04.flac",
    "sourceSha256": "6c8dbf0f92b54b9e6fb7ac03ecdc6d44b8b347e712a682570f50e327a0b64c54",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 69,
@@ -752,7 +773,8 @@
    "gainDB": 0.0,
    "source": "samples/A4_03.flac",
    "sourceSha256": "b9dc80b02d4724d02b517f669cc4d86416d93b87ca7a126ef22b45cebc05707e",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 69,
@@ -767,7 +789,8 @@
    "gainDB": 0.0,
    "source": "samples/A4_04.flac",
    "sourceSha256": "ccedb76b94abe5d5673f6f20c35469c447be3e77305efa2d56a72baf40f34ac2",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 69,
@@ -812,7 +835,8 @@
    "gainDB": 0.0,
    "source": "samples/Bb4_03.flac",
    "sourceSha256": "0ed6882cc7816ac6411248ea8f8b3757c1c7f4dff9fb98eb1c5611b2e9a9acd7",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 70,
@@ -823,11 +847,12 @@
    "frames": 68280,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -4.64,
+   "tuneCents": -4.4,
    "gainDB": 0.0,
    "source": "samples/Bb4_04.flac",
    "sourceSha256": "a6a843a4be1b71b88f2fb1d845d418786058bb4a825d29da236866632a979ccb",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 70,
@@ -838,11 +863,12 @@
    "frames": 78503,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -4.52,
+   "tuneCents": -4.5,
    "gainDB": 0.0,
    "source": "samples/Bb4_05.flac",
    "sourceSha256": "d155090c2b2e6a87f4385dd18bbd8765dacdc3c439070270773e58845912068a",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 70,
@@ -853,11 +879,12 @@
    "frames": 77708,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -5.08,
+   "tuneCents": -5.9,
    "gainDB": 0.0,
    "source": "samples/Bb4_02.flac",
    "sourceSha256": "a2acc8fc463de18c1635a530283e1c95f02556b1ab9e9bdb1b00457077b1e39c",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 72,
@@ -868,11 +895,12 @@
    "frames": 61739,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -12.15,
+   "tuneCents": -12.8,
    "gainDB": 0.0,
    "source": "samples/C5_03.flac",
    "sourceSha256": "2dfa17a529ad89e66b4f70d1bd05deef92dc74b23f1c111a63fb12a6f806c34c",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 72,
@@ -883,11 +911,12 @@
    "frames": 91177,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -13.67,
+   "tuneCents": -14.3,
    "gainDB": 0.0,
    "source": "samples/C5_04.flac",
    "sourceSha256": "1d325876a5c20d1dc693f3a14e1eca43ca2797d436f315e8274bf28dc82d4edb",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 72,
@@ -898,11 +927,12 @@
    "frames": 84485,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -9.85,
+   "tuneCents": -13.2,
    "gainDB": 0.0,
    "source": "samples/C5_01.flac",
    "sourceSha256": "f26d2e0ccd416479900091f22985f304dcbe3da16b4d1d17b25ba79466ee8a1f",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 72,
@@ -913,11 +943,12 @@
    "frames": 77088,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -13.19,
+   "tuneCents": -13.8,
    "gainDB": 0.0,
    "source": "samples/C5_05.flac",
    "sourceSha256": "d5eb35368f0b4ad38d0d790e8923db4e220a2795ab0fcc85ba1aacd1abafb0f9",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   },
   {
    "pitch": 74,
@@ -977,7 +1008,8 @@
    "gainDB": 0.0,
    "source": "samples/D5_02.flac",
    "sourceSha256": "19b3caa07be85a1cc5e6bd34b06cbf978050c89a972c1133b05f36c3b300113e",
-   "collection": "freepats-hang"
+   "collection": "freepats-hang",
+   "libraryCents": 0.0
   }
  ]
 }

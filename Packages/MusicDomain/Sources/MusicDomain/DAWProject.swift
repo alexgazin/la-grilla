@@ -87,7 +87,7 @@ public enum DAWProject {
                 lane.append("            <Notes id=\"\(id())\">")
                 for note in own.sorted(by: { ($0.tick, $0.pitch) < ($1.tick, $1.pitch) }) {
                     let key = note.pad >= 0 ? Compiler.drumMap[note.pad % Compiler.drumMap.count] : note.pitch
-                    let velocity = number(Double(max(1, min(127, note.velocity))) / 127)
+                    let velocity = number(Double(max(1, min(127, note.fileVelocity ?? note.velocity))) / 127)
                     lane.append("              <Note time=\"\(beats(note.tick))\" duration=\"\(beats(max(1, note.duration)))\" channel=\"\(note.pad >= 0 ? 9 : 0)\" key=\"\(max(0, min(127, key)))\" vel=\"\(velocity)\" rel=\"\(velocity)\"/>")
                 }
                 lane.append("            </Notes>")

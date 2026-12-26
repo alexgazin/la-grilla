@@ -1,0 +1,95 @@
+name: Tape loop screens (builds 71–72)
+# 71 · «Лента»: builds the app for the simulator, opens the tape screen with the demo phrase and keeps its
+# screenshots (RU and EN) as an artifact. Run by hand; it never publishes anything.
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/andrey-65-179688429011488]
+    paths:
+      - 'Features/TapeLooper*.swift'
+      - 'AudioRuntime/Tape*.swift'
+      - 'Packages/MusicDomain/Sources/MusicDomain/Tape*.swift'
+      - 'UITests/Build7*TapeUITests.swift'
+      - 'Resources/*/Tape.strings'
+      - '.github/workflows/tape-screens.yml'
+permissions:
+  contents: read
+# 84: on an Intel machine. An ARM one was often not to be had, and the job then ended without having started.
+concurrency:
+  group: tape-screens-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+jobs:
+  tape-screens:
+    runs-on: macos-26-intel
+    timeout-minutes: 195
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for testing
+        timeout-minutes: 45
+        run: |
+          set -o pipefail
+          python3 scripts/generate_project.py
+          git diff --exit-code -- LaGrilla.xcodeproj
+          xcodebuild -project LaGrilla.xcodeproj -scheme LaGrilla -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES -configuration Debug -derivedDataPath DerivedData CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO build-for-testing 2>&1 | tee tape-build.log | grep -E "error:|BUILD" || true
+          test "${PIPESTATUS[0]}" = 0
+      - name: Host audio for the simulator
+        timeout-minutes: 10
+        run: bash scripts/setup_ci_audio.sh
+      - name: Boot the simulator
+        timeout-minutes: 20
+        env:
+          GRILLA_CAPTURE_SCREENS: '0'
+          GRILLA_BOOT_SECONDS: '780'
+        run: bash scripts/screenshots.sh
+      # As in intel-ui.yml: a simulator answers slowly in the minutes after its first boot.
+      - name: Let the simulator settle
+        continue-on-error: true
+        timeout-minutes: 8
+        run: |
+          for TURN in $(seq 1 24); do
+            LOAD=$(sysctl -n vm.loadavg | awk '{print int($2)}')
+            echo "$(date +%T) load $LOAD"
+            if [ "$LOAD" -lt 8 ]; then break; fi
+            sleep 15
+          done
+      - name: Open the tape and capture it
+        # 84: on 23 December (51445034971) the machine was three to four times slower than usual: the first test passed in 31 minutes,
+        # the hour cut the second one short after 25.
+        timeout-minutes: 110
+        env:
+          TEST_RUNNER_GRILLA_INTEL_HOST: '1'
+        run: |
+          # Without this the step was green on 23 December (51389553042) although a test had failed: the pipe reported the end of `tail`.
+          set -o pipefail
+          DEVICE=$(cat /tmp/grilla-simulator-id)
+          xcodebuild -project LaGrilla.xcodeproj -scheme LaGrilla -destination "platform=iOS Simulator,id=$DEVICE" -derivedDataPath DerivedData -resultBundlePath TapeResults.xcresult -parallel-testing-enabled NO -only-testing:LaGrillaUITests/Build71TapeUITests -only-testing:LaGrillaUITests/Build72TapeUITests ARCHS=x86_64 ONLY_ACTIVE_ARCH=YES CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO test-without-building 2>&1 | tee tape-test.log | tail -40
+      - name: Export the screenshots
+        if: always()
+        timeout-minutes: 3
+        run: |
+          if test -d TapeResults.xcresult; then xcrun xcresulttool export attachments --path TapeResults.xcresult --output-path TapeAttachments || true; fi
+          mkdir -p TapeScreens
+          python3 - <<'PY'
+          import json,pathlib,shutil
+          root=pathlib.Path('TapeAttachments')
+          manifest=root/'manifest.json'
+          if manifest.exists():
+              for test in json.loads(manifest.read_text()):
+                  for item in test.get('attachments',[]):
+                      name=item.get('suggestedHumanReadableName') or item.get('exportedFileName')
+                      source=root/item['exportedFileName']
+                      if source.suffix=='.png' and source.exists():
+                          label=name.split('_')[0] if name.startswith('Tape-') else name
+                          shutil.copy2(source,pathlib.Path('TapeScreens')/(pathlib.Path(label).stem+'.png'))
+          print(sorted(p.name for p in pathlib.Path('TapeScreens').glob('*.png')))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tape-screens
+          path: |
+            TapeScreens
+            tape-build.log
+            tape-test.log

@@ -5,21 +5,21 @@ import XCTest
 /// when Claude isn't connected, the new-project Claude card, the Create menu and What's New.
 /// Answers are canned (`--ai-fixture`), never the network; without it Claude is not connected.
 final class ClaudeEverywhereUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 180 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     @MainActor private func launch(_ screen: String = "grid", _ extra: [String] = [], fixture: Bool = true) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "--screen", screen,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + (fixture ? ["--ai-fixture"] : []) + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         let ready = screen == "assistant" ? app.navigationBars["Claude"] : app.buttons["perform.transport"]
         XCTAssertTrue(ready.waitForExistence(timeout: 30))
         return app
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -178,6 +178,58 @@ final class ClaudeEverywhereUITests: XCTestCase {
         generate.tap()
         XCTAssertTrue(app.buttons["assistant.apply"].waitForExistence(timeout: 8), "A command needs no Claude")
         XCTAssertFalse(card.exists)
+    }
+
+    /// 84 · Without Claude a new song in words the builder can't read is composed on this iPhone: the card offers it, and in Commands mode
+    /// it opens at once. The composer has the words, and asks neither for consent nor for a key.
+    @MainActor func testWithoutClaudeANewSongInAnyWordsIsComposedOnThisIPhone() {
+        let words = "handpan backing in D minor"
+        for commandsOnly in [false, true] {
+            let app = launch("assistant", fixture: false)
+            if commandsOnly {
+                let commands = app.buttons["Commands"]
+                XCTAssertTrue(commands.waitForExistence(timeout: 8))
+                reveal(commands, in: app)
+                commands.tap()
+                XCTAssertTrue(eventually { app.staticTexts["assistant.ai-status"].value as? String == "commands" }, "Commands only")
+            }
+            ask(words, in: app)
+            if !commandsOnly {
+                XCTAssertTrue(any(app, "assistant.claude-connect").waitForExistence(timeout: 8), "The card says how to connect Claude")
+                let here = app.buttons["assistant.claude-offline"]
+                XCTAssertTrue(here.waitForExistence(timeout: 8), "and offers this iPhone")
+                XCTAssertEqual(here.label, "Compose on this iPhone")
+                reveal(here, in: app)
+                here.tap()
+            }
+            XCTAssertTrue(app.navigationBars["Compose with Claude"].waitForExistence(timeout: 15), "The composer opens")
+            let mood = any(app, "ai.mood")
+            XCTAssertTrue(mood.waitForExistence(timeout: 8), "without the consent page")
+            XCTAssertTrue((mood.value as? String ?? "").contains(words), "The words are in the request: \(mood.value as? String ?? "")")
+            XCTAssertFalse(app.buttons["ai.consent.allow"].exists || app.buttons["ai.setup"].exists, "Nothing is sent, and no key is asked for")
+            shoot(commandsOnly ? "84-commands-compose-on-this-iphone" : "84-card-compose-on-this-iphone")
+            app.terminate()
+        }
+    }
+
+    /// 84: parts the track builder can't play (80 bars) keep their reason and the table in Commands mode; the composer on this iPhone is offered beside them.
+    @MainActor func testInCommandsModeAFormTheBuilderCannotReadOffersTheTableAndTheComposer() {
+        let app = launch("assistant", fixture: false)
+        let commands = app.buttons["Commands"]
+        XCTAssertTrue(commands.waitForExistence(timeout: 8))
+        reveal(commands, in: app)
+        commands.tap()
+        XCTAssertTrue(eventually { app.staticTexts["assistant.ai-status"].value as? String == "commands" }, "Commands only")
+        ask("Part A 8 bars: Am F C G. Part B 80 bars: F G Am Am.", in: app)
+        XCTAssertTrue(app.staticTexts["assistant.error"].waitForExistence(timeout: 8), "The reason is shown")
+        XCTAssertTrue(app.buttons["assistant.table"].waitForExistence(timeout: 5), "The table is one tap away")
+        let here = app.buttons["assistant.compose-here"]
+        XCTAssertTrue(here.waitForExistence(timeout: 5), "and so is the composer")
+        XCTAssertEqual(here.label, "Compose on this iPhone")
+        reveal(here, in: app)
+        here.tap()
+        XCTAssertTrue(app.navigationBars["Compose with Claude"].waitForExistence(timeout: 15), "The composer opens")
+        app.terminate()
     }
 
     /// 65 · Andrey: instruments for the selected part without Claude are made on this iPhone (the

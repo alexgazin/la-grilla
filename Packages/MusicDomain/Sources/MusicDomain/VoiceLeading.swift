@@ -131,13 +131,27 @@ public extension VoiceLeading {
     }
 
     /// The family's register inside the instrument's comfortable reach (a cello section voices below
-    /// A4), unless that leaves less than an octave and a fifth.
+    /// A4), unless that leaves less than an octave and a fifth. 84: then the instrument is a small one (a psaltery, a handpan, a
+    /// glockenspiel, a didgeridoo) and voices its chords where it was recorded: a psaltery used to play from E2 up, two octaves under its strings.
     static func register(for entry: InstrumentEntry?, hasBass: Bool) -> ClosedRange<Int> {
         let family = register(family: entry?.family, hasBass: hasBass)
         guard let entry else { return family }
+        if let common = common(entry, family) { return common }
+        let range = entry.range
+        return max(range.lowerBound, min(family.lowerBound, range.upperBound - 24))...min(range.upperBound, max(family.upperBound, range.lowerBound + 24))
+    }
+
+    private static func common(_ entry: InstrumentEntry, _ family: ClosedRange<Int>) -> ClosedRange<Int>? {
         let reach = entry.comfortable ?? entry.range
-        let low = max(family.lowerBound, reach.lowerBound), high = min(family.upperBound, reach.upperBound)
-        return high - low >= 19 ? low...high : family
+        let low = max(family.lowerBound, reach.lowerBound), high = min(family.upperBound, reach.upperBound, entry.range.upperBound)
+        return high - low >= 19 ? low...high : nil
+    }
+
+    /// The voicings of a pattern's chords on one instrument. 84: a small one that has no room for the style's open shapes plays its chords close.
+    static func voicings(_ chords: [Chord], style: ChordVoicing, for entry: InstrumentEntry?, hasBass: Bool, scale: Set<Int>) -> [[Int]?] {
+        let register = register(for: entry, hasBass: hasBass), open = voicings(chords, style: style, register: register, scale: scale)
+        guard let entry, common(entry, self.register(family: entry.family, hasBass: hasBass)) == nil, zip(chords, open).contains(where: { isFree($0) && $1 == nil }) else { return open }
+        return voicings(chords, style: .close, register: register, scale: scale)
     }
 
     /// Style voicings for a pattern's chords in order, voice-led like `voicings(_:)` (the pattern's
@@ -194,54 +208,109 @@ public extension VoiceLeading {
         let classes = Set(chord.effectiveIntervals.map { $0 % 12 })
         func has(_ interval: Int) -> Bool { classes.contains(interval) }
         func allowed(_ interval: Int) -> Bool { has(interval) || scale.contains((root + interval) % 12) }
-        let altered: Set<Quality> = [.dim, .aug, .diminished7, .m7b5, .augmented7, .augmentedMajor7]
+        // 74: every chord with a flattened or raised fifth, not only the first six (a 9♭5's cluster played a natural fifth).
+        let altered: Set<Quality> = [.dim, .aug, .diminished7, .m7b5, .augmented7, .augmentedMajor7, .sevenFlat5, .nineFlat5, .nineSharp5,
+                                     .major7Flat5, .minor7Sharp5, .minor9Flat5]
         let plain = chord.customIntervals == nil && !altered.contains(chord.quality) && !has(1) && !(has(3) && has(4))
         let third: Int? = has(4) ? 4 : has(3) ? 3 : has(5) ? 5 : has(2) ? 2 : nil
         let fifth = has(7) ? 7 : has(6) ? 6 : has(8) ? 8 : 7
         let seventh: Int? = has(10) ? 10 : has(11) ? 11 : has(9) && !has(2) ? 9 : nil
         let ninth: Int? = has(2) ? 2 : plain && third != 2 && allowed(2) ? 2 : nil
         guard let third else { return [] }
+        // 74 · What a voicing may never leave out: the third (or suspension), the seventh and every altered or named
+        // extension tone; the fifth too unless the chord has a seventh (or its quality marks it optional). A shape that
+        // lacks one (a 7♭9 voiced as a plain 7, a 9 without its seventh) is dropped, and the style falls back to a shape
+        // built from the chord's own essential tones.
+        let need = essentialTones(chord)
+        func complete(_ shapes: [[Int]]) -> [[Int]] { shapes.filter { need.isSubset(of: Set($0.map { (($0 % 12) + 12) % 12 })) } }
         switch style {
         case .close:
             return []
         case .drop2:
             // Four voices: rootless 3-5-7-9 over a seventh chord, else the triad with its ninth or octave.
             let four = seventh.map { [third, fifth, $0, ninth ?? 0] } ?? [0, third, fifth, ninth ?? 12]
-            return closeRotations(four, third: third).map { close in
-                var notes = close
-                notes[close.count - 2] -= 12
-                return notes.sorted()
+            func dropped(_ tones: [Int]) -> [[Int]] {
+                closeRotations(tones, third: third).map { close in
+                    var notes = close
+                    notes[close.count - 2] -= 12
+                    return notes.sorted()
+                }
             }
+            let usual = complete(dropped(four))
+            if !usual.isEmpty || need.count > 4 { return usual }
+            // The chord's own tones: rootless over a seventh chord, the filler a ninth or the fifth.
+            var tones = need.sorted()
+            if seventh != nil {
+                for filler in [ninth, fifth] where tones.count < 4 { if let filler, !tones.contains(filler % 12) { tones.append(filler % 12) } }
+            } else {
+                tones = [0] + tones
+                for filler in [ninth, fifth] where tones.count < 4 { if let filler, !tones.contains(filler % 12) { tones.append(filler % 12) } }
+            }
+            return complete(dropped(tones))
         case .spread:
             // Root and fifth (or seventh) low with the third an octave up, then the drop-2-and-4 inversions.
             let open = [0, seventh ?? fifth, third + 12, fifth + 12]
             let four = seventh.map { [0, third, fifth, $0] } ?? [0, third, fifth, 12]
-            return [open] + closeRotations(four, third: third).map { close in [close[0] - 12, close[2] - 12, close[1], close[3]].sorted() }
+            func opened(_ tones: [Int]) -> [[Int]] {
+                closeRotations(tones, third: third).map { close in
+                    var notes = close
+                    if notes.count >= 4 { notes[0] -= 12; notes[2] -= 12 }
+                    return notes.sorted()
+                }
+            }
+            let usual = complete([open] + opened(four))
+            if !usual.isEmpty || need.count > 4 { return usual }
+            // Root, the chord's essential tones and, when that is fewer than four voices, its fifth: open like every spread shape.
+            var tones = [0] + need.sorted()
+            if tones.count < 4, !tones.contains(fifth % 12) { tones.append(fifth % 12) }
+            return complete(opened(tones))
         case .quartal:
             if chord.quality == .m7b5 { return [[0, 6, 10, 15], [3, 6, 10, 12]] }
             guard plain else { return shapes(chord, style: .drop2, scale: scale) }
+            let fourths: [[Int]]
             switch (third, seventh) {
             case (3, nil) where allowed(5) && allowed(10), (3, 10?) where allowed(5):
-                return [[5, 10, 15, 19], [0, 5, 10, 15]]                    // So What: 11 b7 b3 5
+                fourths = [[5, 10, 15, 19], [0, 5, 10, 15]]                 // So What: 11 b7 b3 5
             case (4, 10?) where allowed(2) && allowed(9):
-                return [[10, 16, 21, 26], [4, 10, 14, 21]]                  // b7 3 13 9, 3 b7 9 13
+                fourths = [[10, 16, 21, 26], [4, 10, 14, 21]]               // b7 3 13 9, 3 b7 9 13
             case (4, 11?) where allowed(2) && allowed(9):
-                return [[11, 16, 21, 26], [7, 11, 16, 21]]                  // 7 3 6 9, 5 7 3 6
+                fourths = [[11, 16, 21, 26], [7, 11, 16, 21]]               // 7 3 6 9, 5 7 3 6
             case (4, nil) where allowed(2) && allowed(9), (4, 9?) where allowed(2):
-                return [[4, 9, 14, 19], [9, 14, 19, 24]]                    // 3 6 9 5, 6 9 5 1
+                fourths = [[4, 9, 14, 19], [9, 14, 19, 24]]                 // 3 6 9 5, 6 9 5 1
             case (5, _) where allowed(10):
-                return ninth == nil ? [[7, 12, 17, 22]] : [[0, 5, 10, 14], [7, 12, 17, 22]]
+                fourths = ninth == nil ? [[7, 12, 17, 22]] : [[0, 5, 10, 14], [7, 12, 17, 22]]
             case (2, _):
-                return [[0, 7, 14, 19]]
+                fourths = [[0, 7, 14, 19]]
             default:
-                return shapes(chord, style: .drop2, scale: scale)
+                fourths = []
             }
+            // 74: a stack of fourths that lacks a tone the chord is named by (7#11's #11, 13's 13th) is not that chord.
+            let kept = complete(fourths)
+            return kept.isEmpty ? shapes(chord, style: .drop2, scale: scale) : kept
         case .cluster:
             if chord.quality == .m7b5 { return [[3, 6, 10, 12], [0, 6, 10, 15]] }
             guard plain, let ninth else { return shapes(chord, style: .spread, scale: scale) }
-            if third == 5 || third == 2 { return [[0, 5, 7, ninth + 12]] }
-            return [[0, seventh ?? 7, ninth + 12, third + 12], [7, 12, ninth + 12, third + 12]]
+            // A suspension's own tone (the 4th of sus4, the 2nd of sus2) stands in for the third; the other is never added.
+            let clusters: [[Int]]
+            if third == 2 { clusters = [[0, seventh ?? fifth, 12 + ninth, 12 + fifth]] }
+            else if third == 5 { clusters = [[0, 5, fifth, ninth + 12]] }
+            else { clusters = [[0, seventh ?? fifth, ninth + 12, third + 12], [fifth, 12, ninth + 12, third + 12]] }
+            // 74: the second shape of a ninth chord had no seventh at all (a C9 cluster was a Cadd9).
+            let kept = complete(clusters)
+            return kept.isEmpty ? shapes(chord, style: .spread, scale: scale) : kept
         }
+    }
+
+    /// 74 · The tones (semitones above the root, inside an octave) a style voicing must keep: the third or suspension,
+    /// the seventh, every altered tone and the named extension (the quality's `requiredVoicingIntervals`), less the root
+    /// (a rootless voicing is standard) and, when the chord has a seventh or its quality allows it, the perfect fifth.
+    /// Custom formulas keep whatever shapes they get, as before.
+    static func essentialTones(_ chord: Chord) -> Set<Int> {
+        guard chord.customIntervals == nil else { return [] }
+        var need = Set(chord.quality.requiredVoicingIntervals.map { $0 % 12 }).subtracting([0])
+        let classes = Set(chord.quality.intervals.map { $0 % 12 })
+        if classes.contains(10) || classes.contains(11) || chord.quality.optionalVoicingIntervals.contains(7) { need.remove(7) }
+        return need
     }
 
     /// The close-position rotations of a chord's tones (semitones above the root), each rising from
@@ -272,6 +341,72 @@ public extension VoiceLeading {
         case .dense:
             guard let top = sorted.last, top + 12 <= min(96, ceiling), !sorted.contains(top + 12) else { return sorted }
             return sorted + [top + 12]
+        }
+    }
+}
+
+// MARK: - 84 · Inside the recordings
+
+/// A recording sounds like its instrument only near the notes it was made at. Whole chords and lines move by octaves into the instrument's range
+/// (`InstrumentEntry.range`); a note that is still outside goes alone.
+enum RecordedRange {
+    static func fold(_ pitch: Int, into range: ClosedRange<Int>) -> Int {
+        var value = pitch
+        while value < range.lowerBound { value += 12 }
+        while value > range.upperBound, value - 12 >= range.lowerBound { value -= 12 }
+        return value
+    }
+
+    /// The octaves these notes move by together: the fewest left outside, then the shortest way; 0 while all of them are inside.
+    static func shift(_ pitches: [Int], into range: ClosedRange<Int>) -> Int {
+        guard pitches.contains(where: { !range.contains($0) }) else { return 0 }
+        func outside(_ shift: Int) -> Int { pitches.reduce(0) { $0 + (range.contains($1 + shift) ? 0 : 1) } }
+        return stride(from: -60, through: 60, by: 12).map { (outside($0), abs($0), $0) }.min { ($0.0, $0.1) < ($1.0, $1.1) }?.2 ?? 0
+    }
+
+    static func fitted(_ notes: [NoteEvent], into range: ClosedRange<Int>) -> [NoteEvent] {
+        guard notes.contains(where: { !range.contains($0.pitch) }) else { return notes }
+        let shift = shift(notes.map(\.pitch), into: range)
+        var moved: [NoteEvent] = [], taken: [Int: Set<Int>] = [:]
+        for note in notes {
+            var note = note
+            note.pitch = fold(note.pitch + shift, into: range)
+            if taken[note.tick, default: []].insert(note.pitch).inserted { moved.append(note) }
+        }
+        return moved
+    }
+
+    /// The chord notes of one part, each inside `range`. Two strings that meet on one pitch are one note.
+    static func fitted(_ notes: [CompiledNote], into range: ClosedRange<Int>) -> [CompiledNote] {
+        guard notes.contains(where: { !range.contains($0.pitch) }) else { return notes }
+        let shift = shift(notes.map(\.pitch), into: range)
+        var moved: [CompiledNote] = [], started: [Int: Int] = [:]
+        for note in notes {
+            var note = note
+            note.pitch = fold(note.pitch + shift, into: range)
+            if let last = started[note.pitch], abs(note.tick - last) < barTicks / 32 { continue }
+            started[note.pitch] = note.tick
+            moved.append(note)
+        }
+        return moved
+    }
+
+    /// The lines this backing wrote (patterns `old` does not know), on the instruments they ended up with: an answer's riff is written between E3
+    /// and D6 whatever plays it. A distorted guitar has a range of its own (`DistortedGuitar`). `changed`: the tracks of a song you keep whose own
+    /// line, the app's, went to another instrument.
+    static func fit(_ project: inout Project, since old: Set<UUID>, changed: Set<UUID> = []) {
+        for track in project.tracks where track.role == .melody && track.locked != true {
+            // A handpan with a layout plays the notes it has.
+            guard let entry = InstrumentCatalog.entry(track.studioSound), !entry.isKit, entry.family != .guitar, entry.id != "hang" || project.instrumentPitches == nil else { continue }
+            let ids = Set(track.clips.map(\.patternID)).subtracting(changed.contains(track.id) ? [] : old)
+            let places = project.patterns.indices.filter { ids.contains(project.patterns[$0].id) }, pitches = places.flatMap { (project.patterns[$0].notes ?? []).map(\.pitch) }
+            let shift = shift(pitches, into: entry.range)
+            guard pitches.contains(where: { !entry.range.contains($0) }) else { continue }
+            for place in places {
+                project.patterns[place].notes = project.patterns[place].notes.map { notes in
+                    fitted(notes.map { note in var note = note; note.pitch += shift; return note }, into: entry.range)
+                }
+            }
         }
     }
 }

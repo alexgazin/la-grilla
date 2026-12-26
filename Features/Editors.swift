@@ -72,14 +72,21 @@ struct ChordEditor: View {
             // 58: Preview and Apply float on a bar without its own fill; only the buttons are glass.
             .safeAreaBar(edge:.bottom,spacing:0){
                 // 60 · Voice 2.0 (group G): "Change by voice" changes the fields and plays the chord; Apply still applies.
-                VStack(spacing:6){SpeechStatus(session:session,entry:.chord,showsPrivacy:false).padding(.horizontal,22)
+                VStack(spacing:6){SpeechStatus(session:session,entry:.chord,showsPrivacy:false,onPlate:true).padding(.horizontal,16)
                 HStack(spacing:12){SpeechTalkButton(session:session,entry:.chord){heard in if let symbol=session.speech.chordHeard(heard,current:text){text=symbol;parse();audition()}}.luzFloatingAction().buttonBorderShape(.circle);chordActions}.padding(.horizontal,22).padding(.vertical,8)}
             }
             .navigationTitle("Edit chord").navigationBarTitleDisplayMode(.inline).toolbar{if panelClose==nil{ToolbarItem(placement:.cancellationAction){Button("Cancel"){close()}}} // 66: the column has its own close
-                if storedChord{ToolbarItem(placement:.primaryAction){moreMenu}}}}
-        .onAppear{chord=selection.chord;text=chord.symbol;duration=selection.duration;family=chord.quality.family;formulaText=chord.effectiveIntervals.map(String.init).joined(separator:", ")}
+                if showsMore{ToolbarItem(placement:.primaryAction){moreMenu}}}}
+        .onChange(of:storedChord,initial:true){_,stored in if stored{showsMore=true}}
+        .onDisappear{presence.shown=false}
+        .onAppear{presence.shown=true;chord=selection.chord;text=chord.symbol;duration=selection.duration;family=chord.quality.family;formulaText=chord.effectiveIntervals.map(String.init).joined(separator:", ")}
     }
     // Keep the two frequent actions reachable while the chord catalog scrolls.
+    /// 85: «…» stays once it is there: its own Delete takes the chord away while the menu still closes into the button.
+    @State private var showsMore=false
+    /// Whether this editor is still on screen: a close that waits must not shut the editor of the next chord.
+    @State private var presence=Presence()
+    private final class Presence{var shown=true}
     /// The chord in the song (nil for an empty bar being filled).
     private var storedChord:Bool { session.project.patterns.first{$0.id==selection.patternID}?.chords.contains{$0.id==selection.id} ?? false }
     /// U29 moved touch and hold on a chord to listening, so Delete lives here, one tap away
@@ -88,8 +95,10 @@ struct ChordEditor: View {
         Menu {
             Button("Delete chord",systemImage:"trash",role:.destructive){
                 let id=selection.id,pattern=selection.patternID
-                session.edit{p in if let i=p.patterns.firstIndex(where:{$0.id==pattern}){p.patterns[i].chords.removeAll{$0.id==id}}}
-                close()
+                // 85: the chord may be gone already (Undo beside the iPad's column): then there is nothing to put into the history.
+                if storedChord{session.edit{p in if let i=p.patterns.firstIndex(where:{$0.id==pattern}){p.patterns[i].chords.removeAll{$0.id==id}}}}
+                // The column goes at once, with the menu that is still closing; the sheet takes its time by itself.
+                if panelClose==nil{close()}else{let here=presence;Luz.afterMenu{if here.shown{close()}}}
             }.accessibilityIdentifier("chord.delete")
         } label:{Image(systemName:"ellipsis.circle").frame(minWidth:44,minHeight:44)}
             .accessibilityLabel("More")
@@ -126,7 +135,7 @@ struct ChordEditor: View {
         guard prepared()else{return}
         guard session.project.patterns.contains(where:{$0.id==selection.patternID})else{error=HarmonyError.stale.localizedDescription;return}
         let revision=session.project.revision
-        session.edit{p in guard let i=p.patterns.firstIndex(where:{$0.id==selection.patternID})else{throw HarmonyError.stale};p.patterns[i].chords.removeAll(where:{$0.tick<selection.tick+duration && $0.tick+$0.duration>selection.tick});p.patterns[i].chords.append(ChordEvent(tick:selection.tick,duration:duration,chord:chord))}
+        session.edit{p in guard let i=p.patterns.firstIndex(where:{$0.id==selection.patternID})else{throw HarmonyError.stale};p.patterns[i].writeChord(chord,tick:selection.tick,duration:duration,replacing:selection.id)}
         if session.project.revision>revision{session.tourEvent(.chordChanged);close()}
     }
 }
@@ -440,7 +449,7 @@ struct BassView: View {
         }
         if enabled {Section{
             Picker("Register",selection:Binding(get:{session.project.bassOctave},set:{v in session.edit{try MusicalEditing.setBassRegister(v,in:&$0)}})){Text("Low").tag(-1);Text("Natural").tag(0);Text("High").tag(1)}
-            HStack{Text("Gate");Slider(value:Binding(get:{session.project.bassGate},set:{v in session.edit{$0.bassGate=v}}),in:0.1...1).accessibilityLabel("Bass gate");Text("\(Int(session.project.bassGate*100))%").monospacedDigit()}
+            HStack{Text("Gate");SteadySlider(Binding(get:{session.project.bassGate},set:{v in session.coalescedMusicEdit{$0.bassGate=v}}),in:0.1...1,ends:{session.mixerGesture=false}).accessibilityLabel("Bass gate");Text("\(Int(session.project.bassGate*100))%").monospacedDigit()}
         }.disabled(editingLocked)}
     }.tint(.bass).navigationTitle("Bass")
         // 66 · HIG Sheets: an editing sheet. Cancel (leading) puts the bass back as the sheet found it, Done (trailing) keeps it.
@@ -788,7 +797,7 @@ private struct MetronomeSettingsRows: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             LabeledContent("Level", value: String(format: NSLocalizedString("%+.0f dB", comment: "Metronome level"), audio.metronomeSettings.gainDB))
-            Slider(value: Binding(get: { audio.metronomeSettings.gainDB }, set: { audio.metronomeSettings.gainDB = ($0).rounded() }), in: -24...6, step: 1)
+            SteadySlider(Binding(get: { audio.metronomeSettings.gainDB }, set: { audio.metronomeSettings.gainDB = ($0).rounded() }), in: -24...6, step: 1)
                 .accessibilityLabel("Metronome level").accessibilityIdentifier("settings.metronome.level")
         }
         Toggle("Accent the first beat", isOn: $audio.metronomeSettings.accent).accessibilityIdentifier("settings.metronome.accent")

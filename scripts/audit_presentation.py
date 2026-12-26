@@ -28,7 +28,7 @@ for key,value in catalogs['ru'].items():
     assert placeholder.findall(key)==placeholder.findall(value),f'Changed formatting: {key}'
 # 60 · Feature tables (Localizable.strings is frozen): each one has RU and EN with the same keys, no
 # duplicates, and Russian keeps every format of its key. Their keys are checked against code by each group's tests.
-for table in ('Vocal','VocalTools','Voice','Latency','WholeSong','Players','Loops','Stems','Room','Plugins','Tablet','Master','Safety','Access','AI','Transport','BackingTrack'):
+for table in ('Vocal','VocalTools','Voice','Latency','WholeSong','Players','Loops','Stems','Room','Plugins','Tablet','Master','Safety','Access','AI','Transport','BackingTrack','Studio','Tape'):
     paths={language:root/f'Resources/{language}.lproj/{table}.strings' for language in ('en','ru')}
     if not any(path.exists() for path in paths.values()):continue
     assert all(path.exists() for path in paths.values()),f'{table}.strings needs both RU and EN'
@@ -169,6 +169,153 @@ for path in ui_paths:
 assert not glass_issues,'Liquid Glass rules: '+'; '.join(sorted(glass_issues))
 for name,rule in sorted(pending_glass-still_pending):
     print(f'Notice: {name} now passes the {rule} rule; remove it from pending_glass in scripts/audit_presentation.py.')
+# 84 · Two things iOS 26 does that neither the compiler nor a glance at the screen shows.
+# A picture that fills its frame hides what is left over (clipped, clipShape), but that part still takes touches and lies over the
+# neighbours: Voice to MIDI's own mode buttons did not answer a tap. Such a picture takes no touches at all. The square pictures in
+# square frames leave nothing over.
+square_pictures={('BeatMachineView.swift','Image(name).resizable().scaledToFill().accessibilityHidden(true)'),('BeatMachineView.swift','Image("genre-machine")'),
+    ('MasterAssistView.swift','Image(art)'),('InstrumentBrowser.swift','Image(uiImage: image)'),('VoiceInputButton.swift','Image("speech-pack")'),
+    ('SessionPlayersView.swift','Image(role.artwork)'),('VoiceSettingsView.swift','Image("speech-pack")')}
+filled=re.compile(r'Image\([^\n]*(?:scaledToFill\(\)|contentMode:\s*\.fill\b)')
+# 85 · The system's Slider goes on by itself after the finger has left (SteadySlider.swift), so a finger never gets one: it is only what
+# VoiceOver meets in place of a knob drawn by us.
+def balanced(source,start):
+    """The end of the bracket that opens at start."""
+    depth=0
+    for index in range(start,len(source)):
+        depth+=source[index] in '({[';depth-=source[index] in ')}]'
+        if depth==0:return index+1
+    return len(source)
+def code_only(source):
+    """The source with its comments and strings blanked, the code inside interpolations kept; every place stays where it was."""
+    out=list(source);index=0
+    def blank(start,end):
+        for place in range(start,end):
+            if out[place]!='\n':out[place]=' '
+    while index<len(source):
+        if source.startswith('//',index):
+            end=source.find('\n',index);end=len(source) if end<0 else end;blank(index,end);index=end
+        elif source.startswith('/*',index):
+            end=source.find('*/',index);end=len(source) if end<0 else end+2;blank(index,end);index=end
+        elif source[index]=='"':
+            quote='"""' if source.startswith('"""',index) else '"';place=index+len(quote);begun=index
+            while place<len(source) and not source.startswith(quote,place):
+                if source.startswith('\\(',place):
+                    end=balanced(source,place+1);blank(begun,place+2);inner=code_only(source[place+2:end-1]);out[place+2:end-1]=inner;begun=place=end-1
+                else:place+=2 if source[place]=='\\' else 1
+            place=min(len(source),place+len(quote));blank(begun,place);index=place
+        else:index+=1
+    return ''.join(out)
+def plain_sliders(source):
+    """The line of each Slider outside an accessibilityRepresentation."""
+    source=code_only(source)
+    spoken=[(found.start(),balanced(source,found.end()-1)) for found in re.finditer(r'\.accessibilityRepresentation\s*(?:\(\s*content\s*:\s*)?\{',source)]
+    for call in re.finditer(r'(?<![A-Za-z])(?:UI)?Slider\s*(?:\.init\s*)?(?=\()',source):
+        if not any(start<call.start()<end for start,end in spoken):yield source.count('\n',0,call.start())+1
+touch_issues=[];pictures_used=set()
+for path in ui_paths:
+    lines=[re.sub(r'(?<!:)//.*','',line) for line in path.read_text().split('\n')]
+    for number,line in enumerate(lines):
+        if filled.search(line):
+            known=[entry for entry in square_pictures if entry[0]==path.name and entry[1] in line]
+            pictures_used.update(known)
+            around='\n'.join(lines[max(0,number-10):number+11])
+            if not known and '.allowsHitTesting(false)' not in around:touch_issues.append(f'{path.name}:{number+1}: a filled picture takes touches outside its frame')
+    if path.name!='SteadySlider.swift':
+        for number in plain_sliders(path.read_text()):touch_issues.append(f'{path.name}:{number}: a Slider under a finger is a SteadySlider')
+assert not touch_issues,'Touch rules: '+'; '.join(sorted(set(touch_issues)))
+assert pictures_used==square_pictures,'square_pictures in scripts/audit_presentation.py names a picture that is gone: '+repr(sorted(square_pictures-pictures_used))
+# 84 · Engine rule. The playhead, the levels and the pad hits change thirty times a second, and a view whose drawing code reads one of them is drawn
+# again each time with everything in it. An open menu was then built again and again until the app stopped answering (the Grid's tools menu). So a view
+# that holds a menu, a picker or a text field leaves them to a small view of its own: `LiveReading`, `onEngineChange`, a leaf (Features/LiveReadings.swift).
+# The performance's clock, the tape's input level, the MIDI counters and a capture's level are written as often. A view that builds such a holder with a
+# closure builds it anew with every drawing too: SwiftUI cannot tell that a closure is the same.
+engine_value=re.compile(r'\baudio\.(?:tick|clock|meters|peakHolds|padHits|countRemaining)\b|\btake\.(?:elapsed|waitingSeconds|level)\b|\bruntimeTrace(?:Report|CurrentState)\b'
+                        r'|\b(?:live|performance)\.(?:seconds|beatsToLaunch)\b|\bmodel\.inputLevel\b|\bmidi\.(?:outputSent|lastMessage|fixtureReceivedNotes)\b|\bcapture\.(?:elapsed|waitingSeconds|trace)\b')
+held_control=re.compile(r'\b(?:Menu|Picker|TextField|TextEditor|ControlGroup)\s*[({]|\.contextMenu\b')
+def drawing_only(code):
+    """The code without what runs later (actions, tasks, changes) and without the closures that views of their own evaluate."""
+    out=list(code)
+    def blank(start,end):
+        for place in range(start,end):
+            if out[place]!='\n':out[place]=' '
+    # A graph takes the playhead as a closure and reads it in a small view of its own (VocalPlayhead).
+    for argument in re.finditer(r'\bplayhead\s*:\s*(?=\{)',code):blank(argument.end(),balanced(code,argument.end()))
+    later=r'\.(?:onTapGesture|onLongPressGesture|accessibilityAction|accessibilityAdjustableAction|onChange|onAppear|onDisappear|task|onReceive|onEnded|onChanged|refreshable|onSubmit|onKeyPress)'
+    for call in re.finditer(r'\bLiveReading(?=\()|\.onEngineChange(?=\()|\b(?:Task|IconButton|Button)(?=\s*[({])|'+later+r'\b',code):
+        end=call.end();name=call[0].lstrip('.')
+        arguments=re.match(r'\s*(?=\()',code[end:]);inside=''
+        if arguments:
+            closing=balanced(code,end+arguments.end());inside=code[end:closing]
+            if name in ('LiveReading','onEngineChange') or re.search(r'\baction\s*:',inside):blank(end,closing)
+            end=closing
+        closure=re.match(r'\s*(?:perform\s*:\s*)?(?=\{)',code[end:])
+        if closure and not (name=='Button' and re.search(r'\baction\s*:',inside)):blank(end,balanced(code,end+closure.end()))
+    return ''.join(out)
+def engine_readers(sources):
+    """The views that hold a menu, a picker or a text field and draw from the running engine: (file, line, view, member)."""
+    member=re.compile(r'\b(?:(var)\s+(\w+)([^={}\n]*)|(func)\s+(\w+)([^{}]*))\{');types={}
+    for name,source in sources.items():
+        code=drawing_only(code_only(source))
+        spans=[(m.start(),balanced(code,m.end()-1),m[1],m[0]) for m in re.finditer(r'\b(?:struct|extension|class|enum)\s+(\w+)[^{]*\{',code)]
+        for start,end,owner,_ in spans:
+            held=types.setdefault(owner,{'members':{},'draws':set(),'functions':set(),'stored':{},'controls':False})
+            nested=[(a,b) for a,b,_,_ in spans if a>start and b<end]
+            own=''.join(' ' if any(a<=place<b for a,b in nested) else letter for place,letter in enumerate(code[start:end],start)) if nested else code[start:end]
+            held['controls']|=bool(held_control.search(own))
+            for stored in re.finditer(r'\b(?:let|var)\s+(\w+)\s*(?::\s*([A-Z]\w+)|=\s*([A-Z]\w+)\s*\()',own):held['stored'][stored[1]]=stored[2] or stored[3]
+            for found in member.finditer(own):
+                text=own[found.end()-1:balanced(own,found.end()-1)]
+                # A function that gives nothing back is an action, whoever calls it.
+                if found[4] and '->' not in found[6]:continue
+                held['members'].setdefault(found[2] or found[5],[]).append((name,code.count('\n',0,start+found.start())+1,text))
+                # What gives a view or a toolbar back is drawn; a plain value counts where one of those reads it.
+                if re.search(r'\bsome\s+\w*(?:View|Content|Commands)\b',found[3] or found[6] or ''):held['draws'].add(found[2] or found[5])
+                if found[4]:held['functions'].add(found[5])
+    def children(held):
+        """The views of the app that its drawing code builds with a closure of their own, trailing or between the brackets."""
+        for key in held['draws']:
+            for _,_,text in held['members'].get(key,[]):
+                for call in re.finditer(r'(?<![\w.])([A-Z]\w+)\s*(?=[({])',text):
+                    if 'body' not in types.get(call[1],{'members':{}})['members']:continue
+                    end=balanced(text,call.end());inside=text[call.end():end]
+                    if '{' in inside or re.match(r'\s*\{',text[end:]):yield call[1]
+    grown=True
+    while grown:
+        grown=False
+        for held in types.values():
+            if not held['controls'] and any(types[child]['controls'] for child in children(held)):held['controls']=grown=True
+    fast={(owner,key) for owner,held in types.items() for key,places in held['members'].items() if any(engine_value.search(text) for _,_,text in places)}
+    grown=True
+    while grown:
+        grown=False
+        for owner,held in types.items():
+            for key,places in held['members'].items():
+                if (owner,key) in fast:continue
+                for _,_,text in places:
+                    for call in re.finditer(r'(?<![\w.])(?:(\w+)\.)?(\w+)\b(\()?(?!\s*:)',text):
+                        of=owner if call[1] in (None,'self') else {'session':'Session','audio':'AudioController'}.get(call[1]) or held['stored'].get(call[1])
+                        if (of,call[2]) not in fast:continue
+                        # Another object's function is called to do something; its properties and this view's own functions are read.
+                        if call[2] in types[of]['functions'] and (of!=owner or not call[3]):continue
+                        fast.add((owner,key));grown=True;break
+                    if (owner,key) in fast:break
+    return sorted((name,line,owner,key) for owner,key in fast if types[owner]['controls'] and 'body' in types[owner]['members'] and key in types[owner]['draws'] for name,line,text in types[owner]['members'][key])
+engine_issues=engine_readers({path.name:path.read_text() for path in ui_paths+runtime_paths})
+assert not engine_issues,'Engine rule: '+'; '.join(f'{name}:{line}: {owner}.{key} draws a view with a menu from the running engine' for name,line,owner,key in engine_issues)
+
+# 84 · A search in the interface tests stops when it has found: `for … in 0..<12 where !row.isHittable { swipe }` asks all twelve times, also when the
+# row was there from the start, and every question costs a second or two on the server (one test of the parts' table spent a minute on them).
+search_issues=[f'{path.name}:{number}' for path in sorted((root/'UITests').glob('*.swift')) for number,line in enumerate(path.read_text().split('\n'),1)
+               if re.search(r'\bfor _ in [^{]*\bwhere\b',line.split('//')[0])]
+assert not search_issues,'A search loop ends with `if found { break }`: '+', '.join(search_issues)
+
+# 84 · Every wait of the interface tests follows the machine: the server's Intel machines need two to four times as long. The waits of an element and of
+# XCTWaiter do so by themselves (UITests/Host.swift); the waits of a test case are XCTest's own and carry the factor where they are called, and so do deadlines.
+wait_issues=[f'{path.name}:{number}' for path in sorted((root/'UITests').glob('*.swift')) if path.name!='Host.swift' for number,line in enumerate(path.read_text().split('\n'),1)
+             if re.search(r'(?<![\w.])(?:self\.)?(?:wait\(for:|waitForExpectations\(|fulfillment\(of:)|XCTWaiter\(\)|[dD]eadline\s*=\s*Date\(\)',line.split('//')[0]) and 'Host.pace' not in line]
+assert not wait_issues,'A wait in the interface tests is given `* Host.pace`: '+', '.join(wait_issues)
+
 def luminance(hex_value):
     values=[int(hex_value[i:i+2],16)/255 for i in (0,2,4)]
     linear=[v/12.92 if v<=0.04045 else ((v+0.055)/1.055)**2.4 for v in values]

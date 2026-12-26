@@ -115,7 +115,7 @@ struct PadSampleLibraryView: View {
             }
         }
         .onDisappear { action?.cancel(); stopPreview() }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { stopPreview() } }
+        .onChange(of: scenePhase) { _, phase in if phase == .background { stopPreview() } }  // 84: not for Control Center
     }
 
     private func row(_ sample: SampleAsset) -> some View {

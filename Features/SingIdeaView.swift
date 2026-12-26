@@ -109,11 +109,14 @@ struct SingIdeaCaptureView: View {
                 Text("Hum a melody and the song grows around it, note for note.", tableName: "Voice").font(.footnote).foregroundStyle(Color.muted)
                 recordButton
                 if capture.state == .recording {
-                    Text(verbatim: String(format: "%d:%02d", Int(capture.elapsed) / 60, Int(capture.elapsed) % 60)).font(.title3.monospacedDigit())
-                    if capture.elapsed >= SungIdea.maximumSeconds - 0.5 {
-                        Text("60 seconds: enough for a chorus and a verse.", tableName: "Voice").font(.caption).accessibilityIdentifier("song.melody.limit")
+                    LiveReading({ Int(capture.elapsed) }) { seconds in
+                        Text(verbatim: String(format: "%d:%02d", seconds / 60, seconds % 60)).font(.title3.monospacedDigit())
+                    }
+                    LiveReading({ capture.elapsed >= SungIdea.maximumSeconds - 0.5 }) { full in
+                        if full { Text("60 seconds: enough for a chorus and a verse.", tableName: "Voice").font(.caption).accessibilityIdentifier("song.melody.limit") }
                     }
                 }
+                if capture.state == .interrupted { kept }
                 if capture.state == .analyzing { ProgressView() }
                 if let error = capture.error { Text(verbatim: error).font(.footnote).foregroundStyle(Color.record).accessibilityIdentifier("voice.notice.error") }
                 if let idea { result(idea) }
@@ -125,8 +128,15 @@ struct SingIdeaCaptureView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .cancellationAction) { Button { capture.stop(); dismiss() } label: { Text("Cancel", tableName: "Voice") } } }
         .onChange(of: capture.resultVersion) { _, _ in build() }
-        .onDisappear { capture.stop() }
+        .onDisappear { capture.stop(); capture.dropInterrupted() }
         .accessibilityIdentifier("idea.sing")
+    }
+
+    /// 84: the input ended by itself: what was hummed before that waits, as in Voice to MIDI. Record above starts a new take.
+    private var kept: some View {
+        LuzNotice(kind: .caution, text: LocalizedStringKey(String(format: NSLocalizedString("Recording was interrupted. %@ was kept; analyse it?", comment: "Voice"), VoiceToMIDIView.clock(capture.keptSeconds))),
+                  actions: [("Analyse", { capture.analyzeInterrupted() })])
+            .accessibilityIdentifier("voice.notice.interrupted")
     }
 
     private var recordButton: some View {
@@ -148,12 +158,14 @@ struct SingIdeaCaptureView: View {
         }
         .accessibilityIdentifier("idea.tempo")
         Text(verbatim: voiceText("Key") + " · " + value.key.name).font(.footnote).accessibilityIdentifier("idea.key")
-        Picker(selection: Binding(get: { value.role }, set: { idea?.role = $0 })) {
-            Text("Chorus", tableName: "Voice").tag("Chorus")
-            Text("Verse", tableName: "Voice").tag("Verse")
-            Text("Claude decides", tableName: "Voice").tag("")
+        LabeledContent {   // 84: outside a form a picker shows its value alone
+            Picker(selection: Binding(get: { value.role }, set: { idea?.role = $0 })) {
+                Text("Chorus", tableName: "Voice").tag("Chorus")
+                Text("Verse", tableName: "Voice").tag("Verse")
+                Text("Claude decides", tableName: "Voice").tag("")
+            } label: { Text("Part", tableName: "Voice") }
+                .labelsHidden().accessibilityIdentifier("idea.part")
         } label: { Text("Part", tableName: "Voice") }
-            .accessibilityIdentifier("idea.part")
         Button { onUse(value) } label: { Text("Use in the song", tableName: "Voice").font(StudioTypography.action).frame(maxWidth: .infinity, minHeight: 48) }
             .buttonStyle(StudioActionStyle())
             .accessibilityIdentifier("idea.use")

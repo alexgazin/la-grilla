@@ -13,13 +13,13 @@ final class Build59LibraryUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "--pack-source=none",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "--screen", screen] + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -30,7 +30,7 @@ final class Build59LibraryUITests: XCTestCase {
     @MainActor private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<10 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<10 { if element.exists && element.isHittable { break }; app.swipeUp() }
     }
 
     @MainActor private func shoot(_ name: String) {
@@ -110,6 +110,22 @@ final class Build59LibraryUITests: XCTestCase {
                       "The track names the instrument: \(String(describing: harmony.value)) / \(label)")
     }
 
+    /// 84 · A cover is cut to its frame only for the eye: its unseen edges took the touches of the tile above, so a tap on the last
+    /// line of a family's tile opened the family under it.
+    @MainActor func testATapOnTheFootOfAFamilyOpensThatFamily() {
+        let app = launch()
+        _ = openBrowser(app)
+        let tiles = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sound-bank.family.'"))
+        XCTAssertTrue(app.reach(tiles.firstMatch, in: app.sheetBand()), "The families can be brought into view")
+        // A tile with another one right under it.
+        let shown = tiles.allElementsBoundByIndex.filter { app.isClear($0, in: app.sheetBand()) }.map { (name: $0.label, frame: $0.frame) }
+        let upper = shown.first { tile in shown.contains { abs($0.frame.minX - tile.frame.minX) < 4 && $0.frame.minY > tile.frame.minY + 40 } }
+        guard let upper else { return XCTFail("Two rows of families are in view: \(shown.map(\.name))") }
+        let name = upper.name.components(separatedBy: ",")[0]
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: upper.frame.midX, dy: upper.frame.maxY - 5)).tap()
+        XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 10), "The foot of “\(name)” opens \(name)")
+    }
+
     // MARK: 1b · 63 · Chosen in the browser, back without Apply: the sheet offers it
 
     @MainActor func testBackFromTheBrowserOffersTheChosenInstrument() {
@@ -149,6 +165,7 @@ final class Build59LibraryUITests: XCTestCase {
         search(app, "violin")
         let violin = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sound-bank.row.' AND identifier CONTAINS 'violin' AND NOT identifier ENDSWITH '.star'")).firstMatch
         try XCTSkipUnless(violin.waitForExistence(timeout: 5), "The catalog has no violin yet (group B)")
+        XCTAssertTrue(eventually { violin.isHittable }, "82: the suggestions do not cover what the search found")
         let id = violin.identifier
         search(app, "скрипка")
         XCTAssertTrue(app.buttons[id].waitForExistence(timeout: 5), "«скрипка» finds the same row as “violin”")
@@ -253,22 +270,34 @@ final class Build59LibraryUITests: XCTestCase {
 
     // MARK: 7 · Own pads survive a kit change
 
+    /// Jam opens on the pads; the lanes, with the mark of a pad's own sample, are under Steps.
+    @MainActor private func openSteps(_ app: XCUIApplication) {
+        let steps = app.buttons["Steps"].firstMatch
+        XCTAssertTrue(steps.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.reach(steps, in: app.studioBand(), x: 8))
+        steps.tap()
+    }
+
     @MainActor func testOwnPadsSurviveKitChange() throws {
         let app = launch("jam", ["--library-own-pads"])
         let own = any(app, "drum.lane.0.own")
-        try XCTSkipUnless(own.waitForExistence(timeout: 10), "The catalog has no recorded kit yet (group B)")
+        openSteps(app)
+        XCTAssertTrue(own.waitForExistence(timeout: 10), "Pad 0 says that it keeps its own sample")
         _ = openBrowser(app, role: "drums")
         XCTAssertTrue(openFamily(app, "drumKit"))
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sound-bank.row.' AND NOT identifier ENDSWITH '.star'"))
-        let current = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sound-bank.row.' AND selected == true")).firstMatch.identifier
-        let other = (0..<rows.count).map { index in rows.element(boundBy: index) }.first { row in row.identifier != current && row.label.contains("Recording") }
-        try XCTSkipUnless(other != nil, "Only one recorded kit on this build")
+        // The kit of the starting song is none of the page's rows: then nothing is chosen there.
+        let chosen = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sound-bank.row.' AND selected == true")).firstMatch
+        let current = chosen.exists ? chosen.identifier : ""
+        let other = (0..<rows.count).map { index in rows.element(boundBy: index) }.first { row in row.identifier != current && (row.label.contains("Recording") || row.label.contains("Light")) }
+        XCTAssertNotNil(other, "The browser offers another recorded kit")
         other?.tap()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'own samples'")).firstMatch.exists, "The kit change says which pads keep their samples")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'keeps your own sample'")).firstMatch.waitForExistence(timeout: 10), "The kit change says which pads keep their samples")
         app.buttons["sound-bank.apply"].tap()
         appliedAndClosed(app)
         app.buttons["Jam"].tap()
-        XCTAssertTrue(any(app, "drum.lane.0.own").waitForExistence(timeout: 10), "Pad 0 keeps its own sample over the new kit")
+        if !own.waitForExistence(timeout: 3) { openSteps(app) }
+        XCTAssertTrue(own.waitForExistence(timeout: 10), "Pad 0 keeps its own sample over the new kit")
         shoot("59-own-pads")
     }
 

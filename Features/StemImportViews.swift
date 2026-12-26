@@ -54,7 +54,7 @@ struct StemRangePicker: View {
             overview
             VStack(alignment: .leading, spacing: 4) {
                 Text(verbatim: StemsCopy.text("Start of the part")).font(.caption).foregroundStyle(Color.muted)
-                Slider(value: Binding(get: { start }, set: { value in start = value.rounded() }), in: 0...max(1, latestStart), step: 1)
+                SteadySlider(Binding(get: { start }, set: { value in start = value.rounded() }), in: 0...max(1, latestStart), step: 1)
                     .disabled(latestStart <= 0)
                     .accessibilityValue(Text(verbatim: StemsText.clock(range.start)))
                     .accessibilityIdentifier("stems.range.start")

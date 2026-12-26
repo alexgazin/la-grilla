@@ -8,5 +8,8 @@ here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 mkdir -p "$here/Sources/AUHostCheck/Shared"
 cp "$root/AudioRuntime/HostedUnitRender.swift" "$here/Sources/AUHostCheck/Shared/HostedUnitRender.swift"
-swift build -c release --package-path "$here" --product AUHostCheck
-"$(swift build -c release --package-path "$here" --show-bin-path)/AUHostCheck" "$@"
+# 84: the shared package file by file on every core. As one module it takes one core for 21 minutes on the Intel machine, and
+# twice it did not end within the job's 45. Each file is optimised all the same.
+flags=(-c release --package-path "$here" -Xswiftc -no-whole-module-optimization)
+swift build "${flags[@]}" --product AUHostCheck
+"$(swift build "${flags[@]}" --show-bin-path)/AUHostCheck" "$@"

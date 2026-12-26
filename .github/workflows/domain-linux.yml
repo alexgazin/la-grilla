@@ -1,0 +1,65 @@
+name: Domain suite on Linux
+# 84. The whole domain suite (songs, sounds, engine: 2,025 tests) on Linux machines, so a push has its answer in about a quarter of an
+# hour and the scarce macOS machines are left to the interface tests. The same suite runs on macOS in ios.yml (`ios-domain`), which the
+# release needs; this run is the early one and is required by nothing.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "Packages/MusicDomain/**"
+      - "Resources/Instruments/**"
+      - "Resources/Loops/**"
+      - "Resources/*.lproj/**"
+      - ".github/workflows/domain-linux.yml"
+permissions:
+  contents: read
+concurrency:
+  group: domain-linux-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  domain:
+    runs-on: ubuntu-24.04
+    container: swift:6.2-noble
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Tools the tests call
+        run: |
+          apt-get update -q
+          apt-get install -y -q git python3 zip unzip libxml2-utils
+          git --version && python3 --version && swift --version
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          swift build --build-tests --package-path Packages/MusicDomain > /tmp/build.log 2>&1 || code=$?
+          grep -E "error:|Build complete" /tmp/build.log | tail -40 || true
+          exit ${code:-0}
+      - name: This machine's third of the suites
+        run: |
+          set -o pipefail
+          cd Packages/MusicDomain
+          swift test list --skip-build 2>/dev/null | sed 's#/.*##' | sort -u > /tmp/suites.txt
+          wc -l < /tmp/suites.txt
+          test "$(wc -l < /tmp/suites.txt)" -gt 300
+          awk 'NR % 3 == ${{ matrix.part }} % 3' /tmp/suites.txt > /tmp/mine.txt
+          wc -l < /tmp/mine.txt
+          filter="^($(sed 's/\./\\./g' /tmp/mine.txt | paste -sd '|' -))(/|$)"
+          # 84: a thread of an iPhone or a Mac has 512 KB of stack, one of Linux 8 MB: a request that needs more than the phone has
+          # crashed only there. A little less than that here.
+          (ulimit -S -s 480; swift test --skip-build --filter "$filter") > /tmp/domain.log 2>&1 || code=$?
+          grep -E "✘|Test run with|error:|Fatal|Signal|[Ss]ignal code|Crash" /tmp/domain.log | tail -80 || true
+          exit ${code:-0}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: domain-linux-${{ matrix.part }}
+          path: |
+            /tmp/domain.log
+            /tmp/mine.txt
+          retention-days: 7

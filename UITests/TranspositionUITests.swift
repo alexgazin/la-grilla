@@ -9,13 +9,13 @@ final class TranspositionUITests:XCTestCase {
         let appSnapshot:(any XCUIElementSnapshot)?
         let viewport:CGRect
     }
-    override func setUp(){super.setUp();recordedRevealOwner=false;continueAfterFailure=false;executionTimeAllowance=180}
+    override func setUp(){super.setUp();recordedRevealOwner=false;continueAfterFailure=false;executionTimeAllowance=300}
 
     @MainActor private func launch()->XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--runtime-trace","--device-output-startup","--screen","grid","--project-store-id",UUID().uuidString,"-AppleLanguages","(en)","-AppleLocale","en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(existsOrWait(app.buttons["perform.transport"],timeout:15))
         return app
     }
@@ -82,7 +82,7 @@ final class TranspositionUITests:XCTestCase {
         app.buttons["Stop"].tap()
         awaitSaved(app)
         let savedRevision=field("revision",in:current(transport))
-        app.terminate();app.launch()
+        app.terminate();app.keepLogQuiet(); app.launch()
         XCTAssertTrue(existsOrWait(transport,timeout:15))
         let reopenedReport=current(transport)
         XCTAssertEqual(field("project",in:reopenedReport),originalID)
@@ -137,7 +137,7 @@ final class TranspositionUITests:XCTestCase {
         let apply=app.buttons["chord.apply"];reveal(apply,in:app);apply.tap()
         wait(app.navigationBars["Edit chord"]){!app.navigationBars["Edit chord"].exists}
         awaitSaved(app)
-        app.terminate();app.launch()
+        app.terminate();app.keepLogQuiet(); app.launch()
         XCTAssertTrue(existsOrWait(transport,timeout:15))
         XCTAssertEqual(field("project",in:current(transport)),originalID)
         openChord(app)
@@ -468,7 +468,7 @@ final class TranspositionUITests:XCTestCase {
         element.exists || element.waitForExistence(timeout:timeout)
     }
     @MainActor private func wait(_ element:XCUIElement,timeout:TimeInterval=5,condition:()->Bool){
-        let deadline=Date().addingTimeInterval(timeout)
+        let deadline=Date().addingTimeInterval(timeout * Host.pace)
         repeat{if condition(){return};RunLoop.current.run(until:Date().addingTimeInterval(0.1))}while Date()<deadline
         XCTFail("Condition not reached: \(element.debugDescription)")
     }

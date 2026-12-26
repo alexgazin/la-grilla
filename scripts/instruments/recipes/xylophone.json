@@ -56,6 +56,24 @@
   "layers": {
    "pp": 0,
    "ff": 1
+  },
+  "fileTune": {
+   "Xylo_Medium_G3_pp_01_far.wav": -12,
+   "Xylo_Medium_G3_ff_01_far.wav": -13.3,
+   "Xylo_Medium_C4_pp_01_far.wav": -12.7,
+   "Xylo_Medium_C4_ff_01_far.wav": -12.4,
+   "Xylo_Medium_G4_pp_01_far.wav": -13.4,
+   "Xylo_Medium_G4_ff_01_far.wav": -14.0,
+   "Xylo_Medium_C5_pp_01_far.wav": -15.0,
+   "Xylo_Medium_C5_ff_01_far.wav": -15.5,
+   "Xylo_Medium_G5_pp_01_far.wav": -16,
+   "Xylo_Medium_G5_ff_01_far.wav": -16,
+   "Xylo_Medium_C6_pp_01_far.wav": -16,
+   "Xylo_Medium_C6_ff_01_far.wav": -16,
+   "Xylo_Medium_G6_pp_01_far.wav": -18,
+   "Xylo_Medium_G6_ff_01_far.wav": -19,
+   "Xylo_Medium_C7_pp_01_far.wav": -16,
+   "Xylo_Medium_C7_ff_01_far.wav": -16
   }
  },
  "core": {

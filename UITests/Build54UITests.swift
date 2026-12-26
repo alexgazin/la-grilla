@@ -10,13 +10,13 @@ final class Build54UITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
             + (screen.map { ["--screen", $0] } ?? []) + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -30,11 +30,11 @@ final class Build54UITests: XCTestCase {
         app.buttons["commands.open"].tap()
         let field = app.textFields["commands.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText(text + "\n")
+        field.enter(text)
     }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<10 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<10 { if element.exists && element.isHittable { break }; app.swipeUp() }
     }
 
     @MainActor private func shoot(_ name: String) {

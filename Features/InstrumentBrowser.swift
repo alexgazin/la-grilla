@@ -169,7 +169,8 @@ enum InstrumentCover {
             ("instrument-electric-piano", ["rhodes", "fm-piano-tx81z"]),
             ("instrument-organ", ["organ-church", "organ-drawbar", "organ-renaissance"]),
             ("instrument-nylon-guitar", ["nylon-guitar-v2"]),
-            ("instrument-electric-guitar", ["electric-clean", "electric-di", "electric-muted", "electric-overdrive", "archtop-guitar", "hollowbody-guitar"]),
+            ("instrument-electric-guitar", ["electric-clean", "electric-di", "electric-muted", "electric-overdrive", "archtop-guitar", "hollowbody-guitar",
+                                          "electric-power-open", "electric-power-palm", "electric-crunch-open", "electric-crunch-palm"]),
             ("instrument-electric-bass", ["bass-finger", "bass-flatwound", "bass-vintage"]),
             ("instrument-upright-bass", ["upright-pizz", "upright-arco", "contrabass"]),
             ("instrument-violin", ["violin-solo", "violin-solo-pizz", "violins", "violas"]),
@@ -606,7 +607,7 @@ struct InstrumentBrowser: View {
                 if !state.genreChosen { state.genre = SongGenre.infer(session.project) }
                 if case .assign = mode { await state.refreshBanks() }
             }
-            .onChange(of: scenePhase) { _, phase in if phase != .active { state.stopAudition(); state.stopInSong(session) } }
+            .onChange(of: scenePhase) { _, phase in if phase == .background { state.stopAudition(); state.stopInSong(session) } }  // 84: not for Control Center
             .onDisappear { state.stopAudition(); state.stopInSong(session) }
             // 63: while Apply puts the instrument on the track the browser stays, so its result (or error) is seen.
             .navigationBarBackButtonHidden(state.applying)
@@ -686,8 +687,12 @@ struct InstrumentBrowser: View {
 
     @ViewBuilder private var suggestions: some View {
         let terms: [(LocalizedStringKey, String)] = [("family.strings", "strings"), ("Brushes", "brushes"), ("With vibrato", "vibrato"), ("For lo-fi", "lofi")]
-        ForEach(Array(terms.enumerated()), id: \.offset) { index, term in
-            Text(term.0).searchCompletion(term.1).accessibilityIdentifier("sound-bank.suggest.\(index)")
+        // 82: the system lays the suggestions over the whole page while the field is focused, so with a
+        // query typed they hid the instruments it found. They are for the empty field only.
+        if query.isEmpty {
+            ForEach(Array(terms.enumerated()), id: \.offset) { index, term in
+                Text(term.0).searchCompletion(term.1).accessibilityIdentifier("sound-bank.suggest.\(index)")
+            }
         }
     }
 
@@ -947,6 +952,11 @@ private struct BrowserResults: View {
                 if items.isEmpty {
                     LuzEmptyState(symbol: "magnifyingglass", title: "Nothing found", detail: LocalizedStringKey(emptyDetail), action: ("All families", clear))
                         .accessibilityIdentifier("sound-bank.empty")
+                }
+                // 84: an instrument the library lacks shows the nearest sound and says so ("No oud in the library — the nylon guitar plays").
+                if !items.isEmpty, let note = InstrumentCatalog.searchNote(query) {
+                    Text(verbatim: note).font(.caption).foregroundStyle(Color.muted)
+                        .accessibilityIdentifier("sound-bank.note")
                 }
                 ForEach(items) { item in
                     InstrumentRow(state: state, session: session, item: item, mode: mode, track: track, identifier: item.rowIdentifier, showFamily: true)
@@ -1511,14 +1521,17 @@ struct ArtCover: View {
     let corner: CGFloat
 
     var body: some View {
-        Group {
-            if UIImage(named: asset) != nil { Image(asset).resizable().scaledToFill() }
-            else { Color.raised.overlay { Image(systemName: symbol).font(.title3.weight(.semibold)).foregroundStyle(Color.muted) } }
-        }
-        .frame(width: width, height: height)
-        .frame(maxWidth: width == nil ? .infinity : nil)
-        .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
-        .accessibilityHidden(true)
+        // 84 · The plate takes the touches and the picture none: its unseen edge reached over the caption of the tile above,
+        // and a tap there opened the family below.
+        Color.raised
+            .frame(width: width, height: height)
+            .frame(maxWidth: width == nil ? .infinity : nil)
+            .overlay {
+                if UIImage(named: asset) != nil { Image(asset).resizable().scaledToFill().allowsHitTesting(false) }
+                else { Image(systemName: symbol).font(.title3.weight(.semibold)).foregroundStyle(Color.muted) }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: corner, style: .continuous))
+            .accessibilityHidden(true)
     }
 }
 

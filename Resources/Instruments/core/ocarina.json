@@ -105,7 +105,10 @@
   "worstErrorDB": -43.9,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "8f1fe1091a3498ee697a2d6f52e41432048f778abfba16d14772ee4e516d06db"
+  }
  },
  "zones": [
   {
@@ -162,11 +165,12 @@
    "frames": 37687,
    "loopStart": 23124,
    "loopEnd": 37687,
-   "tuneCents": 4.73,
+   "tuneCents": -1.0,
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Ocarina, Typical/Sustains/Sus/StdOcarina_Sus_E4.wav",
    "sourceSha256": "c9b797eb447b6f02a60cd3fcdda79e25a5e80e3a2efc1a751937d194f1dbf4e3",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 80,
@@ -177,11 +181,12 @@
    "frames": 39195,
    "loopStart": 10148,
    "loopEnd": 39195,
-   "tuneCents": 3.13,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Ocarina, Typical/Sustains/Sus/StdOcarina_Sus_G#4.wav",
    "sourceSha256": "ab954bfe8cdfab1addf6606263f3c4e81d7d4dd4c5bf515fdb246dcfe78286c5",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 81,
@@ -192,11 +197,12 @@
    "frames": 36295,
    "loopStart": 14696,
    "loopEnd": 36295,
-   "tuneCents": -9.61,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Ocarina, Typical/Sustains/Sus/StdOcarina_Sus_A4.wav",
    "sourceSha256": "6954dda79103d5d901a91f18b9e7e6215c9384ef05943619500d902edd9d6cd8",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   }
  ]
 }

@@ -408,7 +408,7 @@ public enum PhraseBacking {
         let rules = PhraseHarmonizer.harmonize(notes, bars: input.bars.count, keyed: keyed, halfBars: input.halfBars != (input.variation % 2 == 1))
         let genre = songGenre(project)
         let (texture, bass) = RulesBackingComposer.defaults(for: genre)
-        let beat = RulesBackingComposer.rhythm(for: genre, bpm: project.bpm, variation: input.variation / 2)
+        let beat = RulesBackingComposer.rhythm(for: genre, bpm: project.bpm, variation: input.variation / 2, kit: HandDrums.kit(of: project))
         let bars = rules.enumerated().map { offset, slots in
             PhraseBackingTask.Plan.Bar(bar: input.bars.lowerBound + offset + 1, chords: slots.map { .init(symbol: ClaudeBacking.symbol($0.chord), beats: $0.beats) })
         }

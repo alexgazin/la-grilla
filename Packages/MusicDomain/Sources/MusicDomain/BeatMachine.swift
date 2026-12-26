@@ -147,7 +147,7 @@ public struct BeatPreset: Identifiable, Equatable, Sendable {
 // Steps: X accent, x hit, o ghost, 2–4 a roll of that many hits, . rest; | marks the bar.
 extension BeatPreset {
     /// 67: the programmed beats, then the beats real drummers played (`live`).
-    public static let library: [BeatPreset] = programmed + live
+    public static let library: [BeatPreset] = programmed + live + FilmBeats.presets
     static let programmed: [BeatPreset] = [
         // Trap
         BeatPreset("trap-classic", "Trap Classic", .trap, bpm: 140, kit: .trap808, [
@@ -383,6 +383,30 @@ extension BeatPreset {
             (0, "X.....X...X.....|X..x..X...X....."), (1, "...x..x.....x...|...x..x.....x.x."),
             (15, ".x.......x......|.x.......x......"), (14, "x.xxx.xxx.xxx.xx|x.xxx.xxx.xxx.xx")],
             bassLine: "0:0:3 6:1:3 10:0:3 13:-2:3 16:0:3 22:1:3 26:3:3 29:1:3"),
+        // 84 · Cycles of the darbuka and the frame drums (`HandDrums`): 0 dum, 5 tek, 13 ka; the plain bar, then the filled one.
+        BeatPreset("world-tombak", "Tombak in Threes", .world, bpm: 96, kit: .world, bass: nil, minor: true, [
+            (0, "X........x......|X........x......"), (5, "...x..x.....x.x.|...x..x.....x.x."), (13, "................|..o..o..o..o...o")]),
+        BeatPreset("world-maqsum", "Maqsum", .world, bpm: 104, kit: .world, bass: nil, minor: true, [
+            (0, "X.......X.......|X.......X......."), (5, "..x...x.....x...|..x...x.....x..."), (13, "................|....oo....oo..oo")]),
+        BeatPreset("world-malfuf", "Malfuf", .world, bpm: 116, kit: .world, bass: nil, minor: true, [
+            (0, "X.......x.......|X.......x......."), (5, "...x..x....x..x.|...x..x....x..x."), (13, "................|..o..o....o..o.o")]),
+        BeatPreset("world-saidi", "Saidi", .world, bpm: 98, kit: .world, bass: nil, minor: true, [
+            (0, "X.....x.X.......|X.....x.X......."), (5, "..x.........x...|..x.........x..."), (13, "................|....oo....oo..oo")]),
+        // 80 · Tabla cycles in straight time, two bars each, written stroke by stroke for `kit-tabla` (pads: 0 Ge, 1 Na, 2 Ti,
+        // 3 Tun, 4 Dha, 5 Ka, 6 Ge with a glide, 7 Dhin, 8 Tu, 10 Te, 11 Tet, 13 soft Na, 14 a roll stroke, 15 Tin).
+        // Keherwa: Dha Ge Na Ti · Na Ka Dhin Na. Tintal: Dha Dhin Dhin Dha ×2, Dha Tin Tin Na, Na Dhin Dhin Dha.
+        // 84: the bayan glides (pad 6) in every cycle, not only in the slow one.
+        BeatPreset("tabla-keherwa", "Tabla Keherwa", .world, bpm: 96, kit: .world, bass: nil, minor: true, [
+            (4, "X...............|X..............."), (6, "..x.............|..x............."), (0, "................|.............x.."), (1, "....x.........x.|....x.........x."),
+            (2, "......x.........|......x..o......"), (13, "........x.......|........x......."), (5, "..........x.....|..........x....."),
+            (7, "............X...|............X..."), (14, "...............o|.......oo......o")]),
+        BeatPreset("tabla-tintal", "Tabla Tintal", .world, bpm: 120, kit: .world, bass: nil, minor: true, [
+            (4, "X.....x.X.....x.|X.............x."), (7, "..x.......x.x...|............x..."), (6, "....x...........|..........x....."), (15, "................|..x.x..........."),
+            (1, "................|......x.X......."), (14, ".......o.......o|.......o.....o.o"), (10, ".....o.......o..|...o.....o......")]),
+        BeatPreset("tabla-fusion", "Tabla Fusion", .world, bpm: 88, kit: .world, bass: nil, minor: true, [
+            (0, "X.........x.....|X......x..x....."), (6, "......x.........|..............x."), (1, "........X.......|........X......."),
+            (3, "............x...|............x..."), (2, "..o.o.....o...o.|..o.o.....o....."), (10, "...o.o.....o...o|...o.o.....o.o.."),
+            (14, "................|.............oo.")]),
         // 56 · Acoustic and handpan: soft hand drums that leave room for the melody. No 808:
         // the bass comes from the bass templates and follows the chords.
         BeatPreset("acoustic-handpan-pulse", "Handpan Pulse", .acoustic, bpm: 90, kit: .world, bass: nil, minor: false, [
@@ -700,6 +724,7 @@ public enum BeatMachine {
         let length = min(draft.length, project.length)
         if draft.hitCount > 0 {
             guard result.tracks[1].locked != true else { throw BeatError.drumsLocked }
+            let last = result.tracks[1]
             result.tracks[1].padSamples = kit
             result.tracks[1].padEdits = nil
             result.tracks[1].mutedPads = nil
@@ -710,6 +735,12 @@ public enum BeatMachine {
                 try result.setKit(recorded)
             } else {
                 result.tracks[1].studioSound = nil
+            }
+            // 84: the kit of the beat, or the one the app had put there, is not one somebody picked.
+            let own = BeatPreset.preset(draft.presetID).map { BeatDraft($0) }.map { ($0.recordedKit, $0.kit) == (draft.recordedKit, draft.kit) } ?? false
+            if own || (draft.recordedKit != nil && draft.recordedKit == last.studioSound && !AppMusic.isPicked(last, in: project)),
+               kit.values.allSatisfy({ PaletteEngine.isFactoryKitSound($0.name) }) {
+                AppMusic.kitCame(with: result.tracks[1], to: &result, last: last)
             }
             // 64: on a recorded kit every hit goes to a pad the kit has (a clap to the snare, an open
             // hat to the cajón's tambourine), never to a synthesized pad under it.

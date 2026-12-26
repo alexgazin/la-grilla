@@ -53,7 +53,11 @@
   "root": "Samples",
   "include": "\\.wav$",
   "pattern": "^(?P<note>[a-g]b?-?\\d)_sus_cnd\\.wav",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "f0_sus_cnd.wav": 1,
+   "f1_sus_cnd.wav": 0
+  }
  },
  "core": {
   "step": 3,

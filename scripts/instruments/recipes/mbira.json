@@ -54,7 +54,30 @@
   "root": "Idiophones/Plucked Idiophones/Mbira Mavembe (Gandanga), Zimbabwe, Low G",
   "include": "\\.wav$",
   "pattern": "_MainSpirit_(?P<note>[A-G]#?-?\\d)_k\\d+_vl(?P<layer>\\d)_rr(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "Mbira5_Normal_MainSpirit_A#1_k12_vl2_rr1.wav": 12,
+   "Mbira5_Normal_MainSpirit_C2_k10_vl2_rr1.wav": 21,
+   "Mbira5_Normal_MainSpirit_D2_k8_vl2_rr1.wav": 26,
+   "Mbira5_Normal_MainSpirit_D#2_k6_vl2_rr1.wav": 12,
+   "Mbira5_Normal_MainSpirit_F2_k4_vl2_rr1.wav": -12,
+   "Mbira5_Normal_MainSpirit_G2_k13_vl2_rr1.wav": 10,
+   "Mbira5_Normal_MainSpirit_G#2_k2_vl2_rr1.wav": -13,
+   "Mbira5_Normal_MainSpirit_C3_k9_vl2_rr1.wav": 5,
+   "Mbira5_Normal_MainSpirit_D3_k11_vl2_rr1.wav": 28,
+   "Mbira5_Normal_MainSpirit_D#3_k7_vl2_rr1.wav": 16,
+   "Mbira5_Normal_MainSpirit_F3_k5_vl2_rr1.wav": 13,
+   "Mbira5_Normal_MainSpirit_G3_k3_vl2_rr1.wav": 20,
+   "Mbira5_Normal_MainSpirit_G#3_k17_vl2_rr1.wav": -10,
+   "Mbira5_Normal_MainSpirit_G#3_k1_vl2_rr1.wav": 4,
+   "Mbira5_Normal_MainSpirit_A#3_k18_vl2_rr1.wav": 30,
+   "Mbira5_Normal_MainSpirit_C4_k19_vl2_rr1.wav": 22,
+   "Mbira5_Normal_MainSpirit_C#4_k14_vl2_rr1.wav": 38,
+   "Mbira5_Normal_MainSpirit_D4_k20_vl2_rr1.wav": 6,
+   "Mbira5_Normal_MainSpirit_D#4_k21_vl2_rr1.wav": -9,
+   "Mbira5_Normal_MainSpirit_F4_k22_vl2_rr1.wav": -14,
+   "Mbira5_Normal_MainSpirit_G4_k23_vl2_rr1.wav": 43
+  }
  },
  "core": {
   "step": 3,
@@ -62,5 +85,6 @@
   "rr": 1,
   "seconds": 1.6
  },
- "autoTune": false
+ "autoTune": false,
+ "notes": "84: the highest key (A5, file A4_k24) is left as recorded: its own tone (854 Hz, 51 cents flat) is no louder than the keys that ring with it."
 }

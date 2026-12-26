@@ -55,7 +55,7 @@ final class SketchGenerationTests:XCTestCase {
         XCTAssertTrue(saved.waitForExistence(timeout:8))
         let persisted=state(transport)
         XCTAssertEqual(persisted.id,original.id);XCTAssertGreaterThan(persisted.revision,original.revision)
-        app.terminate();app.launch()
+        app.terminate();app.keepLogQuiet(); app.launch()
         XCTAssertTrue(transport.waitForExistence(timeout:15))
         XCTAssertEqual(state(transport),persisted)
         // U35: a project created without a name is named by key, tempo and day.
@@ -116,7 +116,7 @@ final class SketchGenerationTests:XCTestCase {
         example.tap()
         app.buttons["Suggest settings"].tap()
         let repeatSource = app.staticTexts["Repeats the source part, including edits."]
-        for _ in 0..<10 where !repeatSource.isHittable { app.swipeUp() }
+        for _ in 0..<10 { if repeatSource.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(repeatSource.isHittable)
         XCTAssertTrue(app.staticTexts["25–32"].exists)
         keepScreenshot("SongForm39-workout-review")
@@ -158,6 +158,7 @@ final class SketchGenerationTests:XCTestCase {
         let generate = app.buttons["assistant.generate"]
         revealInList(generate, app: app)
         generate.tap()
+        waitForScore(app)
 
         let expectedHarmony: [Int: [String]]
         let inheritance: Set<Int>
@@ -217,7 +218,7 @@ final class SketchGenerationTests:XCTestCase {
         XCTAssertEqual(field("loopEnabled", in: current(transport)), loopMode)
         keepScreenshot("Andrey41-" + name + "-grid")
         app.terminate()
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(transport.waitForExistence(timeout: 20))
         wait(transport) { self.state(transport) == saved && self.number("loopRangeCount", in: self.current(transport)) == ticks }
         XCTAssertEqual(field("loopEnabled", in: current(transport)), loopMode)
@@ -229,6 +230,7 @@ final class SketchGenerationTests:XCTestCase {
             let idea = app.descendants(matching: .any).matching(identifier: "builder.idea").firstMatch
             let score = app.staticTexts["builder.score.title"]
             XCTAssertTrue(score.waitForExistence(timeout: 10))
+            waitForScore(app)
             revealInList(idea, app: app)
             XCTAssertEqual((idea.value as? String)?.lowercased(), input)
             let inherited = app.staticTexts["builder.part.2.inheritance"]
@@ -288,7 +290,8 @@ final class SketchGenerationTests:XCTestCase {
         suggest.tap()
         let feedback = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Local suggestions")).firstMatch
         XCTAssertTrue(feedback.waitForExistence(timeout: 10))
-        for _ in 0..<5 where !idea.isHittable { app.swipeDown() }
+        // 84: a swipe down on a page that is at its top closes the sheet, and a field under the title bar's glass counts as hittable.
+        revealInList(idea, app: app)
         idea.tap()
         idea.typeText(" in D minor")
         XCTAssertTrue(app.staticTexts["builder.unreviewed"].waitForExistence(timeout: 8))
@@ -390,6 +393,12 @@ final class SketchGenerationTests:XCTestCase {
         return title
     }
 
+    /// 84: the score at the top of the builder is drawn a moment after the page opens, and the rows below may move then: a row that was read
+    /// before that was gone from the list when it was read again.
+    @MainActor private func waitForScore(_ app: XCUIApplication) {
+        XCTAssertTrue(app.buttons["builder.score.sectionsMenu"].waitForExistence(timeout: 20), "The score is drawn")
+    }
+
     /// 58-LG: the builder's Form and Claude's list run on to the bottom edge. XCTest calls a row
     /// hittable while its centre is still in the home-indicator strip (Listen and Create were tapped
     /// at y 946-956 and nothing happened), so the row is dragged into the sheet's clear band first:
@@ -419,7 +428,7 @@ final class SketchGenerationTests:XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--runtime-trace","--device-output-startup","--project-store-id",UUID().uuidString,"--appearance",appearance,"-AppleLanguages","(\(language))","-AppleLocale",language == "ru" ? "ru_RU" : "en_US"]
-        app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
+        app.keepLogQuiet(); app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
         return app
     }
     @MainActor private func createEmptyAndReview(_ app:XCUIApplication)throws->(State,String) {
@@ -455,7 +464,7 @@ final class SketchGenerationTests:XCTestCase {
     /// A swipe in the middle of the screen landed on Claude's Careful/Bold slider and stopped
     /// scrolling (Apply was never reached); `revealInList` drags in the margin instead.
     @MainActor private func reveal(_ element:XCUIElement,in app:XCUIApplication){revealInList(element,app:app)}
-    @MainActor private func wait(_ element:XCUIElement,timeout:TimeInterval=8,condition:()->Bool){let deadline=Date().addingTimeInterval(timeout);repeat{if condition(){return};RunLoop.current.run(until:Date().addingTimeInterval(0.1))}while Date()<deadline;XCTFail("Condition not reached: \(element.debugDescription)")}
+    @MainActor private func wait(_ element:XCUIElement,timeout:TimeInterval=8,condition:()->Bool){let deadline=Date().addingTimeInterval(timeout * Host.pace);repeat{if condition(){return};RunLoop.current.run(until:Date().addingTimeInterval(0.1))}while Date()<deadline;XCTFail("Condition not reached: \(element.debugDescription)")}
     @MainActor private func keepScreenshot(_ name:String){let shot=XCTAttachment(screenshot:XCUIScreen.main.screenshot());shot.name=name;shot.lifetime = .keepAlways;add(shot)}
     private func keepReport(_ report:String,name:String){let receipt=XCTAttachment(string:report);receipt.name=name;receipt.lifetime = .keepAlways;add(receipt)}
 }

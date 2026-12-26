@@ -370,7 +370,10 @@
   "worstErrorDB": -29.4,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "e222ec4d5a00d0b04b0caa9ebae0ae37bc66517940cb6fbd5402f653387ae373"
+  }
  },
  "zones": [
   {
@@ -386,7 +389,8 @@
    "gainDB": 0.0,
    "source": "Strings/Cello Section/pizzT/pizzT_C1_v1_RR1.wav",
    "sourceSha256": "9032689650e38cb7a967616d15f3434bd52865637200e785bf89c3a1a88b29ce",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 36,
@@ -412,11 +416,12 @@
    "frames": 26400,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -18.14,
+   "tuneCents": 6.0,
    "gainDB": 0.0,
    "source": "Strings/Cello Section/pizzT/pizzT_E1_v1_RR1.wav",
    "sourceSha256": "9fed783345f57619ccc7ac1eff282c4e5ec6ff30b7b935ee96da204efb6b6c59",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 40,
@@ -427,11 +432,12 @@
    "frames": 31040,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -3.32,
+   "tuneCents": 6.0,
    "gainDB": 0.0,
    "source": "Strings/Cello Section/pizzT/pizzT_E1_v2_RR1.wav",
    "sourceSha256": "e5dc2a92063c0d2262336239a227e686c4977b6f8aaf65a2dda13c71ffe982df",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 43,
@@ -442,11 +448,12 @@
    "frames": 25760,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 7.13,
+   "tuneCents": 4.0,
    "gainDB": 0.0,
    "source": "Strings/Cello Section/pizzT/pizzT_G1_v1_RR1.wav",
    "sourceSha256": "4bfeddd80e7dd07d71f627d16b7458231c6b14118b8b8b3fe039ba8b73d88236",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 43,
@@ -457,7 +464,7 @@
    "frames": 30304,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 3.82,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Strings/Cello Section/pizzT/pizzT_G1_v2_RR1.wav",
    "sourceSha256": "a12366cff3dd68c4a1622bd504161caa9ed18d23f9d03ed413936a0829188cf1",
@@ -472,11 +479,12 @@
    "frames": 24928,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 12.18,
+   "tuneCents": 9.0,
    "gainDB": 0.0,
    "source": "Strings/Cello Section/pizzT/pizzT_B1_v1_RR1.wav",
    "sourceSha256": "33bbfc9664e8536e8931fba5c53ab4e06abeb6f75fc3b6186bcdb159d6000604",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 47,
@@ -487,11 +495,12 @@
    "frames": 29344,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 9.87,
+   "tuneCents": 10.0,
    "gainDB": 0.0,
    "source": "Strings/Cello Section/pizzT/pizzT_B1_v2_RR1.wav",
    "sourceSha256": "d5898f41739b4929530aa7d4a3f1660ee2bb6096b375c1f034eb6d26cbb10623",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 50,
@@ -502,7 +511,7 @@
    "frames": 24320,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -6.0,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Strings/Cello Section/pizzT/pizzT_D2_v1_RR1.wav",
    "sourceSha256": "434925e6b7d154cfa7c17e89ccc8e4a126e01a970cabee22fe09a9fb0e462bb6",
@@ -521,7 +530,8 @@
    "gainDB": 0.0,
    "source": "Strings/Cello Section/pizzT/pizzT_D2_v2_RR1.wav",
    "sourceSha256": "5f80f5fd2f8f3f2cc33b8e7cdba1c5984b5a8158d6d34cd03fe48ae46b335461",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 55,
@@ -547,11 +557,12 @@
    "frames": 27424,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -4.28,
+   "tuneCents": -6.0,
    "gainDB": 0.0,
    "source": "Strings/Viola Section/pizz/ViolaEns_pizz_G2_v2_rr1.wav",
    "sourceSha256": "bca57d39f5bd58fd9399ef3933f6a556b8ee48bb06d4b68bd361ebd6db12998a",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 59,
@@ -562,11 +573,12 @@
    "frames": 22464,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 15.42,
+   "tuneCents": 15.0,
    "gainDB": 0.0,
    "source": "Strings/Viola Section/pizz/ViolaEns_pizz_B2_v1_rr1.wav",
    "sourceSha256": "3114d2e9350a71196602d4fa7887b7cb4e4d8b3a01c4ee8d43394f22272a49e2",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 59,
@@ -577,11 +589,12 @@
    "frames": 26432,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 15.91,
+   "tuneCents": 16.0,
    "gainDB": 0.0,
    "source": "Strings/Viola Section/pizz/ViolaEns_pizz_B2_v2_rr1.wav",
    "sourceSha256": "5d4d547b983ddef69962a6b26e7d99fdc6850335b32ecac110a2af5ca74afd47",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 62,
@@ -611,7 +624,8 @@
    "gainDB": 0.0,
    "source": "Strings/Viola Section/pizz/ViolaEns_pizz_D3_v2_rr1.wav",
    "sourceSha256": "6ca64317cb7708942ac6375a3fbb0e6152a92d6c70206bfaeea8abd7e50992ea",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 66,
@@ -622,11 +636,12 @@
    "frames": 21056,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 5.0,
    "gainDB": 0.0,
    "source": "Strings/Violin Section/Pizz/VlnEns_Pizz_F#3_v1_rr1.wav",
    "sourceSha256": "a4b60e0fe3090df0282dfd78eb74ac0a4977d8029ed69dd1d67d736e76d33362",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 66,
@@ -637,11 +652,12 @@
    "frames": 24768,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -4.46,
+   "tuneCents": 2.0,
    "gainDB": 0.0,
    "source": "Strings/Violin Section/Pizz/VlnEns_Pizz_F#3_v2_rr1.wav",
    "sourceSha256": "2c6093daad3f6f7a977ac9775660b57227429651d35d489d6f98e617067e8ea6",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 69,
@@ -667,11 +683,12 @@
    "frames": 24032,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 10.35,
+   "tuneCents": -3.0,
    "gainDB": 0.0,
    "source": "Strings/Violin Section/Pizz/VlnEns_Pizz_A3_v2_rr1.wav",
    "sourceSha256": "631720219cbd7b11718b393bdacf04eb512ef5071f9e5d0d73d74b3f17179ec2",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 72,
@@ -697,11 +714,12 @@
    "frames": 19637,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -7.0,
    "gainDB": 0.0,
    "source": "Strings/Violin Section/Pizz/VlnEns_Pizz_C4_v2_rr1.wav",
    "sourceSha256": "909eb79fc2c9076909680fa3c2dabdbbd15870f674a883ddab33bbcd0dac965a",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 76,
@@ -712,11 +730,12 @@
    "frames": 18642,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 27.25,
+   "tuneCents": 8.0,
    "gainDB": 0.0,
    "source": "Strings/Violin Section/Pizz/VlnEns_Pizz_E4_v1_rr1.wav",
    "sourceSha256": "415fce1c81bcaad3a0eac27d328f0c9c0963f7a639823faba9f430bf6d8d5f81",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 76,
@@ -727,11 +746,12 @@
    "frames": 22336,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 5.19,
+   "tuneCents": -1.0,
    "gainDB": 0.0,
    "source": "Strings/Violin Section/Pizz/VlnEns_Pizz_E4_v2_rr1.wav",
    "sourceSha256": "1e1dcef99c3961a601ed0c8336fbf4819fd432ab783445fe4f44fc488e598993",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 79,
@@ -742,11 +762,12 @@
    "frames": 18368,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 4.0,
    "gainDB": 0.0,
    "source": "Strings/Violin Section/Pizz/VlnEns_Pizz_G4_v1_rr1.wav",
    "sourceSha256": "5e3c5dad3385efc081975f7fc76b7574699d836fe01a714afffa2ef1054f8ef8",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 79,
@@ -757,11 +778,12 @@
    "frames": 21600,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 6.0,
    "gainDB": 0.0,
    "source": "Strings/Violin Section/Pizz/VlnEns_Pizz_G4_v2_rr1.wav",
    "sourceSha256": "46d42acdbfe83337f6c6775e03fa99ac99275fd357bdd2d4fa73702c4c7be542",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 83,
@@ -772,11 +794,12 @@
    "frames": 15805,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 13.0,
    "gainDB": 0.0,
    "source": "Strings/Violin Section/Pizz/VlnEns_Pizz_B4_v1_rr1.wav",
    "sourceSha256": "69296888a511f280644945ac4aa2890ed90913308a12e7e1f5b7a1cabeffbd6a",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 83,
@@ -787,11 +810,12 @@
    "frames": 18005,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 4.0,
    "gainDB": 0.0,
    "source": "Strings/Violin Section/Pizz/VlnEns_Pizz_B4_v2_rr1.wav",
    "sourceSha256": "ec6f6320f9403a5e0bbb1d0c534abe667a6a2093654343a389b26cf083d513d2",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 86,
@@ -817,11 +841,12 @@
    "frames": 17767,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 19.47,
+   "tuneCents": -1.0,
    "gainDB": 0.0,
    "source": "Strings/Violin Section/Pizz/VlnEns_Pizz_D5_v2_rr1.wav",
    "sourceSha256": "50445c5f94fe25272ed98dd03d5af1c34b555f24aa2a7803653aa3b51ed929fc",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   }
  ]
 }

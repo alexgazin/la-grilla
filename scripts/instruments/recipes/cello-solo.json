@@ -26,12 +26,12 @@
  ],
  "gmProgram": 42,
  "range": [
-  36,
-  75
+  45,
+  84
  ],
  "comfortable": [
-  36,
-  76
+  45,
+  79
  ],
  "roles": [
   "melody",
@@ -51,13 +51,68 @@
   "type": "sfz",
   "collection": "karoryfer-bigcat-cello",
   "program": "Programs/01- Bowed (velocity layer).sfz",
-  "maxPitch": 72
+  "maxPitch": 72,
+  "keycenter": {
+   "^A1_": 45,
+   "^C2_": 48,
+   "^Eb2_": 51,
+   "^Gb2_": 54,
+   "^A2_": 57,
+   "^C3_": 60,
+   "^Eb3_": 63,
+   "^Gb3_": 66,
+   "^A3_": 69,
+   "^C4_": 72,
+   "^Eb4_": 75,
+   "^Gb4_": 78,
+   "^A4_": 81,
+   "^C5_": 84
+  },
+  "fileTune": {
+   "A1_p_d.wav": 11,
+   "A1_f_d.wav": 4,
+   "Eb2_f_d.wav": -5,
+   "Eb3_p_d.wav": -4,
+   "Eb3_f_d.wav": -7,
+   "Gb3_p_d.wav": -4,
+   "C4_f_d.wav": 4,
+   "Eb4_f_d.wav": -4,
+   "Gb4_f_d.wav": 0,
+   "C5_mp_d.wav": -4,
+   "C5_p_d.wav": 10,
+   "C5_f_d.wav": -2,
+   "C4_p_d.wav": 3
+  },
+  "fileGain": {
+   "^A2_p_": -9,
+   "^A2_(mp|mf|f)_": -5.5,
+   "^A3_p_": 8
+  }
  },
  "core": {
   "step": 3,
   "layers": 2,
-  "seconds": 1.5
+  "seconds": 1.5,
+  "pitches": [
+   48,
+   51,
+   54,
+   57,
+   60,
+   63,
+   66,
+   69,
+   72,
+   75,
+   78,
+   81,
+   84
+  ]
  },
  "minLoop": 0.4,
- "attack": 0.3
+ "attack": 0.3,
+ "level": {
+  "pitch": 69
+ },
+ "notes": "84: the collection names and keys its files an octave under the sound (its C2 is C3, 130.3 Hz), and the solo cello had played an octave too high since build 59. parse.keycenter holds the notes measured in the recordings: A2…C6. fileGain: its A3 was recorded 5 to 9 dB louder than the notes beside it. Its softest A4 (named A3) was recorded about 10 dB weaker than the notes beside it and plays 8 dB louder."
 }

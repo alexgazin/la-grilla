@@ -413,6 +413,7 @@ public struct LoopLibrary: Codable, Equatable, Sendable {
             let track = project.tracks[drums]
             if let kit = entry.instrument, InstrumentCatalog.entry(kit)?.family.isKit == true, track.studioSound == nil, (track.padSamples ?? [:]).isEmpty {
                 project.tracks[drums].studioSound = kit
+                AppMusic.kitCame(with: project.tracks[drums], to: &project, last: track)   // 84: with the loop, not picked
             }
             credit(entry, track: drums, patternID: project.patterns[index].id, in: &project)
         } else {

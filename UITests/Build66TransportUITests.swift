@@ -16,13 +16,13 @@ final class Build66TransportUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--runtime-trace", "--device-output-startup", "--claude-stub", "--project-store-id", UUID().uuidString,
                                "--screen", screen, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 15, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -57,7 +57,8 @@ final class Build66TransportUITests: XCTestCase {
         XCTAssertTrue(build.waitForExistence(timeout: 5) && build.isEnabled)
         build.tap()
         let take = app.buttons["song.take"]
-        XCTAssertTrue(app.buttons["song.sing"].waitForExistence(timeout: 45) && take.exists, "The song is built")
+        // 85: as in Build65GridUITests; the last step alone took 90 seconds on an Intel machine.
+        XCTAssertTrue(app.buttons["song.sing"].waitForExistence(timeout: Host.pace > 1 ? 150 : 45) && take.exists, "The song is built")
         take.tap()
         XCTAssertTrue(eventually(20) { self.app(app, hasBars: 48) }, "The 48-bar song is open: \(current(app))")
     }
@@ -74,7 +75,8 @@ final class Build66TransportUITests: XCTestCase {
 
     /// Touch and hold the loop switch: its menu.
     @MainActor private func loopMenu(_ app: XCUIApplication, item: String) {
-        app.buttons["transport.loop"].firstMatch.press(forDuration: 1.0)
+        // 85: the finger stays until a slow machine has opened the menu; let go before, the hold counts as a tap and turns the loop off.
+        app.buttons["transport.loop"].firstMatch.press(forDuration: 1.0 * Host.pace)
         let button = app.buttons[item]
         XCTAssertTrue(button.waitForExistence(timeout: 5), "The loop switch's menu offers \(item)")
         button.tap()
@@ -87,7 +89,7 @@ final class Build66TransportUITests: XCTestCase {
     /// tap on a bar number still picks the bar ("Loop these bars" loops the pick).
     @MainActor func testADragAlongTheRulerDrawsTheLoopAndTheSwitchKeepsIt() {
         let app = launch()
-        let first = app.staticTexts["grid.bar.0"], second = app.staticTexts["grid.bar.1"], third = app.staticTexts["grid.bar.2"]
+        let first = app.buttons["grid.bar.0"], second = app.buttons["grid.bar.1"], third = app.buttons["grid.bar.2"]
         XCTAssertTrue(first.waitForExistence(timeout: 10) && second.exists && third.exists, "Bar numbers sit on the ruler")
         let chip = app.buttons["transport.loop-chip"]
         XCTAssertFalse(chip.exists, "The sketch loops whole: nothing is held yet")
@@ -135,7 +137,7 @@ final class Build66TransportUITests: XCTestCase {
     @MainActor func testSkipLoopPlaysOnFromTheBarAfterTheLoop() {
         let app = launch()
         wholeSong(app)
-        let second = app.staticTexts["grid.bar.1"], third = app.staticTexts["grid.bar.2"]
+        let second = app.buttons["grid.bar.1"], third = app.buttons["grid.bar.2"]
         XCTAssertTrue(second.waitForExistence(timeout: 10) && third.exists)
         second.press(forDuration: 0.1, thenDragTo: third)
         XCTAssertTrue(eventually { self.field("loopEnabled", app) == "true" && self.field("loopRangeStart", app) == String(Int(self.bar)) },
@@ -177,7 +179,7 @@ final class Build66TransportUITests: XCTestCase {
         shoot("66-catch-playhead")
         capsule.tap()
         XCTAssertTrue(eventually(5) { !capsule.exists }, "The bars are back at the playhead")
-        let playheadBar = app.staticTexts["grid.bar.\(Int(tick(app) / bar))"]
+        let playheadBar = app.buttons["grid.bar.\(Int(tick(app) / bar))"]
         XCTAssertTrue(eventually(5) {
             playheadBar.exists && playheadBar.frame.maxX >= timeline.frame.minX && playheadBar.frame.minX <= timeline.frame.maxX
         }, "The playhead's bar is in view: \(current(app))")
@@ -206,7 +208,7 @@ final class Build66TransportUITests: XCTestCase {
         undo.tap()
         XCTAssertTrue(eventually { (mute.value as? String) == "Off" }, "The transport's Undo took the mute back")
 
-        undo.press(forDuration: 1.0)
+        undo.press(forDuration: 1.0 * Host.pace)
         let redo = app.buttons["transport.redo"]
         XCTAssertTrue(redo.waitForExistence(timeout: 5), "Touch and hold offers Redo")
         redo.tap()
@@ -263,7 +265,7 @@ final class Build66TransportUITests: XCTestCase {
         XCTAssertTrue(eventually(5) { !reset.exists }, "The popover closes")
 
         // A long press on a row's free space opens the same details.
-        any(app, "mixer.strip.1").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.0)
+        any(app, "mixer.strip.1").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.03)).press(forDuration: 1.0 * Host.pace)
         XCTAssertTrue(app.buttons["mixer.details.reset-level"].waitForExistence(timeout: 5), "A long press on the row opens its details")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
 
@@ -286,12 +288,12 @@ final class Build66TransportUITests: XCTestCase {
         open.tap()
         for (identifier, name) in [("settings.follow-playhead", "Follow the playhead"), ("settings.haptics", "Haptics")] {
             let toggle = app.switches[identifier]
-            for _ in 0..<12 where !(toggle.exists && toggle.isHittable) { app.swipeUp() }
+            for _ in 0..<12 { if toggle.exists && toggle.isHittable { break }; app.swipeUp() }
             XCTAssertTrue(toggle.exists && toggle.isHittable, "\(name) is in Settings")
             XCTAssertEqual(toggle.value as? String, "1", "\(name) starts on")
-            toggle.tap()
+            app.flip(toggle, in: app.sheetBand())
             XCTAssertTrue(eventually(5) { (toggle.value as? String) == "0" }, "\(name) turns off")
-            toggle.tap()
+            app.flip(toggle, in: app.sheetBand())
             XCTAssertTrue(eventually(5) { (toggle.value as? String) == "1" }, "\(name) turns back on")
         }
     }

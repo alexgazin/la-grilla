@@ -3,7 +3,10 @@ import UIKit
 final class ScreenshotTests:XCTestCase {
     override func setUp(){super.setUp();executionTimeAllowance=600}
     // 58-LG §9: Backing and Studio mix are the glass sheets on a medium detent, over the studio.
-    @MainActor func testCaptureNativeScreens(){capture(["grid","jam","mixer","projects","export","export-wav","export-stems","notes","notes-mixer","harmony","harmony-proposal","harmony-custom","harmony-custom-ru","assistant","assistant-proposal","assistant-song-proposal","voice","voice-draft","perform","perform-take","perform-export","midi","grid-light","jam-light","mixer-light","notes-light","export-light","grid-ru","assistant-ru","mixer-ru","voice-ru","notes-large","mixer-large","jam-large","settings","backing","backing-light","studio-mix","studio-mix-light"])}
+    // 84 · In three cases: 39 launches of about 14 s are more than the ten minutes one case may take, even on an ARM machine.
+    @MainActor func testCaptureNativeScreens(){capture(["grid","jam","mixer","projects","export","export-wav","export-stems","notes","notes-mixer","harmony","harmony-proposal","harmony-custom","harmony-custom-ru"])}
+    @MainActor func testCaptureNativeSongScreens(){capture(["assistant","assistant-proposal","assistant-song-proposal","voice","voice-draft","perform","perform-take","perform-export","midi"])}
+    @MainActor func testCaptureNativeLookScreens(){capture(["grid-light","jam-light","mixer-light","notes-light","export-light","grid-ru","assistant-ru","mixer-ru","voice-ru","notes-large","mixer-large","jam-large","settings","backing","backing-light","studio-mix","studio-mix-light"])}
     private var russianRecapture:Bool{ProcessInfo.processInfo.environment["GRILLA_RU_RECAPTURE"]=="1"}
     @MainActor func testCaptureStoreScreens(){
         let locales=russianRecapture ? ["ru"]:["en-US","ru"]
@@ -26,7 +29,7 @@ final class ScreenshotTests:XCTestCase {
             let backing=target=="backing",studioMix=target=="studio-mix"
             if customHarmony || harmonyOptions || arrangementClips || backing{target="grid"}
             if studioMix{target="mixer"}
-            let app=XCUIApplication();app.launchArguments=args+["--screen",target,"-AppleLanguages","(\(language))","-AppleLocale",locale];app.launch()
+            let app=XCUIApplication();app.launchArguments=args+["--screen",target,"-AppleLanguages","(\(language))","-AppleLocale",locale];app.keepLogQuiet(); app.launch()
             guard app.buttons["perform.transport"].waitForExistence(timeout:20)else{XCTFail("The app did not open for \(screen)");continue}
             if screen.hasPrefix("compact-"){
                 for label in language=="ru" ? ["Сетка","Джем","Микшер","Играть"]:["Grid","Jam","Mixer","Play"]{XCTAssertTrue(app.buttons[label].isHittable)}
@@ -147,7 +150,14 @@ final class ScreenshotTests:XCTestCase {
             viewport=viewport.insetBy(dx:2,dy:2)
             let frames=elements.filter(\.exists).map(\.frame)
             if frames.count==elements.count,elements.allSatisfy(\.isHittable),frames.allSatisfy({$0.width>0 && $0.height>0 && viewport.contains($0)}){return true}
-            if let first=frames.min(by:{$0.minY<$1.minY}),first.minY<viewport.minY{scroll.swipeDown()}else{scroll.swipeUp()}
+            guard let top=frames.map(\.minY).min(),let end=frames.map(\.maxY).max() else{scroll.swipeUp();continue}
+            if top>=viewport.minY,end<=viewport.maxY{RunLoop.current.run(until:Date().addingTimeInterval(0.4));continue}
+            // 84 · Drag by what is missing. A swipe goes from one end of a short screen to the other and never stops in between,
+            // where all the controls are in view.
+            let wanted=top<viewport.minY ? viewport.minY-top+12:viewport.maxY-end-12
+            let pull=max(-viewport.height*0.7,min(viewport.height*0.7,wanted))
+            let middle=app.coordinate(withNormalizedOffset:.zero).withOffset(CGVector(dx:window.maxX-8,dy:viewport.midY))
+            middle.withOffset(CGVector(dx:0,dy:-pull/2)).press(forDuration:0.05,thenDragTo:middle.withOffset(CGVector(dx:0,dy:pull/2)),withVelocity:.slow,thenHoldForDuration:0.3)
         }
         XCTFail("Capture controls did not fit the real presented viewport: "+elements.map(\.debugDescription).joined(separator:"; "))
         return false
@@ -234,9 +244,9 @@ final class ScreenshotTests:XCTestCase {
         XCTAssertEqual(symbolValue,"C{0,3,7,11,14}")
         XCTAssertEqual(custom,"1")
         XCTAssertFalse(hasError)
-        let dismissed=XCTNSPredicateExpectation(predicate:NSPredicate(format:"exists == false"),object:app.keyboards.firstMatch)
-        let keyboardDismissed=XCTWaiter.wait(for:[dismissed],timeout:5) == .completed
-        XCTAssertTrue(keyboardDismissed)
+        // Asked once more after the deadline: one slow look at the screen took 4 of the 5 seconds, long after the keyboard had gone.
+        let keyboardDismissed=app.keyboards.firstMatch.waitForNonExistence(timeout:10)
+        XCTAssertTrue(keyboardDismissed,"The keyboard stays after Return")
         let duration=app.steppers["chord.duration"]
         guard duration.waitForExistence(timeout:5)else{XCTFail("The actual chord duration control is missing");return false}
         if russian {

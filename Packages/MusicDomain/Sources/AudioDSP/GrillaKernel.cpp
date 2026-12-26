@@ -47,6 +47,9 @@ constexpr int MaxNotes=32768, MaxTracks=8, Master=8, Buses=9, MaxVoices=64, Lega
 // 61 · The longest song: 256 bars of 3840 ticks (MusicDomain's maximumSongBars and songTickLimit). Was 128 bars
 // (491,520); only bounds checks and the seek clamp read it, so songs within 128 bars play exactly as before.
 constexpr int SongTickLimit=983040;
+// 84 · The longest performance: the longest song at the slowest tempo (256 bars at 40 BPM, 1536 s). It was 384 s, the 64-bar song of
+// build 38; the app asks for room for the longest song, so since 256 bars every Record under 160 BPM was refused without a word.
+constexpr double PerformanceSeconds=double(SongTickLimit)/960*60/40;
 constexpr double Pi=3.14159265358979323846;
 // 58 · LGS2 limits (the LGS1 limits stay in lg_sample_create_with_release).
 constexpr int V2MaxZones=384, V2MaxFrames=8000000, V2MaxLayers=8, V2MaxVariants=16;
@@ -583,7 +586,11 @@ struct LGKernel {
         v.sideWidth=0;v.sidePosition=0;v.stereoGain=1;
         if(v.track<0||v.track>=MaxTracks||!v.sample)return;
         const auto &r=realism[size_t(v.track)];
-        if(r.width>0&&v.v3&&v.stereo)v.sideWidth=r.width;
+        // 84 · A take that sounds in one channel only is a mono recording its pack holds panned to one side
+        // (all of the African drums, the brush kit but for its bass drum): its side is its mid, plus or
+        // minus. It plays in the centre, as loud as it did at the side.
+        const bool oneSided=v.z3&&std::abs(v.z3->sideShare-1)<1e-3f&&std::abs(v.z3->sideCross)>0.999f;
+        if(r.width>0&&v.v3&&v.stereo&&!oneSided)v.sideWidth=r.width;
         if(r.keySpread!=0&&v.pad<0)v.sidePosition=r.keySpread*float(std::clamp((64-v.pitch)/36.0,-1.0,1.0));
         if(v.sideWidth>0||v.sidePosition!=0){
             const double p=v.sidePosition,w=v.sideWidth,share=w>0&&v.z3?v.z3->sideShare:0,cross=w>0&&v.z3?v.z3->sideCross:0;
@@ -2222,12 +2229,14 @@ uint64_t lg_mix_revision(LGKernel*k){return k->mixPublished.load(std::memory_ord
 int lg_preset_version(LGKernel*k,int track,int version){if(!k||track<0||track>=MaxTracks||version<1||version>4)return 0;k->presets[track].store(version,std::memory_order_release);return 1;}
 void lg_master(LGKernel*k,float db){if(std::isfinite(db))k->gains[Master].store(db> -61?std::pow(10.f,std::clamp(db,-60.f,6.f)/20):0);}
 void lg_effects(LGKernel*k,float filter,float delay){if(std::isfinite(filter)&&std::isfinite(delay)){k->filterTarget.store(std::clamp(filter,-1.f,1.f));k->delayTarget.store(std::clamp(delay,0.f,0.5f));}}
-void lg_perform_begin(LGKernel*k,int token,int epoch,int recording,uint64_t limit){
-    if(token<1||token>8||epoch<=0||(recording&&(limit==0||double(limit)>k->sr*384)))return;
+int lg_perform_begin(LGKernel*k,int token,int epoch,int recording,uint64_t limit){
+    // The app rounds the limit to a whole frame, so the longest one may be half a frame over.
+    if(token<1||token>16||epoch<=0||(recording&&(limit==0||double(limit)>k->sr*PerformanceSeconds+1)))return 0;
     k->performance.requestToken.store(token);k->performance.requestEpoch.store(epoch);k->performance.requestCapture.store(recording?1:0);k->performance.requestLimit.store(limit);k->command.store(3,std::memory_order_release);
+    return 1;
 }
 int lg_perform_replay_submit(LGKernel*k,const LGPerformanceEvent*events,int count,uint64_t duration,int epoch){
-    if(!events||count<1||count>16384||duration==0||double(duration)>k->sr*384||epoch<=0||events[0].frame!=0||events[0].kind!=1)return 0;
+    if(!events||count<1||count>16384||duration==0||double(duration)>k->sr*PerformanceSeconds+1||epoch<=0||events[0].frame!=0||events[0].kind!=1)return 0;
     uint64_t previous=0;int sameFrame=0;
     for(int i=0;i<count;i++){
         const auto &e=events[i];if(e.frame<previous||e.frame>duration||!std::isfinite(e.value))return 0;
@@ -2370,7 +2379,7 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
      k->transportPlaying.store(k->active?1:0,std::memory_order_relaxed);k->transportSequence.store(sequence+2,std::memory_order_release);}
     // 61 · M: the master stage adopts its settings; false keeps every classic path (the hosted slots adopted theirs
     // before the commands' notes, above).
-    k->master2On=k->master2&&grilla::master2::blockStart(k->master2);
+    k->master2On=k->master2&&grilla::master2::blockStart(k->master2,k->applied.load(std::memory_order_relaxed));
     float audioPeak[MaxAudioLanes]={};
     for(int f=0;f<frames;f++){
         k->hostNow=hostTime+uint64_t(double(f)*hostPerSample);
@@ -2408,6 +2417,7 @@ void lg_render_midi(LGKernel*k,LGMIDIHub*hub,uint64_t hostTime,double hostTicksP
                 // the preceding layout's gain/pan or FX for even one sample.
                 for(int t=0;t<Buses;t++){gainTargets[t]=k->gains[t].load();panTargets[t]=k->pans[t].load();}
                 k->fx.prepare(k->filterTarget.load(),k->delayTarget.load(),s->bpm);
+                k->master2On=k->master2&&grilla::master2::blockStart(k->master2,k->applied.load(std::memory_order_relaxed));   // 84 · and its master
             }
             if(k->active){
                 while(k->cursor<s->count&&s->notes[k->cursor].tick<=tick+0.5*tp){auto&n=s->notes[k->cursor++];if(n.tick>=s->start&&n.tick<s->end)k->trigger(n.pitch,n.velocity,n.track,n.pad,n.instrument,n.pad>=0?LegacyKitFrames/k->sr:std::min(n.duration,s->end-n.tick)/960.0*60/s->bpm,true,n.tick);}
@@ -3343,10 +3353,11 @@ int lg_transport_sample(LGKernel *k,LGTransportSample *sample){
 
 // MARK: - 61 · Mastering 2.0 (GrillaMaster2.h; group M owns the stage in Master2.cpp)
 
-int lg_master2(LGKernel *k,const LGMaster2 *settings){
-    if(!k||!settings)return 0;
+int lg_master2(LGKernel *k,const LGMaster2 *settings){return lg_master2_at(k,settings,0);}
+int lg_master2_at(LGKernel *k,const LGMaster2 *settings,int32_t revision){
+    if(!k||!settings||revision<0)return 0;
     if(!k->master2)return settings->enabled==0?1:0;   // nothing to turn off
-    return grilla::master2::set(k->master2,settings);
+    return grilla::master2::set(k->master2,settings,revision);
 }
 int lg_master2_bypass(LGKernel *k,int bypass,float matchGainDB){
     if(!k||(bypass!=0&&bypass!=1)||!std::isfinite(matchGainDB))return 0;

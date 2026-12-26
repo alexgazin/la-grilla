@@ -17,6 +17,8 @@ struct ArrangementScorePreview: View {
     @State private var showSections = false
     @ScaledMetric(relativeTo: .caption) private var rowHeight: CGFloat = 25
     @ScaledMetric(relativeTo: .caption2) private var rulerHeight: CGFloat = 23
+    /// 84: the rows a form's score usually has. The placeholder is as tall as they are: the page under it jumped when the score came.
+    private var expectedRows: Int { brief.songForm?.arrangement == .groove ? 4 : 6 }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -34,6 +36,7 @@ struct ArrangementScorePreview: View {
                     .accessibilityIdentifier("builder.score.sectionsMenu")
                 }
             }
+            .frame(minHeight: 44)
             if showSections, let chart {
                 VStack(spacing: 0) {
                     ForEach(chart.sections, id: \.index) { section in
@@ -103,6 +106,7 @@ struct ArrangementScorePreview: View {
                 Text(verbatim: error).font(.footnote).foregroundStyle(Color.record)
             } else {
                 LoadingSkeleton(rows: 4, caption: "Preparing score…").font(.caption)
+                    .frame(minHeight: rulerHeight + CGFloat(expectedRows) * rowHeight, alignment: .top)
             }
         }
         .padding(.horizontal, 12).padding(.top, 4).padding(.bottom, 12)
@@ -144,7 +148,7 @@ private struct ScoreHeading: View {
     var body: some View {
         Text("Score").font(.headline).foregroundStyle(Color.studioText)
             .accessibilityAddTraits(.isHeader)
-            .accessibilityValue(Text(verbatim: session.runtimeTraceEnabled ? session.runtimeTraceReport : ""))
+            .runtimeTraceValue(session)
             .accessibilityIdentifier("builder.score.title")
     }
 }

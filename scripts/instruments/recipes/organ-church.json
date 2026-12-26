@@ -54,7 +54,19 @@
    "include": "\\.wav$",
    "pattern": "Man3Quiet_(?P<note>[A-G]#?-?\\d)_rr(?P<rr>\\d)",
    "octaveOffset": 1,
-   "layerOffset": 0
+   "layerOffset": 0,
+   "fileTune": {
+    "NT5_Man3Quiet_C1_rr1.wav": 8,
+    "NT5_Man3Quiet_F#2_rr1.wav": -5,
+    "NT5_Man3Quiet_A2_rr1.wav": -4,
+    "NT5_Man3Quiet_C4_rr1.wav": 4,
+    "NT5_Man3Quiet_D#5_rr1.wav": 8,
+    "NT5_Man3Quiet_F#5_rr1.wav": 4
+   },
+   "fileGain": {
+    "Man3Quiet_(C|F#)1_": 12,
+    "Man3Quiet_D#1_": 6
+   }
   },
   {
    "type": "folder",
@@ -63,7 +75,13 @@
    "include": "\\.wav$",
    "pattern": "Man3Open_(?P<note>[A-G]#?-?\\d)\\.wav",
    "octaveOffset": 1,
-   "layerOffset": 1
+   "layerOffset": 1,
+   "fileTune": {
+    "Rode_Man3Open_C1.wav": -4,
+    "Rode_Man3Open_D#1.wav": -5,
+    "Rode_Man3Open_F#2.wav": -4,
+    "Rode_Man3Open_C6.wav": 5
+   }
   }
  ],
  "core": {
@@ -73,5 +91,6 @@
  },
  "minLoop": 0.4,
  "attack": 0.35,
- "autoTune": false
+ "autoTune": false,
+ "notes": "84: the quiet stop all but vanished on its lowest notes: C2 and F♯2 were recorded 28 to 32 dB under the loud one and play 12 dB louder now, D♯2 6 dB."
 }

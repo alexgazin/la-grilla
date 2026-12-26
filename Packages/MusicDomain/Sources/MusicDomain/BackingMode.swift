@@ -319,7 +319,7 @@ public enum ClickTrack {
     public static func clicks(in project: Project, range: Range<Int>? = nil) -> [(tick: Int, accent: Bool)] {
         guard let index = project.tracks.firstIndex(where: { $0.id == id }) else { return [] }
         let span = range ?? 0..<project.length
-        return Compiler.notes(project).filter { $0.track == index && span.contains($0.tick) }
+        return Compiler.written(project).filter { $0.track == index && span.contains($0.tick) }
             .sorted { $0.tick < $1.tick }
             .map { ($0.tick, $0.velocity == accentVelocity) }
     }

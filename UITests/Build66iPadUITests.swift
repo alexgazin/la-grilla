@@ -16,7 +16,7 @@ final class Build66iPadUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
             + (screen.map { ["--screen", $0] } ?? []) + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30), "the tablet console is up")
         return app
     }
@@ -28,7 +28,7 @@ final class Build66iPadUITests: XCTestCase {
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -48,6 +48,9 @@ final class Build66iPadUITests: XCTestCase {
     /// console and the sidebar button itself stay clear of it.
     @MainActor func testSidebarShowsPartsAndSongs() throws {
         let app = try launch("grid")
+        app.wakeShortcuts()
+        app.typeKey("1", modifierFlags: .command)
+        XCTAssertTrue(eventually { app.buttons["Grid"].firstMatch.isSelected }, "⌘1 opens the Grid")
         let toggle = app.buttons["ipad.sidebar.toggle"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 10), "the top bar has the sidebar button")
         let part = any(app, "ipad.sidebar.part.0")
@@ -68,11 +71,11 @@ final class Build66iPadUITests: XCTestCase {
         XCTAssertTrue(toggle.isHittable, "and the sidebar button, to hide it again")
         shoot("ipad-66-sidebar")
 
-        app.typeKey("s", modifierFlags: [.command, .control])
-        XCTAssertTrue(eventually { !self.shown(part) }, "⌃⌘S hides the sidebar")
+        XCTAssertEqual(app.pressOnce("s", [.command, .control]).ran, 1, "one ⌃⌘S is one command: \(app.commandLog)")
+        XCTAssertTrue(eventually { !self.shown(part) }, "⌃⌘S hides the sidebar: \(app.commandLog)")
         XCTAssertTrue(eventually { self.firstChord(app).isHittable })
-        app.typeKey("s", modifierFlags: [.command, .control])
-        XCTAssertTrue(eventually { self.shown(part) }, "and ⌃⌘S shows it")
+        XCTAssertEqual(app.pressOnce("s", [.command, .control]).ran, 1, "one more ⌃⌘S, one more command: \(app.commandLog)")
+        XCTAssertTrue(eventually { self.shown(part) }, "and ⌃⌘S shows it: \(app.commandLog)")
         toggle.tap()
         XCTAssertTrue(eventually { !self.shown(part) }, "the sidebar button hides it")
     }
@@ -94,6 +97,42 @@ final class Build66iPadUITests: XCTestCase {
         app.buttons["grid.quick.done"].tap()
         XCTAssertTrue(eventually { !bar.exists }, "Done closes quick entry")
     }
+
+    /// 84: one press runs its command once, also while the studio is busy with what the command opened: the key then counts
+    /// as held, and iPadOS repeats a held key's command unless told not to (⌘I opened the inspector and closed it again).
+    @MainActor func testOnePressRunsACommandOnce() throws { try pressEachKeyOnce(systemRepeats: false) }
+
+    /// The same while the menu bar is not told: the studio's own hold (`TabletPress`) stands alone.
+    @MainActor func testOnePressRunsACommandOnceByTheHoldAlone() throws { try pressEachKeyOnce(systemRepeats: true) }
+
+    /// `--busy-after-command` holds the main thread for 1.5 s after each command. Every press leaves a line in the job log:
+    /// `ran` is what the studio did, `held` that something ran the command again.
+    @MainActor private func pressEachKeyOnce(systemRepeats: Bool) throws {
+        continueAfterFailure = true // the whole table, also after a line that fails
+        let app = try launch("grid", ["--busy-after-command"] + (systemRepeats ? ["--system-key-repeat"] : []))
+        // Before the shortcuts are registered: the first ⌘1 is lost ("degree1" in the log: only its digit arrived), the second should run.
+        for press in 1...2 { report("KEYFIRST press=\(press) \(app.pressOnce("1", .command)) | \(app.commandLog)") }
+        app.wakeShortcuts()
+        app.typeKey("1", modifierFlags: .command)
+        XCTAssertTrue(eventually { app.buttons["Grid"].firstMatch.isSelected }, "⌘1 opens the Grid: \(app.commandLog)")
+        for (key, flags, name) in [("i", XCUIElement.KeyModifierFlags.command, "⌘I"), ("s", [.command, .control], "⌃⌘S")] {
+            for press in 1...4 {
+                let result = app.pressOnce(key, flags)
+                let on = name == "⌘I" ? any(app, "ipad.inspector").exists : shown(any(app, "ipad.sidebar.part.0"))
+                report("KEYREPEAT system=\(systemRepeats) \(name) press=\(press) ran=\(result.ran) held=\(result.held) on=\(on) | \(app.commandLog)")
+                XCTAssertEqual(result.ran, 1, "\(name) \(press) runs once: \(app.commandLog)")
+                XCTAssertEqual(on, press % 2 == 1, "\(name) \(press) opens or closes its panel: \(app.commandLog)")
+            }
+        }
+        // The studio does not hold Space back (two quick presses are two commands): what it runs is what the menu bar repeats. Only reported.
+        for press in 1...2 {
+            let result = app.pressOnce(" ", [])
+            report("KEYREPEAT system=\(systemRepeats) Space press=\(press) ran=\(result.ran) held=\(result.held) | \(app.commandLog)")
+        }
+    }
+
+    /// A measurement in the job log and in the result bundle: XCTest writes the name of every activity to both.
+    @MainActor private func report(_ line: String) { XCTContext.runActivity(named: line) { _ in } }
 
     // 3
     /// The inspector column is not a sheet: it has one close, its own, and the panels inside leave out their sheet's
@@ -119,7 +158,8 @@ final class Build66iPadUITests: XCTestCase {
         XCTAssertTrue(eq.waitForExistence(timeout: 10), "the Mixer's EQ")
         eq.tap()
         XCTAssertTrue(inspector.waitForExistence(timeout: 10), "the EQ stands in the column")
-        XCTAssertTrue(app.navigationBars["Parametric EQ"].waitForExistence(timeout: 5))
+        // The column draws no navigation bar of its own (build 82 run: the EQ is there, its bar is not), so look for its content.
+        XCTAssertTrue(app.buttons["eq.play"].waitForExistence(timeout: 5), "with the EQ inside")
         XCTAssertTrue(close.isHittable, "with the column's close")
         XCTAssertFalse(app.sheetCancel("eq").exists, "no Cancel: the column's edits apply as made, Undo takes them back")
         XCTAssertFalse(app.sheetDone("eq").exists, "no Done")

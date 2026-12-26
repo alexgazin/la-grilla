@@ -3,13 +3,13 @@ import XCTest
 /// Markers (I39), song dynamics (I38), start with a beat (U51), louder in words (I61),
 /// step size (I24) and renaming in place (U48).
 final class IdeasBatchUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 150 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     @MainActor private func launch(_ screen: String = "grid") -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--screen", screen, "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
         return app
     }
@@ -18,7 +18,7 @@ final class IdeasBatchUITests: XCTestCase {
         app.buttons["commands.open"].tap()
         let field = app.textFields["commands.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText(text + "\n")
+        field.enter(text)
     }
 
     @MainActor func testMarkerIsPinnedAndListedThenUndone() {
@@ -43,11 +43,11 @@ final class IdeasBatchUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Song dynamics"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["dynamics.role.0"].exists)
         let apply = app.buttons["dynamics.apply"]
-        for _ in 0..<6 where !apply.isHittable { app.swipeUp() }
+        for _ in 0..<6 { if apply.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(apply.isEnabled)
         apply.tap()
         let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.navigationBars["Song dynamics"])
-        wait(for: [closed], timeout: 8)
+        wait(for: [closed], timeout: 8 * Host.pace)
         XCTAssertTrue(app.buttons["Undo"].isEnabled)
     }
 

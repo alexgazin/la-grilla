@@ -180,6 +180,7 @@ public struct SourceCredit: Codable, Equatable, Sendable {
     public var creditLine: String? {
         guard requiresCredit else { return nil }
         if let credit, !credit.isEmpty { return credit }
+        if let known = SoundSources.attribution(for: collection) { return known.line }   // 80: one text, on the credits screen and here
         return collection + ", " + url + " (" + license + ")"
     }
 
@@ -272,8 +273,10 @@ public struct InstrumentEntry: Equatable, Sendable, Identifiable {
     /// Words the browser search and the typed edits match besides the name and tags: the id, the
     /// family, the genres and the articulations, in English and Russian.
     public var searchTags: [String] {
-        var words = tags + [id.replacingOccurrences(of: "-", with: " "), family.rawValue] + InstrumentCatalog.familyWords[family, default: []]
-        for genre in genres { words += [genre.title, genre.rawValue] + InstrumentCatalog.genreWords[genre, default: []] }
+        var words = tags + [id.replacingOccurrences(of: "-", with: " "), family.rawValue] + InstrumentCatalog.familyWords[family, default: []] + InstrumentCatalog.searchWords[id, default: []]
+        // 84: "handpan" found every guitar and accordion good for "Acoustic & handpan": the genre's raw value says "acoustic" already.
+        for genre in genres { words += (genre == .acoustic ? [] : [genre.title]) + [genre.rawValue] + InstrumentCatalog.genreWords[genre, default: []] }
+        words += MissingSounds.marks(for: id)
         if articulations.contains(.vibratoBaked) || bendPolicy == .vibratoOnly || expression.vibratoCents > 0 { words += ["vibrato", "вибрато"] }
         if articulations.contains(.legato) || expression.legatoSeconds > 0 { words += ["legato", "легато"] }
         if articulations.contains(.release) { words += ["release", "отпускание"] }
@@ -374,14 +377,26 @@ public enum InstrumentCatalog {
     /// (`InstrumentCatalog.$current.withValue(Entries(fixtures)) { … }`).
     public struct Entries: Sendable {
         public let all: [InstrumentEntry]
+        /// 84: tells one set of entries from another (`WordsStore`).
+        let stamp = UUID()
         private let byID: [String: InstrumentEntry]
         private let order: [String: Int]
+        /// 84: the first entry with each title, English or local, normalized: a request's every word is looked up here many times.
+        private let titles: [String: (entry: InstrumentEntry, place: Int)]
 
         public init(_ entries: [InstrumentEntry]) {
             all = entries
+            var titles: [String: (entry: InstrumentEntry, place: Int)] = [:]
+            for (place, entry) in entries.enumerated() {
+                for title in [entry.title, entry.localizedTitle].map(InstrumentCatalog.normalize) where titles[title] == nil { titles[title] = (entry, place) }
+            }
+            self.titles = titles
             byID = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
             order = Dictionary(entries.enumerated().map { ($0.element.id, $0.offset) }, uniquingKeysWith: { first, _ in first })
         }
+
+        /// 84: the entry with this title (`InstrumentCatalog.normalize`) and its place in the list.
+        func titled(_ title: String) -> (entry: InstrumentEntry, place: Int)? { titles[title] }
 
         public func entry(_ id: String?) -> InstrumentEntry? { id.flatMap { byID[$0] } }
         public func family(_ family: InstrumentFamily) -> [InstrumentEntry] { all.filter { $0.family == family } }
@@ -443,10 +458,12 @@ public enum InstrumentCatalog {
             if let synonym = InstrumentCatalog.synonyms[normalized].flatMap({ entry($0) }), fits(synonym) {
                 return InstrumentRepair(entry: synonym, asked: trimmed, repaired: true)
             }
+            // 84: "kanun", "lap steel", "tombak": the nearest recording of `MissingSounds`, not the first one that shares a word.
+            if let missing = MissingSounds.named(trimmed).flatMap({ entry($0.standIn) }), fits(missing) { return InstrumentRepair(entry: missing, asked: trimmed, repaired: true) }
             let words = normalized.split(separator: "-").map(String.init).filter { $0.count >= 3 && !InstrumentCatalog.fillerWords.contains($0) }
             guard !words.isEmpty else { return nil }
             let scored = all.filter(fits).compactMap { entry -> (InstrumentEntry, Int)? in
-                let hits = words.filter { word in SoundIndex.matches(name: entry.title, tags: entry.searchTags, query: word) }.count
+                let tags = entry.searchTags, hits = words.filter { SoundIndex.matches(name: entry.title, tags: tags, words: [SoundIndex.fold($0)]) }.count
                 return hits > 0 ? (entry, hits) : nil
             }
             guard let top = scored.map(\.1).max() else { return nil }
@@ -497,6 +514,20 @@ public enum InstrumentCatalog {
 
     /// RU/EN search over names, tags, families, genres and articulations (`SoundIndex`).
     public static func search(_ query: String) -> [InstrumentEntry] { current.search(query) }
+
+    /// 84: the sentence over the results of a search for an instrument the library lacks ("No kanun in the library — the psaltery plays"),
+    /// in the app's language; nil when the search names none.
+    public static func searchNote(_ query: String) -> String? {
+        MissingSounds.named(query).flatMap { entry($0.standIn) == nil ? nil : WholeSongStrings.t($0.note) }
+    }
+
+    /// 84: words people search for that the recordings' own tags lack.
+    static let searchWords: [String: [String]] = [
+        "contrabass": ["bass", "double bass", "бас"], "upright-arco": ["double bass", "бас"], "hang": ["handpan", "хэндпан", "хендпан", "hand pan", "хэнд пан"],
+        "kit-frame-drums": ["bendir", "бендир", "tambourine", "тамбурин", "бубен"], "kit-cajon": ["tambourine", "тамбурин"], "kit-hand-percussion": ["tambourine", "тамбурин"],
+        "kit-guitar-body": ["body hits", "body percussion", "удары по корпусу", "корпус гитары"],
+        "electric-overdrive": ["high gain", "хай-гейн"], "electric-power-open": ["high gain", "хай-гейн"], "electric-power-palm": ["high gain", "хай-гейн"],
+    ]
 
     /// A genre's instruments for new songs (chords, bass, lead, kit); nil keeps today's sound
     /// (`FactorySynth` / `FactoryDrumKit` / the 58 studio piano).
@@ -561,6 +592,11 @@ public enum InstrumentCatalog {
         "brushes": "kit-brushes", "brush-kit": "kit-brushes", "jazz-kit": "kit-brushes", "rock-kit": "kit-rock", "rock-drums": "kit-rock",
         "lofi-kit": "kit-lofi", "lo-fi-kit": "kit-lofi", "cajon": "kit-cajon", "percussion": "kit-hand-percussion",
         "hand-percussion": "kit-hand-percussion", "congas": "kit-hand-percussion", "african-drums": "kit-african", "djembe": "kit-african",
+        // 79 · Frame and goblet drums play the Middle Eastern percussion kit; the fretless bass uses the nearest recorded sound (84: the bodhran, a frame drum, that kit).
+        "tabla": "kit-tabla", "indian-percussion": "kit-tabla", "guitar-body": "kit-guitar-body", "percussive-guitar": "kit-guitar-body", "sitar": "strumstick",
+        "tombak": "kit-frame-drums", "zarb": "kit-frame-drums", "darbuka": "kit-frame-drums", "doumbek": "kit-frame-drums",
+        "daf": "kit-frame-drums", "bendir": "kit-frame-drums", "riq": "kit-frame-drums", "frame-drum": "kit-frame-drums",
+        "bodhran": "kit-frame-drums", "fretless": "bass-flatwound", "fretless-bass": "bass-flatwound",
     ]
 
     /// The designer's genre table for new songs (offline rules): recorded instruments where the

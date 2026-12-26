@@ -1,7 +1,7 @@
 import XCTest
 
 final class VoiceReviewUITests:XCTestCase {
-    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=120}
+    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=240}
     @MainActor private func reveal(_ element:XCUIElement,in app:XCUIApplication,up:Bool=true){
         // The underlying Grid also has a ScrollView in the accessibility tree.
         // Its shorter viewport must not bound controls in the presented sheet.
@@ -19,7 +19,7 @@ final class VoiceReviewUITests:XCTestCase {
             // the actual control to be entirely inside the visible viewport.
             return frame.minX.isFinite && frame.minY.isFinite && frame.width.isFinite && frame.height.isFinite && frame.width>0 && frame.height>0 && viewport.contains(frame)
         }
-        let deadline=Date().addingTimeInterval(20)
+        let deadline=Date().addingTimeInterval(20*Host.pace)
         for _ in 0..<6 {
             if visible(){return}
             if Date()>=deadline{break}
@@ -32,7 +32,7 @@ final class VoiceReviewUITests:XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--screen","voice-draft","--voice-review-fixture","-AppleLanguages","(en)","-AppleLocale","en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.staticTexts["voice.note-count"].waitForExistence(timeout:20))
         XCTAssertEqual(app.staticTexts["voice.note-count"].label,"3 notes")
         // 59: the note editor sits in the collapsed "Edit a note" group.

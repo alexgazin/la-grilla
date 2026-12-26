@@ -133,6 +133,10 @@ public enum VocalExtras {
         var result: [VocalExtraClip] = []
         func add(_ kind: VocalExtraClip.Kind, lane: Int, asset: UUID, start: Int, end: Int, offset: Double, gain: Double, pan: Double,
                  cents: Double = 0, delay: Double = 0, seed: UInt64 = 0) {
+            // 84: a pass that began after its group has nothing before its first tick (`AudioComp.placed` trims the comp the same way); the
+            // kernel refuses a clip from before the file, and with it every recorded track.
+            let late = offset < 0 ? Int(AudioTrackEditing.exactTicks(seconds: -offset, bpm: project.bpm).rounded(.up)) : 0
+            let start = start + late, offset = max(0, offset + AudioTrackEditing.seconds(ticks: late, bpm: project.bpm))
             guard end > range.lowerBound, start < range.upperBound, end > start else { return }
             let from = max(start, range.lowerBound), to = min(end, range.upperBound)
             let skipped = AudioTrackEditing.seconds(ticks: from - start, bpm: project.bpm)

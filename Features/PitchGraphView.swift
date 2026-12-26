@@ -14,6 +14,8 @@ struct PitchGraphView: View {
     @State private var selected: UUID?
     @State private var handpans = false
     @State private var graphHeight: CGFloat = 260
+    @State private var snapHold = SliderHold()
+    @State private var speedHold = SliderHold()
     @Environment(\.dismiss) private var dismiss
 
     private var analysis: VoiceTakeAnalysis { VoiceTakeAnalysis.shared }
@@ -32,7 +34,7 @@ struct PitchGraphView: View {
         .onGeometryChange(for: CGFloat.self) { proxy in proxy.size.height } action: { height in graphHeight = min(320, max(220, height * 0.36)) }
         .onChange(of: refreshKey, initial: true) { _, _ in refresh() }
         .task(id: trackID) { analysis.ensure(session, trackID: trackID); renders.schedule(session) }
-        .onChange(of: playheadPage) { _, page in if let page, session.audio.playing { start = page } }
+        .onEngineChange(of: { playheadPage }) { _, page in if let page, session.audio.playing { start = page } }
     }
 
     private func refresh() {
@@ -112,7 +114,7 @@ struct PitchGraphView: View {
 
     private var graph: some View {
         let polyphonic = records.contains { analysis.quality[$0.id]?.polyphonic == true }
-        return VocalGraph(data: data, start: $start, bars: $bars, secondsPerBar: secondsPerBar, playhead: playhead, selected: selected, height: graphHeight,
+        return VocalGraph(data: data, start: $start, bars: $bars, secondsPerBar: secondsPerBar, playhead: { playhead }, selected: selected, height: graphHeight,
                           name: name, leadInteractive: !polyphonic,
                           onSelect: { blob in selected = blob.id }, onPitch: setPitch, onToggle: toggle, onShift: shift)
             .disabled(polyphonic)
@@ -132,20 +134,27 @@ struct PitchGraphView: View {
 
     private var snapControls: some View {
         VStack(alignment: .leading, spacing: 12) {
-            labelled(VocalText.t("Snap to scale"), value: VocalText.percent(takes.first?.amount ?? 0)) {
-                Slider(value: Binding(get: { takes.first?.amount ?? 0 }, set: { value in editTakes(coalescing: true) { take in take.amount = value > 0.005 ? value : nil } }),
-                       in: 0...1, label: { Text(VocalText.t("Snap to scale")) }, minimumValueLabel: { sliderEnd("As sung") },
-                       maximumValueLabel: { sliderEnd("Right on the note") }, onEditingChanged: { editing in if !editing { session.mixerGesture = false } })
-                    .accessibilityValue(Text(verbatim: VocalText.percent(takes.first?.amount ?? 0)))
-                    .accessibilityIdentifier("vocal.snap")
+            // 84: each value re-renders the voice, so the song gets eleven a second at most and the last one always; the knob stays under
+            // the finger. A quick drag to the end used to spring back to a quarter of the way.
+            labelled(VocalText.t("Snap to scale"), value: VocalText.percent(snap)) {
+                HStack(spacing: 8) {
+                    sliderEnd("As sung")
+                    SteadySlider(value: takes.first?.amount ?? 0, in: 0...1, hold: $snapHold, pace: 0.09, starts: { session.mixerGesture = false }, moves: { value in setSnap(value) },
+                                 settles: { value in setSnap(value); session.mixerGesture = false }, caption: { Text(VocalText.t("Snap to scale")) })
+                        .accessibilityValue(Text(verbatim: VocalText.percent(snap)))
+                        .accessibilityIdentifier("vocal.snap")
+                    sliderEnd("Right on the note")
+                }
             }
-            labelled(VocalText.t("Speed"), value: VocalText.milliseconds(speedMs)) {
-                Slider(value: Binding(get: { 1 - speedMs / VoiceTakeData.maximumSpeedMs },
-                                      set: { value in editTakes(coalescing: true) { take in take.speedMs = (1 - value) * VoiceTakeData.maximumSpeedMs } }),
-                       in: 0...1, label: { Text(VocalText.t("Speed")) }, minimumValueLabel: { sliderEnd("Natural") },
-                       maximumValueLabel: { sliderEnd("Robot") }, onEditingChanged: { editing in if !editing { session.mixerGesture = false } })
-                    .accessibilityValue(Text(verbatim: VocalText.milliseconds(speedMs)))
-                    .accessibilityIdentifier("vocal.speed")
+            labelled(VocalText.t("Speed"), value: VocalText.milliseconds(shownSpeedMs)) {
+                HStack(spacing: 8) {
+                    sliderEnd("Natural")
+                    SteadySlider(value: 1 - speedMs / VoiceTakeData.maximumSpeedMs, in: 0...1, hold: $speedHold, pace: 0.09, starts: { session.mixerGesture = false }, moves: { value in setSpeed(value) },
+                                 settles: { value in setSpeed(value); session.mixerGesture = false }, caption: { Text(VocalText.t("Speed")) })
+                        .accessibilityValue(Text(verbatim: VocalText.milliseconds(shownSpeedMs)))
+                        .accessibilityIdentifier("vocal.speed")
+                    sliderEnd("Robot")
+                }
             }
             Toggle(VocalText.t("Leave vibrato alone"), isOn: Binding(get: { takes.first?.keepVibrato != false },
                                                                      set: { on in editTakes { take in take.keepVibrato = on ? nil : false } }))
@@ -155,6 +164,11 @@ struct PitchGraphView: View {
     }
 
     private var speedMs: Double { takes.first?.speedMs ?? VoiceTakeData.defaultSpeedMs }
+    /// What the labels say: the value under the finger, else the take's.
+    private var snap: Double { snapHold.value ?? takes.first?.amount ?? 0 }
+    private var shownSpeedMs: Double { speedHold.value.map { (1 - $0) * VoiceTakeData.maximumSpeedMs } ?? speedMs }
+    private func setSnap(_ value: Double) { editTakes(coalescing: true) { take in take.amount = value > 0.005 ? value : nil } }
+    private func setSpeed(_ value: Double) { editTakes(coalescing: true) { take in take.speedMs = (1 - value) * VoiceTakeData.maximumSpeedMs } }
 
     private func labelled<Control: View>(_ title: String, value: String, @ViewBuilder control: () -> Control) -> some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -167,7 +181,7 @@ struct PitchGraphView: View {
         }
     }
 
-    private func sliderEnd(_ key: String) -> some View { Text(VocalText.t(key)).font(StudioTypography.detail).foregroundStyle(Color.muted) }
+    private func sliderEnd(_ key: String) -> some View { Text(VocalText.t(key)).font(StudioTypography.detail).foregroundStyle(Color.muted).accessibilityHidden(true) }
 
     // MARK: Playback and the A/B
 

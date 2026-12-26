@@ -107,6 +107,8 @@ import MusicDomain
         if ClaudeSettings.acceptAccessLink(url){session.showToast(AIStrings.t("Claude connected · access code"));return}
         // 61 · J: a room link (lagrilla://room#…, the host's QR code) joins that room; checked before the remix scheme.
         if RoomProtocol.isRoomLink(url){Task{await session.openRoomLink(url)};return}
+        // 72: a tape preset link (lagrilla://tape?p=…) opens «Лента» with that preset.
+        if session.openTapeLink(url){return}
         // 54: a remix link (lagrilla://remix#… or the remix page) opens as a new project with credit.
         if url.scheme?.lowercased()==RemixLink.scheme || RemixLink.payload(from:url) != nil{Task{await session.openRemix(url)}}
         // 61 · T: an audio or video file from Files, "Open in…" or Share goes to "Any song".
@@ -119,12 +121,14 @@ import MusicDomain
         let type=n.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
         let options=n.userInfo?[AVAudioSessionInterruptionOptionKey] as? UInt
         session.runtimeTrace("notification.interruption type=\(type.map(String.init) ?? "none") options=\(options.map(String.init) ?? "none")")
-        session.interrupt(reason:"interruption type=\(type.map(String.init) ?? "none")")
+        // 79 · The start of an interruption stops what runs; its end (with or without "should resume") only makes the engine ready again.
+        if type == AVAudioSession.InterruptionType.ended.rawValue{session.interruptionEnded(shouldResume:AVAudioSession.InterruptionOptions(rawValue:options ?? 0).contains(.shouldResume))}
+        else{session.interrupt(reason:"interruption type=\(type.map(String.init) ?? "none")")}
     }
     .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.routeChangeNotification).receive(on:RunLoop.main)){n in
         let raw=n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt
         session.runtimeTrace("notification.route reason=\(raw.map(String.init) ?? "none")")
-        if let raw, let reason=AVAudioSession.RouteChangeReason(rawValue:raw), reason == .oldDeviceUnavailable || reason == .newDeviceAvailable {session.interrupt(reason:"route reason=\(raw)")}
+        if let raw, let reason=AVAudioSession.RouteChangeReason(rawValue:raw), reason == .oldDeviceUnavailable || reason == .newDeviceAvailable {session.routeChanged(oldDeviceLost:reason == .oldDeviceUnavailable,reason:raw)}
     }
     .onReceive(NotificationCenter.default.publisher(for:AVAudioSession.mediaServicesWereResetNotification).receive(on:RunLoop.main)){_ in session.interrupt(reason:"media services reset")}
     }

@@ -27,7 +27,7 @@
  ],
  "gmProgram": 7,
  "range": [
-  24,
+  36,
   108
  ],
  "roles": [
@@ -48,8 +48,13 @@
   "collection": "vcsl",
   "root": "Electrophones/TX81Z/Clavisynth",
   "include": "\\.wav$",
-  "pattern": "Clavisynth_(?P<note>[A-G]#?-?\\d)_vl(?P<layer>\\d)"
+  "pattern": "Clavisynth_(?P<note>[A-G]#?-?\\d)_vl(?P<layer>\\d)",
+  "octaveOffset": 2,
+  "fileGain": {
+   "^Clavisynth_": -4
+  }
  },
  "packOnly": true,
- "autoTune": false
+ "autoTune": false,
+ "notes": "84: the files are named two octaves under what they sound (Clavisynth_C2 is C4, 261.6 Hz), so every key had sounded two octaves too high. parse.octaveOffset puts each take on the note it sounds; the lowest one is G♯2, so the range starts at C2. The lower takes are louder: 4 dB less puts C5, the middle of the range, back on the level every instrument is set to, and C4 where it was."
 }

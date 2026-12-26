@@ -65,6 +65,10 @@ public enum ProjectMerge {
         result.harmonyAssignment = pick(b.harmonyAssignment, mine.harmonyAssignment, theirs.harmonyAssignment, twoWay, &report)
         // 69: the minus-one presets merge as one setting.
         result.backingPresets = pick(b.backingPresets, mine.backingPresets, theirs.backingPresets, twoWay, &report)
+        result.drumTouch = pick(b.drumTouch, mine.drumTouch, theirs.drumTouch, twoWay, &report)   // 85
+        // 84: what the app wrote in either copy (only a melody that still reads so counts).
+        let written = Set(mine.appMusic ?? []).union(theirs.appMusic ?? [])
+        result.appMusic = mine.appMusic == nil && theirs.appMusic == nil ? nil : Array(written.sorted().prefix(AppMusic.limit))
         let mergedMarkers = list(base?.markers ?? [], mine.markers ?? [], theirs.markers ?? [], &report, combine: nil)
         result.markers = mergedMarkers.isEmpty && mine.markers == nil ? nil : mergedMarkers
         result.sections = list(base.map(\.sections), mine.sections, theirs.sections, &report, combine: nil)
@@ -109,6 +113,7 @@ public enum ProjectMerge {
             track.instrumentPlugin = pick(original.instrumentPlugin, m.instrumentPlugin, t.instrumentPlugin, two, &r)
             track.levelMatched = pick(original.levelMatched, m.levelMatched, t.levelMatched, two, &r)   // 65
             track.instrumentRealism = pick(original.instrumentRealism, m.instrumentRealism, t.instrumentRealism, two, &r)   // 65
+            track.overBass = pick(original.overBass, m.overBass, t.overBass, two, &r)   // 84
             // A frozen plug-in sound is a recording: shared in a room, mine otherwise.
             let freeze = pick(original.pluginFreeze, m.pluginFreeze, t.pluginFreeze, two, &r)
             if freeze.map({ assets.contains($0.assetID) }) ?? true { track.pluginFreeze = freeze }

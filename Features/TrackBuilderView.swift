@@ -34,7 +34,6 @@ struct TrackBuilderView: View {
     /// Listen or Create pressed while the description still had to be read: continue after it.
     @State private var afterReview: AfterReview?
     private enum AfterReview { case listen(Int?), save }
-    @Environment(\.scenePhase) private var phase
     @FocusState private var editing: Bool
 
     init(session:Session) {
@@ -69,7 +68,7 @@ struct TrackBuilderView: View {
                     TextField("A mellow late-night hip-hop beat",text:$idea,axis:.vertical)
                         .lineLimit(2...5).focused($editing).accessibilityIdentifier("builder.idea")
                         .onChange(of:idea) { _,text in
-                            if text.count > 2000 { idea=String(text.prefix(2000)) }
+                            if text.count > MusicianWords.limit { idea=String(text.prefix(MusicianWords.limit)) }
                             feedback=nil; history.removeAll(); invalidatePreview()
                         }
                     if session.editingArrangementCopy {
@@ -143,7 +142,7 @@ struct TrackBuilderView: View {
                         }
                     } label: {
                         LabeledContent("Groove preset") {
-                            Text(LocalizedStringKey(GroovePreset.library.first{$0.recipe==brief}?.name ?? "Choose a preset"))
+                            Text(LocalizedStringKey(GroovePreset.library.first{$0.recipe.matches(brief)}?.name ?? "Choose a preset"))
                         }
                     }.accessibilityIdentifier("builder.presets")
                     if flexibleRhythm {
@@ -183,10 +182,10 @@ struct TrackBuilderView: View {
                         Text("Suggested key").font(.footnote).foregroundStyle(Color.muted)
                     }
                     if brief.songForm == nil {
-                        TextField("Automatic chord cycle",text:$brief.chordText)
+                        TextField("Automatic chord cycle",text:chordsBinding)
                             .textInputAutocapitalization(.never).autocorrectionDisabled()
                             .focused($editing).accessibilityLabel("Chords").accessibilityIdentifier("builder.chords")
-                        Button { brief.chordText=brief.suggestedChords } label: {
+                        Button { brief.chordText=brief.suggestedChords; brief.mark(.chords,typed:false) } label: {
                             Label(brief.suggestedChords,systemImage:"music.note.list")
                         }.accessibilityHint("Use these chords")
                     }
@@ -248,7 +247,7 @@ struct TrackBuilderView: View {
                         }
                     }.disabled(preparation != nil || interpreting != nil).accessibilityIdentifier("builder.preview")
                     if session.harmonyPreview && previewPart == nil, let preview {
-                        SketchPlayhead(session: session, length: preview.project.length)
+                        SketchPlayhead(session: session, song: preview.project)
                     }
                     // U5: the same promise as every listening block.
                     Text("Nothing is created until you tap Create.").font(.footnote).foregroundStyle(Color.muted)
@@ -317,7 +316,6 @@ struct TrackBuilderView: View {
             }
         }
         .onChange(of:name) { _,_ in invalidatePreview() }
-        .onChange(of:phase) { _,new in if new == .background { cancelInterpretation(); invalidatePreview() } }
         .onDisappear { cancelInterpretation(); invalidatePreview() }
     }
 
@@ -358,10 +356,20 @@ struct TrackBuilderView: View {
         Binding(get: { brief[keyPath:path] }, set: { value in
             brief[keyPath:path]=value
             brief.songForm?.proposedKey=false
+            brief.mark(.key)
+        })
+    }
+    /// 84: chords typed here are the musician's in the finished song (`AppMusic`); the field hands back the same text when it is only left.
+    private var chordsBinding: Binding<String> {
+        Binding(get: { brief.chordText }, set: { text in
+            guard text != brief.chordText else { return }
+            brief.chordText = text
+            brief.mark(.chords, typed: !text.trimmingCharacters(in: .whitespaces).isEmpty)
         })
     }
     private var tempoBinding: Binding<Int> {
         Binding(get: { brief.tempo }, set: { value in
+            if value != brief.tempo { brief.mark(.tempo) }
             brief.tempo = value
             brief.songForm?.proposedTempo = false
         })
@@ -374,7 +382,8 @@ struct TrackBuilderView: View {
     private func install(_ next:TrackBrief) {
         history.removeAll()
         // 65: the guide vocal switch stays as the musician set it when a suggestion or preset comes in.
-        var next = next
+        // 84: a key, a tempo or chords typed before stay the musician's where the suggestion left them.
+        var next = next.following(brief)
         if next.vocal == nil { next.vocal = brief.vocal }
         if next != brief { programmaticChange=next; brief=next }
     }
@@ -512,7 +521,9 @@ struct TrackBuilderView: View {
             do {
                 let ready: PreparedTrackDraft
                 if let preview { ready = preview } else {
-                    ready = try await SoundBankLibrary.shared.prepareTrackDraft(brief: snapshot, name: projectName, sourcePrompt: sourcePrompt)
+                    let sketch = try await SoundBankLibrary.shared.prepareTrackDraft(brief: snapshot, name: projectName, sourcePrompt: sourcePrompt)
+                    // 84: with its levels, so a sketch is as loud as a finished song and Create saves what Listen plays.
+                    ready = await SongLevels.levelled(sketch, words: sourcePrompt)
                 }
                 // 64: its recorded kit and instruments decode first, so the first bar already plays them.
                 await session.warmPreviewInstruments(for: ready.project)
@@ -549,6 +560,8 @@ struct TrackBuilderView: View {
                 Luz.Haptics.transportStart()
             } else {
                 previewPart = nil
+                // 84: the app was left meanwhile. The sketch is ready, and the next tap plays it at once.
+                guard UIApplication.shared.applicationState == .active else { return }
                 problem = session.audio.error ?? session.message
                     ?? NSLocalizedString("The sketch could not start. Stop other playback and try again.", comment: "Track builder")
                 session.message = nil
@@ -686,6 +699,8 @@ private struct SongFormPartEditor: View {
 
     private var chordsBinding: Binding<String> {
         Binding(get: { form.parts[source].chordText }, set: { text in
+            // 84: a field that is only left hands back the same text: a proposal stays one.
+            guard text != form.parts[source].chordText else { return }
             form.parts[source].chordText = text
             form.parts[source].proposedChords = nil
         })
@@ -813,15 +828,15 @@ private struct ChordPicker: View {
 /// The bar the sketch preview is playing, so a silent route still shows that it plays.
 private struct SketchPlayhead: View {
     let session: Session
-    let length: Int
+    let song: Project
     var body: some View {
-        let bars = max(1, length / barTicks)
+        let bars = max(1, song.length / barTicks)
         let bar = min(bars, max(1, Int(session.audio.tick) / barTicks + 1))
         VStack(alignment: .leading, spacing: 4) {
-            ProgressView(value: Double(bar), total: Double(bars)).tint(Color.mint)
+            // 84: the slider of every other «Listen»; the parts play from their own rows above.
+            PreviewScrubber(session: session, song: song, showsParts: false) {}
             Text("Playing · bar \(bar) of \(bars)").font(.footnote.monospacedDigit()).foregroundStyle(Color.muted)
+                .accessibilityIdentifier("builder.playhead")
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("builder.playhead")
     }
 }

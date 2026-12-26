@@ -8,7 +8,7 @@ final class Build65VocalUITests: XCTestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
-        executionTimeAllowance = 240
+        executionTimeAllowance = 360
     }
 
     @MainActor func testBuilderGuideVocalSwitchAddsAGuideVocalTrack() {
@@ -79,7 +79,7 @@ final class Build65VocalUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--runtime-trace", "--device-output-startup", "--project-store-id", UUID().uuidString,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
         return app
     }
@@ -106,7 +106,7 @@ final class Build65VocalUITests: XCTestCase {
     }
 
     @MainActor private func eventually(_ seconds: TimeInterval = 8, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(seconds)
+        let deadline = Date().addingTimeInterval(seconds * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))

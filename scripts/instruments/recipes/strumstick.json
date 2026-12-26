@@ -53,7 +53,22 @@
   "root": "Chordophones/Composite Chordophones/Strumstick/Finger",
   "include": "\\.wav$",
   "pattern": "_Main_(?P<note>[A-G]#?-?\\d)_vl(?P<layer>\\d)_rr(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "Strumstick_Finger_Str1_Main_D2_vl3_rr1.wav": -6,
+   "Strumstick_Finger_Str1_Main_E2_vl3_rr1.wav": -4,
+   "Strumstick_Finger_Str2_Main_A2_vl1_rr1.wav": 6,
+   "Strumstick_Finger_Str2_Main_A2_vl3_rr1.wav": -3,
+   "Strumstick_Finger_Str2_Main_C#3_vl1_rr1.wav": -4,
+   "Strumstick_Finger_Str2_Main_D3_vl1_rr2.wav": -2,
+   "Strumstick_Finger_Str2_Main_D3_vl3_rr1.wav": -4,
+   "Strumstick_Finger_Str3_Main_A3_vl1_rr1.wav": 0,
+   "Strumstick_Finger_Str3_Main_A3_vl3_rr1.wav": -1,
+   "Strumstick_Finger_Str3_Main_B3_vl1_rr1.wav": 6,
+   "Strumstick_Finger_Str3_Main_B3_vl3_rr1.wav": 0,
+   "Strumstick_Finger_Str3_Main_D4_vl3_rr1.wav": -1,
+   "Strumstick_Finger_Str3_Main_G4_vl3_rr1.wav": 4
+  }
  },
  "core": {
   "step": 3,

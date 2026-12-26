@@ -8,7 +8,7 @@ final class AuthorizedMicrophoneTests: XCTestCase {
         continueAfterFailure = false
         // 59: the granted-Speech dictation case is gone with Apple speech recognition;
         // microphone capture for our own DSP (voice to MIDI) is still checked here.
-        executionTimeAllowance = 120
+        executionTimeAllowance = 240
     }
 
     @MainActor func testOutputOnlyFirstConsentCapturesActualCAFAndRetainsKernel() throws {
@@ -35,7 +35,7 @@ final class AuthorizedMicrophoneTests: XCTestCase {
             app.resetAuthorizationStatus(for: .microphone)
             removeUIInterruptionMonitor(monitor)
         }
-        launch(app, arguments: ["--audio-runtime-qa", "--audio-runtime-output-privacy", "--device-output-startup"])
+        launch(app, arguments: ["--audio-runtime-qa", "--audio-runtime-output-privacy", "--audio-runtime-pace", String(Host.pace), "--device-output-startup"])
         let result = app.staticTexts["audio.runtime.result"]
         waitForResult(result, app: app, springboard: springboard, states: ["READY", "FAIL"], timeout: 20, handle: handle)
         let privacyText = app.staticTexts["audio.runtime.details"].label
@@ -132,16 +132,17 @@ final class AuthorizedMicrophoneTests: XCTestCase {
     @MainActor private func launch(_ app: XCUIApplication, arguments: [String]) {
         XCUIDevice.shared.orientation = .portrait
         app.launchArguments = ["--uitesting", "--runtime-trace", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + arguments
-        app.launch()
+        app.keepLogQuiet(); app.launch()
     }
 
     @MainActor private func waitForResult(_ result: XCUIElement, app: XCUIApplication, springboard: XCUIApplication, states: Set<String>, timeout: TimeInterval, handle: (XCUIElement) -> Bool) {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         while Date() < deadline {
             for alert in springboard.alerts.allElementsBoundByIndex { _ = handle(alert) }
             if result.exists && states.contains(result.label) { return }
             if app.state == .notRunning { XCTFail("Native process exited before its actual input receipt"); return }
-            RunLoop.current.run(until: Date().addingTimeInterval(0.1))
+            // Every look holds the app's main actor, where the check runs: on a slow host for seconds.
+            RunLoop.current.run(until: Date().addingTimeInterval(Host.pace > 1 ? 2 : 0.1))
         }
         XCTFail("Native input result did not reach \(states.sorted()) in \(timeout) seconds")
     }
@@ -156,7 +157,7 @@ final class AuthorizedMicrophoneTests: XCTestCase {
     }
 
     @MainActor private func wait(_ element: XCUIElement, timeout: TimeInterval, condition: () -> Bool) {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         while Date() < deadline {
             if condition() { return }
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))

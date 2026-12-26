@@ -30,6 +30,9 @@ public struct WholeSongPlan: Codable, Equatable, Sendable {
         public var energy: String
         public var feel: String?
         public var strumHand: String?
+        /// 74 · The chord instrument this part plays when it differs from the song's (a catalog id); "" or nil =
+        /// the song's. Required in the schema; optional here so plans written before 74 still read.
+        public var instrument: String? = nil
         public var players: Players?
         public var sings: Bool
     }
@@ -188,8 +191,8 @@ public struct WholeSongBrief: Equatable, Sendable {
     }
     /// True when the song gets words.
     public var writesLyrics: Bool { lyrics && language != .none }
-    /// The description, trimmed for requests.
-    var description: String { String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(400)) }
+    /// The description as requests carry it.
+    var description: String { MusicianWords.sent(text) }
     /// The genre the rules and the sound follow: the chip, else the description's words.
     public var resolvedGenre: BeatPreset.Genre? { genre ?? RulesBackingComposer.genre(for: text) }
 }
@@ -278,6 +281,14 @@ public enum WholeSongBuilder {
     /// usable is left.
     public static func draft(_ plan: WholeSongPlan, brief: WholeSongBrief) throws -> WholeSongDraft {
         var repairs: [String] = []
+        // 84: in three steps, for the stack of a background thread (`ClaudeBacking.written`).
+        let (parts, base, request) = try asked(plan, repairs: &repairs)
+        let candidate = try composed(request, brief: brief, base: base)
+        return try finished(plan, brief: brief, parts: parts, base: base, candidate: candidate, repairs: &repairs)
+    }
+
+    /// The plan within its limits: its parts, the empty song in its key and tempo, and what the backing composer is asked for.
+    private static func asked(_ plan: WholeSongPlan, repairs: inout [String]) throws -> (parts: [WholeSongPlan.Part], base: Project, request: BackingPlan) {
         let title = String(plan.title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
         let tempo = min(220, max(50, plan.tempo))
         if tempo != plan.tempo { repairs.append(String(format: NSLocalizedString("Tempo %d BPM was moved into 50–220.", comment: "AI repair"), plan.tempo)) }
@@ -313,12 +324,21 @@ public enum WholeSongBuilder {
         let backing = BackingPlan(title: base.name, tempo: tempo, key: .init(root: ClaudeBacking.roots[root], mode: base.minor ? "minor" : "major"),
                                   sections: parts.map(backingPart), explanation: plan.explanation, instruments: instruments,
                                   styleProfile: plan.styleProfile)
+        return (parts, base, backing)
+    }
+
+    private static func composed(_ backing: BackingPlan, brief: WholeSongBrief, base: Project) throws -> ClaudeBacking.Result {
         let style = [brief.genre.map(\.title), brief.description].compactMap { $0 }.joined(separator: " ")
         // 65: the band of the style plays the chords and bass; the guide is the song's melody.
         var backingBrief = BackingBrief(style: style, mood: brief.mood?.title ?? "", keepKeyAndTempo: true, form: .free, variation: brief.variation)
         backingBrief.addsLead = false
         backingBrief.installedPacks = brief.installedPacks
-        let candidate = try ClaudeBacking.candidate(backing, brief: backingBrief, project: base)
+        backingBrief.recent = brief.recent  // 74: the band's sounds differ from the last songs' (`Variety`)
+        return try ClaudeBacking.candidate(backing, brief: backingBrief, project: base)
+    }
+
+    /// The composed song with its players, the singer's range and guide, and which parts are sung.
+    private static func finished(_ plan: WholeSongPlan, brief: WholeSongBrief, parts: [WholeSongPlan.Part], base: Project, candidate: ClaudeBacking.Result, repairs: inout [String]) throws -> WholeSongDraft {
         repairs += candidate.repairs
         let melodyInstrument = self.melodyInstrument(plan.instruments?.melody, brief: brief, repairs: &repairs)
         var project = candidate.project
@@ -343,6 +363,8 @@ public enum WholeSongBuilder {
             lockedRole = zip(parts, sings).first { $0.1 }?.0.role
             repairs.append(WholeSongStrings.t("Your melody has no %@ here, so it goes to the first sung part.", role))
         }
+        // 84: the parts with their players, the key and the tempo are the app's, but for what the request names.
+        AppMusic.record(&project, since: candidate.project, chose: [.form, .chords, .key, .tempo], given: .given(by: brief.text, in: project))
         try project.validate()
         var draft = WholeSongDraft(project: project, title: base.name, genre: brief.resolvedGenre ?? project.studioGenre, roles: parts.map(\.role), sings: sings,
                                    vocalRange: range, guideSound: guide, repairs: MelodyWriting.unique(repairs),
@@ -373,7 +395,8 @@ public enum WholeSongBuilder {
     /// hand; it only matters for the strum texture, so elsewhere it is dropped without a repair.
     static func backingPart(_ part: WholeSongPlan.Part) -> BackingPlan.Part {
         BackingPlan.Part(name: part.name, bars: part.bars, chords: part.chords, rhythm: part.rhythm, bass: part.bass, texture: part.texture,
-                         energy: part.energy, feel: part.feel, strumHand: part.texture == ChordTexture.strum.rawValue ? part.strumHand : nil)
+                         energy: part.energy, feel: part.feel, strumHand: part.texture == ChordTexture.strum.rawValue ? part.strumHand : nil,
+                         instrument: part.instrument)
     }
 
     static func roleName(_ role: RulesBackingComposer.Role) -> String {
@@ -454,7 +477,11 @@ public enum WholeSongMelody {
             exactPart = first
             for copy in draft.repeats(of: first) { written[copy] = repeated(inside, length: project.sections[copy].length) }
         }
-        for (index, notes) in written { place(notes, part: index, track: track, in: &project, exact: index == exactPart) }
+        // 84: the app's own lines are remembered as such, the musician's (the locked role) never.
+        let theirs = lockedMelody == nil ? [] : Set(draft.roles.indices.filter { draft.lockedRole != nil && draft.roles[$0] == draft.lockedRole })
+        for (index, notes) in written where !theirs.contains(index) { place(notes, part: index, track: track, in: &project, exact: false) }
+        AppMusic.record(&project, since: draft.project)
+        for (index, notes) in written where theirs.contains(index) { place(notes, part: index, track: track, in: &project, exact: index == exactPart) }
         project.removeUnusedPatterns()
         try project.validate()
         result.project = project
@@ -551,6 +578,7 @@ public enum WholeSongLyrics {
             project.sections[index].lyrics = String(text.joined(separator: "\n").prefix(4000))
         }
         project.removeUnusedPatterns()
+        AppMusic.record(&project, since: draft.project)   // 84: words edited after this are the musician's
         try project.validate()
         result.project = project
         result.lyricParts = lines.keys.sorted()
@@ -581,6 +609,8 @@ public enum WholeSongRules {
         if defaults.studioMix { defaults.applyStudioSounds(to: &project) }
         // 65: a bass or melody still without a sound gets a stand-in synth, and the parts take the
         // generated-song levels (the guide sets its own just after).
+        // 84: "no synths" plays recorded instruments there.
+        if !InstrumentRequest.synthRefusal(words).isEmpty { AudibleArrangement.voice(&project); MusicStyleProfile.finishWithoutSynths(&project, words: words) }
         AudibleArrangement.finish(&project)
         var texture = words.isEmpty ? TextureSpec.preset(for: draft.genre ?? project.studioGenre) : TextureSpec.preset(words: words)
         // 66: shaped by the request's style profile (`MusicStyleProfile.textureSpec`).
@@ -590,11 +620,17 @@ public enum WholeSongRules {
         // 66: the bed rests where the style's form rests the lead (an ostinato intro stays the chords
         // alone), as in a backing (`StyleForms.restAdded`).
         if StyleForms.enabled, !words.isEmpty { StyleForms.restAdded(&project, brief: BackingBrief(style: words, form: .free), since: dressed) }
+        // 84: a bed nobody asked for is named in the notes.
+        if !BackgroundWish(words).asked {
+            result.repairs = MelodyWriting.unique(result.repairs + project.tracks.filter { !dressed.contains($0.id) && Texture.isBed($0) }.map(Texture.note(for:)))
+        }
         // 64: an electronic beat with no recorded kit plays its synthesized machine (808, 909…),
         // staged with the song, never the built-in kit.
         if RecordedKits.enabled, let pads = try? RecordedKits.addMachine(to: &project, fallback: (draft.genre ?? project.studioGenre).flatMap(RecordedKits.machine(for:))) {
             result.sounds += pads.map { WholeSongSound(asset: $0.asset, data: $0.data) }
         }
+        // 84: the sounds, the bed and its rests are the app's too; a melody the musician sang stays theirs.
+        AppMusic.record(&project, since: draft.project, chose: .form)
         result.project = project
         return result
     }
@@ -616,6 +652,7 @@ public enum WholeSongRules {
             result.project.tracks[index].mute = !brief.guide
             if brief.vocal { vocal(&result, track: index) }
             result.sounds = drumSounds(draft)
+            AppMusic.record(&result.project, since: draft.project, chose: .form)
             try result.project.validate()
             return result
         }
@@ -628,6 +665,7 @@ public enum WholeSongRules {
         result.project.tracks[index].mute = !brief.guide
         if brief.vocal { vocal(&result, track: index) }
         result.sounds = drumSounds(draft) + [WholeSongSound(asset: made.asset, data: made.data)]
+        AppMusic.record(&result.project, since: draft.project, chose: .form)
         try result.project.validate()
         return result
     }

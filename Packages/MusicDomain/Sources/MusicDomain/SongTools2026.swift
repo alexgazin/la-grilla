@@ -185,7 +185,7 @@ public enum ArrangementDoctor {
 
     public static func check(_ project: Project) -> [Finding] {
         var findings: [Finding] = []
-        let notes = Compiler.notes(project)
+        let notes = Compiler.written(project)
         let harmonyIndex = project.tracks.firstIndex { $0.role == .harmony }
         let melodic = notes.filter { $0.pad < 0 && $0.track != harmonyIndex && project.tracks.indices.contains($0.track) && project.tracks[$0.track].role == .melody }
         let chordSpans = Arrangement.harmony(project, section: Section(name: "Song", start: 0, length: max(barTicks, project.length)))

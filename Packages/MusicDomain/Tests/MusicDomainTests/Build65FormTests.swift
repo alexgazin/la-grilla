@@ -16,7 +16,10 @@ struct Build65FormTests {
         brief.recent = recent
         let plan = RulesBackingComposer.plan(brief, project: .demo())
         let result = try ClaudeBacking.candidate(plan, brief: brief, project: .demo())
-        #expect(result.repairs.isEmpty, "\(style): \(result.repairs)")
+        // 77: a long drumless intro of the plan is shortened to a beat within 20 seconds, which is no fault of the plan.
+        // 84: a background the app adds by itself is named, and nothing else is.
+        let added = result.project.tracks.filter(Texture.isBed).map(Texture.note(for:))
+        #expect(result.repairs.filter { !$0.contains("starts within 20 seconds") && !added.contains($0) }.isEmpty, "\(style): \(result.repairs)")
         return result.project
     }
 
@@ -165,7 +168,9 @@ struct Build65FormTests {
         let bass = project.tracks.firstIndex { $0.role == .bass }!
         let pickup = after.filter { $0.track == bass && $0.tick >= end - barTicks / 4 && $0.tick < end }.sorted { $0.tick < $1.tick }
         let landing = after.filter { $0.track == bass && $0.tick >= second.start }.min { $0.tick == $1.tick ? $0.pitch < $1.pitch : $0.tick < $1.tick }!
-        #expect(pickup.count == 2 && pickup.map(\.pitch) == [landing.pitch - 2, landing.pitch - 1], "\(pickup.map(\.pitch)) → \(landing.pitch)")
+        // 84: an octave up where the bass has nothing under the note it steps to.
+        let lift = landing.pitch - 2 < Compiler.bassFloor(project.tracks[bass]) ?? 0 ? 12 : 0
+        #expect(pickup.count == 2 && pickup.map(\.pitch) == [landing.pitch - 2 + lift, landing.pitch - 1 + lift], "\(pickup.map(\.pitch)) → \(landing.pitch)")
         // The new kinds are optional: a 57 transition reads, and the new ones round-trip.
         let old = try JSONDecoder().decode(SectionTransition.self, from: Data(#"{"fill":"snare","beats":2,"crash":true}"#.utf8))
         #expect(old == SectionTransition(fill: .snare, beats: 2, crash: true) && old.swell == nil && old.pickup == nil)
@@ -228,11 +233,11 @@ struct Build65FormTests {
         var edited = house; edited.bpm += 1
         memory.observe(edited)
         #expect(memory.recent?.count == 1, "The same song applied again replaces its fingerprint")
-        for variation in 1...8 { memory.observe(try Self.song("pop", variation: variation)) }
+        for variation in 1...14 { memory.observe(try Self.song("pop", variation: variation)) }
         #expect(memory.recent?.count == StyleMemoryProfile.recentLimit)
         // 67: a request also hears the last two songs of any style (a chillout after a rapcore).
         #expect(memory.recent(similarTo: "house") == Array(memory.recent!.suffix(2)), "Only pop songs are left: the last two of any style")
-        #expect(memory.recent(similarTo: "dance pop").count == 4)
+        #expect(memory.recent(similarTo: "dance pop").count == 6)  // 74: six of the family
         #expect(!(memory.summary ?? "").contains("song forms"), "Forms stay out of the request line")
         #expect(memory.top(.form).count > 0, "They stay on the Your style screen")
         let saved = try JSONEncoder().encode(memory)

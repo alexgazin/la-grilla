@@ -10,13 +10,13 @@ final class Build57UITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--ai-fixture", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
             + (screen.map { ["--screen", $0] } ?? []) + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -27,7 +27,7 @@ final class Build57UITests: XCTestCase {
     @MainActor private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<10 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<10 { if element.exists && element.isHittable { break }; app.swipeUp() }
     }
 
     @MainActor private func shoot(_ name: String) {
@@ -66,14 +66,15 @@ final class Build57UITests: XCTestCase {
 
     /// Splits the one-part demo song at bar 2, so a transition marker sits between two parts.
     @MainActor private func splitIntoTwoParts(_ app: XCUIApplication) {
-        let number = app.staticTexts["grid.bar.1"]
+        let number = app.buttons["grid.bar.1"]
         XCTAssertTrue(number.waitForExistence(timeout: 10), "Bar numbers sit on the ruler")
         number.tap()
         let label = any(app, "grid.selection"), clear = app.buttons["grid.selection.clear"]
         XCTAssertTrue(label.waitForExistence(timeout: 5), "Tapping a bar number selects the bar")
         let split = app.buttons["grid.selection.split"]
         XCTAssertTrue(split.waitForExistence(timeout: 5), "A part can be split at a bar inside it")
-        for _ in 0..<6 where !split.isHittable && clear.exists {
+        for _ in 0..<6 {
+            guard !split.isHittable && clear.exists else { break }
             let y = clear.frame.midY, origin = app.coordinate(withNormalizedOffset: .zero)
             origin.withOffset(CGVector(dx: clear.frame.minX - 16, dy: y))
                 .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: label.frame.maxX + 16, dy: y)))

@@ -312,10 +312,15 @@ private enum AudioRender {
         }
     }
     var isPrepared: Bool { engine?.isRunning == true }
+    /// 84: counts the changes of the audio route. The system's own route is not observed, so whoever reads it reads this with it: a screen
+    /// that says "put on wired headphones" follows when they are put on, also while the song plays.
+    private(set) var routeVersion=0
+    func routeDidChange(){routeVersion &+= 1}
     /// U16: output port types of the current route, first first.
-    var outputPortTypes:[String]{AVAudioSession.sharedInstance().currentRoute.outputs.map{$0.portType.rawValue}}
+    var outputPortTypes:[String]{_ = routeVersion;return AVAudioSession.sharedInstance().currentRoute.outputs.map{$0.portType.rawValue}}
     var wirelessOutput:Bool {
-        AVAudioSession.sharedInstance().currentRoute.outputs.contains{[AVAudioSession.Port.bluetoothA2DP,.bluetoothHFP,.bluetoothLE,.airPlay].contains($0.portType)}
+        _ = routeVersion
+        return AVAudioSession.sharedInstance().currentRoute.outputs.contains{[AVAudioSession.Port.bluetoothA2DP,.bluetoothHFP,.bluetoothLE,.airPlay].contains($0.portType)}
     }
     var captureEngine:AVAudioEngine? {engine}
     var pendingSnapshot:Bool {guard let k=handle?.pointer else{return false};return generation != Int(lg_revision(k))}
@@ -366,7 +371,10 @@ private enum AudioRender {
             }
             let session = AVAudioSession.sharedInstance()
             stage="set-playback-category"
-            try session.setCategory(.playback, mode: .default, options: [])
+            // 84 · Another app is playing, a reference to compare with or a podcast: the studio opens beside it instead of
+            // stopping it. The first thing of ours that plays takes the output, and the other app stops as before.
+            playsBesideOthers=session.isOtherAudioPlaying
+            try session.setCategory(.playback, mode: .default, options: playsBesideOthers ? [.mixWithOthers]:[])
             preferenceWarnings=[]
             // These are preferences, not requirements. Use the negotiated
             // hardware format even when a route rejects the requested hints.
@@ -393,6 +401,7 @@ private enum AudioRender {
             // Preserve position only when creating a new kernel after an idle
             // reset. Recovery of an existing graph never resets/seeks it.
             lg_seek(h.pointer,Int32(max(0,tick).rounded(.down)))
+            asked=Asked(tick:max(0,tick).rounded(.down),clock:0)
             guard let format=AVAudioFormat(standardFormatWithSampleRate:sampleRate,channels:2)else{throw unavailableOutput()}
             let node=AudioRender.makeSource(format:format,kernel:h,hub:midiHub)
             stage="connect-source"
@@ -484,6 +493,7 @@ private enum AudioRender {
             let session=AVAudioSession.sharedInstance()
             try session.setCategory(category,mode:mode,options:options)
             if !expectedEngine.isRunning{try resumeOutputAfterInputChange()}
+            if playing{takeOutput()}
         }
     }
     private func finishInputRetirement()throws {
@@ -516,6 +526,8 @@ private enum AudioRender {
             inputRetirementMilliseconds=milliseconds(since:pending.began)
             pendingInputRetirement=nil
             error=nil
+            // 84: started while the microphone was on, the song could not take the output from another app then.
+            if playing{takeOutput()}
             onRuntimeTrace?("audio.input.retirement.ready")
         }catch {
             replacement?.stop();pending.engine.stop()
@@ -632,7 +644,7 @@ private enum AudioRender {
     }
     func poll() {
         guard let k = handle?.pointer else { return }
-        clock = lg_clock(k); tick = lg_tick(k); playing = lg_playing(k) != 0; appliedRevision = sentRevisions[Int(lg_revision(k))] ?? -1; countRemaining = Int(lg_countremaining(k)); overflows = Int(lg_overflows(k))
+        readTransport(k); appliedRevision = sentRevisions[Int(lg_revision(k))] ?? -1; countRemaining = Int(lg_countremaining(k)); overflows = Int(lg_overflows(k))
         meters = (0...masterBus).map {lg_meter(k,Int32($0))}
         let hits = (0..<16).map { lg_pad_hits(k, Int32($0)) }
         if hits != padHits { padHits = hits }
@@ -650,13 +662,34 @@ private enum AudioRender {
         flushPreviews();onPoll?()
     }
     /// Read the audio clock at the touch, rather than using the last 30 Hz UI poll.
-    func refreshClock(){guard let k=handle?.pointer else{return};clock=lg_clock(k);tick=lg_tick(k);playing=lg_playing(k) != 0;countRemaining=Int(lg_countremaining(k))}
+    func refreshClock(){guard let k=handle?.pointer else{return};readTransport(k);countRemaining=Int(lg_countremaining(k))}
+    /// 84 · What the transport was asked for and the kernel has not taken yet: it does so at the start of its next block, and a poll that
+    /// came before read the old place. A draft that was just moved then looked as if it had come to its end, and was stopped.
+    private struct Asked{var playing:Bool?;var tick:Double?;var clock:UInt64}
+    @ObservationIgnored private var asked:Asked?
+    private func ask(_ k:OpaquePointer,playing:Bool?=nil,tick:Double?=nil){
+        asked=Asked(playing:playing ?? asked?.playing,tick:tick ?? asked?.tick,clock:lg_clock(k))
+    }
+    private func readTransport(_ k:OpaquePointer){
+        let frames=lg_clock(k);var place=lg_tick(k),sounds=lg_playing(k) != 0
+        if let asked{
+            let there=(asked.playing ?? sounds)==sounds && abs((asked.tick ?? place)-place)<Double(ppq)/2
+            // Two of the largest blocks iOS asks for (4,096 frames) later it has been taken in any case.
+            if there || frames>=asked.clock+8192{self.asked=nil}
+            else{
+                place=asked.tick ?? place
+                // An engine that does not run takes nothing: then nothing plays, and Play says so.
+                if engine?.isRunning==true{sounds=asked.playing ?? sounds}
+            }
+        }
+        clock=frames;tick=place;playing=sounds
+    }
     @discardableResult func submit(_ p: Project, loop: Bool, range: Range<Int>, auditionSamples: SampleLibrary? = nil) -> Bool {
         guard let k = handle?.pointer else { return false }
         // 58: the feel (PlaybackFeel) moves timing and velocity the same way the export does; a song
         // on the grid submits its compiled notes unchanged.
         let silenced=GuideVoiceLive.shared.silenced(p) // 60 · G: melody tracks the guide singer sings (live only; empty without it)
-        let compiled=musicCompilationCache.performedNotes(p,loopStart:range.lowerBound).filter{silenced.isEmpty || !silenced.contains($0.track)},layout=trackLayout(p,library:auditionSamples ?? samples)
+        let compiled=musicCompilationCache.performedNotes(p,loopStart:range.lowerBound,loopEnd:range.upperBound).filter{silenced.isEmpty || !silenced.contains($0.track)},layout=trackLayout(p,library:auditionSamples ?? samples)
         // 59: the routed banks are part of what was submitted, so a studio bank that finishes loading
         // (or an instrument swapped on a track) reaches the kernel even when the notes are unchanged.
         let routes=(auditionSamples ?? samples).routesToken(for:p)
@@ -680,7 +713,7 @@ private enum AudioRender {
         guard ok != 0 else{error="Audio update could not be queued. Stop and retry.";return false}
         p.applyDynamics(to: k); p.applyFeel(to: k, seedOrigin: 0); p.applyAutomation(to: k, trims: p.voiceTrims(auditionSamples ?? samples)); p.applySynths(to: k)
         // 61 · A, M: the hosted slots and mastering 2.0 (nothing for a song without plug-in instruments or mastering).
-        p.applyHosted(to: k); p.applyMastering(to: k)
+        p.applyHosted(to: k); p.applyMastering(to: k, revision: next)
         // 59: the same expression and note bends the export sends (count 0 for a classic song).
         p.applyExpression(to: k); p.applyNoteCurves(to: k, notes: compiled, revision: next)
         // 60: the audio tracks' live tune and its chord masks, staged with this revision (group V).
@@ -721,9 +754,8 @@ private enum AudioRender {
     }
     /// 65: a level-matched track plays its voice's trim above its fader (`Project.voiceTrims`; 0 elsewhere).
     private func trackMix(_ p:Project,library:SampleLibrary)->[LGTrackMix]{
-        let solo=p.tracks.contains(where:\.solo)
-        let gains=p.playingGains(trims:p.voiceTrims(library))
-        return p.tracks.enumerated().map{index,track in LGTrackMix(gainDB:Float(gains[index]),pan:Float(track.pan),audible:!track.mute && (!solo || track.solo) ? 1:0)}
+        let gains=p.playingGains(trims:p.voiceTrims(library)),audible=AudioTrackEditing.audibleTracks(in:p)
+        return p.tracks.enumerated().map{index,track in LGTrackMix(gainDB:Float(gains[index]),pan:Float(track.pan),audible:audible[index] ? 1:0)}
     }
     /// `library`: the banks the last submit routed (an audition's own); nil is the live library.
     @discardableResult func mix(_ p: Project, library: SampleLibrary? = nil)->Bool {
@@ -731,13 +763,25 @@ private enum AudioRender {
         let tracks=trackMix(p,library:library ?? samples)
         let fx=p.masterFX ?? MasterFX()
         let accepted=tracks.withUnsafeBufferPointer{lg_mix_revision_eq(k,$0.baseAddress,Int32($0.count),Float(p.master),Float(fx.filter),Float(fx.delayWet),Int32(generation),p.equalizerBands())} != 0
-        if accepted{p.applyDynamics(to: k); p.applyFeel(to: k, seedOrigin: 0); p.applyAutomation(to: k, trims: p.voiceTrims(library ?? samples)); p.applySynths(to: k); p.applyExpression(to: k); p.applyHosted(to: k); p.applyMastering(to: k)}
+        if accepted{p.applyDynamics(to: k); p.applyFeel(to: k, seedOrigin: 0); p.applyAutomation(to: k, trims: p.voiceTrims(library ?? samples)); p.applySynths(to: k); p.applyExpression(to: k); p.applyHosted(to: k); p.applyMastering(to: k, revision: generation)}
         if !accepted{error="Audio update could not be queued. Stop and retry."};return accepted
+    }
+    /// 84 · Until the song, Listen or a performance starts, the sound of another app goes on (`prepare`).
+    @ObservationIgnored private var playsBesideOthers = false
+    func takeOutput() {
+        guard playsBesideOthers else { return }
+        let session = AVAudioSession.sharedInstance()
+        // While the microphone is on, its own category has already taken the output; the playback one comes back after it.
+        guard session.category == .playback else { return }
+        playsBesideOthers = false
+        guard session.categoryOptions.contains(.mixWithOthers) else { return }
+        preference("take-output") { try session.setCategory(.playback, mode: .default, options: []); try session.setActive(true) }
     }
     func play(countInBPM: Double? = nil) {
         guard let k = handle?.pointer else { return }
+        takeOutput()
         if let bpm = countInBPM {lg_countin(k,Int32((sampleRate*240/bpm).rounded()))}
-        lg_play(k,1); playing = true
+        lg_play(k,1); playing = true; ask(k,playing:true)
     }
     @discardableResult func audition(_ p: Project, range: Range<Int>, tick: Int? = nil, loop: Bool = true,
                                      samples: SampleLibrary? = nil, restart: Bool = false) -> Bool {
@@ -748,11 +792,12 @@ private enum AudioRender {
         return true
     }
     func restartAt(_ tick: Int) {
+        takeOutput()
         seek(tick)
-        if let k = handle?.pointer { lg_restart(k); playing = true }
+        if let k = handle?.pointer { lg_restart(k); playing = true; ask(k,playing:true) }
     }
-    func stop() {if let k = handle?.pointer {lg_play(k,0)}; playing = false}
-    func seek(_ tick: Int) {if let k = handle?.pointer {lg_seek(k,Int32(tick))}; self.tick = Double(tick)}
+    func stop() {if let k = handle?.pointer {lg_play(k,0);ask(k,playing:false)}; playing = false}
+    func seek(_ tick: Int) {if let k = handle?.pointer {lg_seek(k,Int32(tick));ask(k,tick:Double(tick))}; self.tick = Double(tick)}
     /// `touchTime` is the touch's `systemUptime` timestamp: with `LatencyLab.stampTouches` (the latency
     /// lab's touch test, group L) the kernel stamps when the hit sounds; scheduling is the same.
     @discardableResult func pad(_ pad: Int, velocity: Int = 100, touchTime: TimeInterval? = nil)->Bool {
@@ -789,22 +834,24 @@ private enum AudioRender {
             if !previewNote(pitch,id:id){pendingPreviews.append((id,pitch))}
         }
     }
-    func stopRenderAndFinalizePerformance(){engine?.stop();if let k=handle?.pointer{lg_perform_finalize_paused(k)};playing=false}
+    func stopRenderAndFinalizePerformance(){engine?.stop();if let k=handle?.pointer{lg_perform_finalize_paused(k)};asked=nil;playing=false}
     func withKernel<T>(_ action:(OpaquePointer)->T)->T?{guard let pointer=handle?.pointer else{return nil};return action(pointer)}
     /// 61 · U: the live kernel for hosted plug-in slots (PluginInstrumentHost keeps it alive until its slots are released).
     var hostedKernel:KernelHandle?{handle}
     /// 61 · J: the render front (`GrillaFront.h`) for the room's scheduled start and stop and "sound on host only".
     func withRenderFront<T>(_ action:(OpaquePointer)->T)->T?{guard let front=handle?.front else{return nil};return action(front)}
     func beginPerformance(_ p:Project,section:MusicDomain.Section,token:Int,recording:Bool,replay:[LGPerformanceEvent]?=nil,duration:UInt64=0)throws->Int {
-        guard let k=handle?.pointer else{throw MusicError.invalidProject};performanceEpoch+=1
+        guard let k=handle?.pointer else{throw MusicError.invalidProject};performanceEpoch+=1;takeOutput()
         submittedNotes=nil;submit(p,loop:true,range:section.start..<section.start+section.length);metronome(false);seek(section.start)
         if let replay{let ok=replay.withUnsafeBufferPointer{lg_perform_replay_submit(k,$0.baseAddress,Int32($0.count),duration,Int32(performanceEpoch))};guard ok != 0 else{throw MusicError.invalidProject}}
         let limit=UInt64((Double(songTickLimit)/Double(ppq)*60/p.bpm*sampleRate).rounded())
-        lg_perform_begin(k,Int32(token),Int32(performanceEpoch),recording ? 1:0,recording ? limit:0);playing=true;return performanceEpoch
+        // 84: a refused start says so at once (it was silent, and the player gave up two seconds later).
+        guard lg_perform_begin(k,Int32(token),Int32(performanceEpoch),recording ? 1:0,recording ? limit:0) != 0 else{throw PerformanceRefused()}
+        playing=true;return performanceEpoch
     }
     func drainPerformance()->[LGPerformanceEvent]{guard let k=handle?.pointer else{return []};var result:[LGPerformanceEvent]=[];while true{let count=performanceBuffer.withUnsafeMutableBufferPointer{lg_perform_pop(k,$0.baseAddress,Int32($0.count))};if count==0{break};result.append(contentsOf:performanceBuffer.prefix(Int(count)))};return result}
     func effects(_ fx:MasterFX){if let k=handle?.pointer{lg_effects(k,Float(fx.filter),Float(fx.delayWet))}}
-    func panic(){if let k=handle?.pointer{lg_panic(k)};playing=false}
+    func panic(){if let k=handle?.pointer{lg_panic(k);ask(k,playing:false)};playing=false}
     /// I10: level, accent, sound and count-in-only, kept in UserDefaults.
     var metronomeSettings = AudioController.storedMetronome {
         didSet {
@@ -870,7 +917,7 @@ private enum AudioRender {
         submittedNotes=nil;submittedLayout=[];routing=[:];sentRevisions=[:];pendingPreviews=[];generation=0
         stop();timer?.invalidate()
         if let configurationObserver{NotificationCenter.default.removeObserver(configurationObserver)};configurationObserver=nil
-        engine?.stop();engine=nil;source=nil;handle=nil
+        engine?.stop();engine=nil;source=nil;handle=nil;asked=nil
         inputConfigured=false;inputTransitionCount=0;inputTransitionMilliseconds=0
         pendingInputRetirement=nil;lastRetiredInputEngine=nil;inputRetirementCount=0;inputRetirementMilliseconds=0;inputNodeTouchedInCurrentGraph=false
     }

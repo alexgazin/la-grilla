@@ -43,6 +43,7 @@
  "bendPolicy": "none",
  "ringsOut": false,
  "loop": false,
+ "autoTune": false,
  "expression": {
   "releaseSeconds": 0.5
  },
@@ -51,7 +52,26 @@
  "parse": {
   "type": "sfz",
   "collection": "freepats-honky-tonk",
-  "program": "PianoFB 20200401.sfz"
+  "program": "PianoFB 20200401.sfz",
+  "fileTune": {
+   "G#2.flac": -17.3,
+   "C#3.flac": -4.0,
+   "E3.flac": -9.4,
+   "G3.flac": -2.0,
+   "A#3.flac": -15.9,
+   "C#4.flac": -17.2,
+   "E4.flac": -21.4,
+   "G4.flac": -9.4,
+   "A4.flac": -16.7,
+   "C#5.flac": 8.6,
+   "E5.flac": 13.1,
+   "G5.flac": 9.6,
+   "A#5.flac": -5.0,
+   "C#6.flac": 15.6,
+   "E6.flac": 16.1,
+   "G6.flac": 6.3,
+   "C#7.flac": 20.8
+  }
  },
  "core": {
   "step": 3,
@@ -60,5 +80,6 @@
    2.6,
    1.4
   ]
- }
+ },
+ "notes": "84: this piano is out of tune by design and keeps its strings as recorded. fileTune holds the 17 notes that build 74 brought to pitch; autoTune is off, because it had moved five more notes by a wrong reading, up to 29 cents flat of their neighbours."
 }

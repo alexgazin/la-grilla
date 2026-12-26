@@ -212,7 +212,8 @@ public enum MasteringMeasure {
     }
 
     /// Renders the two passes (progress 0…1) and measures "Before". Throws `.silent` for a silent song.
-    public static func measure(_ project: Project, samples: SampleLibrary = SampleLibrary(), takes: any AudioTakeSource = AudioTakeLibrary(),
+    /// 84 · With `range` only those ticks of the song are rendered and measured (`AutoLevels`).
+    public static func measure(_ project: Project, range: Range<Int>? = nil, samples: SampleLibrary = SampleLibrary(), takes: any AudioTakeSource = AudioTakeLibrary(),
                                hosted: (any HostedInstrumentRendering)? = nil, progress: @escaping @Sendable (Double) -> Void = { _ in }) async throws -> MasteringSource {
         let folder = FileManager.default.temporaryDirectory
         let beforeURL = folder.appendingPathComponent("Mastering-before-\(UUID().uuidString).wav")
@@ -220,19 +221,21 @@ public enum MasteringMeasure {
         defer { try? FileManager.default.removeItem(at: beforeURL) }
         var classic = project
         classic.mastering = nil
-        let settings = WAVSettings(sampleRate: 48_000, bitDepth: 24, dither: false)
+        var settings = WAVSettings(sampleRate: 48_000, bitDepth: 24, dither: false)
+        if range != nil { settings.tailSeconds = 0 }
+        let length = range?.count ?? project.length
         do {
-            _ = try await OfflineRenderer.render(classic, to: beforeURL, settings: settings, samples: samples, takes: takes, hosted: hosted) { value in progress(value * 0.5) }
-            _ = try await OfflineRenderer.render(masterInputProject(project), to: inputURL, settings: settings, samples: samples, takes: takes, hosted: hosted) { value in progress(0.5 + value * 0.45) }
+            _ = try await OfflineRenderer.render(classic, to: beforeURL, settings: settings, range: range, samples: samples, takes: takes, hosted: hosted) { value in progress(value * 0.5) }
+            _ = try await OfflineRenderer.render(masterInputProject(project), to: inputURL, settings: settings, range: range, samples: samples, takes: takes, hosted: hosted) { value in progress(0.5 + value * 0.45) }
         } catch is CancellationError {
             try? FileManager.default.removeItem(at: inputURL); throw CancellationError()
         } catch {
             try? FileManager.default.removeItem(at: inputURL); throw MasteringError.renderFailed
         }
-        let before = try analyse(beforeURL, gain: 1, bpm: project.bpm, lengthTicks: project.length)
+        let before = try analyse(beforeURL, gain: 1, bpm: project.bpm, lengthTicks: length)
         progress(1)
         let source = MasteringSource(revision: project.revision, before: before, masterInput: inputURL, faderDB: project.master,
-                                     bpm: project.bpm, lengthTicks: project.length)
+                                     bpm: project.bpm, lengthTicks: length)
         guard !before.isSilent else { source.discard(); throw MasteringError.silent }
         return source
     }
@@ -287,7 +290,7 @@ public enum MasteringMeasure {
 public enum MasteringPlanner {
     /// The gain (A5.3, at most 4 passes) that reaches the target, stopping at 6 dB of squeeze; `adjustDB` is the
     /// musician's "a little quieter or louder" on top. The proposal carries the measurement stamped `revision`.
-    public static func propose(_ setting: Mastering, source: MasteringSource, adjustDB: Double = 0, revision: Int? = nil) throws -> MasteringProposal {
+    public static func propose(_ setting: Mastering, source: MasteringSource, adjustDB: Double = 0, revision: Int? = nil, squeezeLimitDB: Double = Mastering.squeezeLimitDB) throws -> MasteringProposal {
         let target = setting.targetLUFS + adjustDB
         guard !source.before.isSilent else {
             return MasteringProposal(mastering: setting, after: source.before, before: source.before, squeezeDB: 0, wantedGainDB: 0, advice: .silent)
@@ -308,9 +311,9 @@ public enum MasteringPlanner {
         let wanted = candidate.gainDB
         // More squeezing than sounds good: come down until the ceiling takes at most 6 dB (two passes at most).
         var tooLoud = false
-        for _ in 0..<2 where outcome.squeezeDB > Mastering.squeezeLimitDB + 0.05 {
+        for _ in 0..<2 where outcome.squeezeDB > squeezeLimitDB + 0.05 {
             tooLoud = true
-            candidate.gainDB = MasteringGain.clamp(candidate.gainDB - (outcome.squeezeDB - Mastering.squeezeLimitDB))
+            candidate.gainDB = MasteringGain.clamp(candidate.gainDB - (outcome.squeezeDB - squeezeLimitDB))
             outcome = try run(candidate)
         }
         candidate.gainDB = (candidate.gainDB * 100).rounded() / 100
@@ -320,7 +323,7 @@ public enum MasteringPlanner {
                                                   correlation: max(-1, min(1, after.correlation)), loudestTick: max(0, min(songTickLimit - 1, after.loudestTick)),
                                                   matchDB: MasteringAudition.matchDB(after: after.integratedLUFS, before: source.before.integratedLUFS))
         return MasteringProposal(mastering: candidate, after: after, before: source.before, squeezeDB: outcome.squeezeDB, wantedGainDB: wanted,
-                                 advice: advice(gain: candidate.gainDB, tooLoud: tooLoud || outcome.squeezeDB > Mastering.squeezeLimitDB + 0.05, after: after))
+                                 advice: advice(gain: candidate.gainDB, tooLoud: tooLoud || outcome.squeezeDB > squeezeLimitDB + 0.05, after: after))
     }
 
     /// Most important first: too loud for the target, parts cancel in mono, a quiet song lifted a lot, then the

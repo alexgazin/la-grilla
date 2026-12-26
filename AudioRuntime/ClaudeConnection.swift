@@ -182,6 +182,23 @@ enum ClaudeTransport {
         return URL(string: text)
     }
 
+    /// 84 · The musician may look at another app, or the phone may lock, while Claude writes: the request has the time iOS gives to an app
+    /// that was left, and when iOS cut its connection meanwhile it is asked once more as soon as the app is back.
+    @MainActor private static func exchange(_ request: URLRequest) async throws -> (data: Data, status: Int) {
+        let time = BackgroundTime("Claude"), leaves = BackgroundTime.leaves
+        defer { time.end() }
+        do { return try await answer(request) }
+        catch let error as URLError where [.networkConnectionLost, .notConnectedToInternet, .timedOut].contains(error.code) && BackgroundTime.leaves != leaves {
+            time.end()
+            try await BackgroundTime.untilBack()
+            return try await answer(request)
+        }
+    }
+    private static func answer(_ request: URLRequest) async throws -> (data: Data, status: Int) {
+        let (data, response) = try await URLSession.shared.data(for: request)
+        return (data, (response as? HTTPURLResponse)?.statusCode ?? 0)
+    }
+
     /// Sends one Messages request body and returns the response body.
     static func send(_ body: Data, settings chosen: ClaudeSettings) async throws -> Data {
         let settings = chosen.effective
@@ -202,14 +219,13 @@ enum ClaudeTransport {
         request.timeoutInterval = 150
         request.setValue("application/json", forHTTPHeaderField: "content-type")
         request.httpBody = body
-        let data: Data, response: URLResponse
-        do { (data, response) = try await URLSession.shared.data(for: request) } catch let error as URLError {
+        let data: Data, status: Int
+        do { (data, status) = try await exchange(request) } catch let error as URLError {
             switch error.code {
             case .notConnectedToInternet, .networkConnectionLost, .cannotFindHost, .cannotConnectToHost, .timedOut, .dataNotAllowed: throw ClaudeConnectionError.offline
             default: throw ClaudeConnectionError.server(error.localizedDescription)
             }
         }
-        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
             switch status {
             case 401, 403: throw ClaudeConnectionError.unauthorized

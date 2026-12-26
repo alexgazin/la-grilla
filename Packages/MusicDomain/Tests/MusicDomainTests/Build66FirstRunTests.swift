@@ -224,6 +224,20 @@ struct Build66FirstRunTests {
         #expect(NoteCaptureBuffer.seconds(bars: 2, bpm: 120) == 4)
     }
 
+    /// 85: 4 bars at 120 BPM are 8 s; the button is tapped a minute later.
+    @Test func aPauseBeforeTheTapLosesNothing() {
+        var buffer = NoteCaptureBuffer()
+        buffer.receive(pitch: 60, down: true, time: 80, tick: nil)
+        buffer.receive(pitch: 60, down: false, time: 80.5, tick: nil)
+        buffer.receive(pitch: 64, down: true, time: 100, tick: nil)
+        buffer.receive(pitch: 64, down: false, time: 100.5, tick: nil)
+        buffer.receive(pitch: 67, down: true, time: 101, tick: nil)
+        buffer.receive(pitch: 67, down: false, time: 101.5, tick: nil)
+        let notes = buffer.capture(lastSeconds: 8, now: 160, bpm: 120, partStart: 0, length: 4 * barTicks)
+        #expect(notes.map(\.pitch) == [64, 67], "The last pass, without the key of twenty seconds before it")
+        #expect(notes.map(\.tick) == [0, 2 * ppq])
+    }
+
     @Test func itKeepsFiveMinutesAndABoundedNumberOfNotes() {
         var buffer = NoteCaptureBuffer(capacity: 8)
         for index in 0..<20 {

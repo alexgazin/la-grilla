@@ -2,13 +2,13 @@ import XCTest
 
 /// U6 · U7: the visual edit history and named song versions.
 final class HistoryVersionsUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 180 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     /// The project entries sit near the end of the (lazy) settings list.
     @MainActor private func settingsEntry(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
         let button = app.buttons[identifier]
-        for _ in 0..<12 where !(button.exists && button.isHittable) { app.swipeUp() }
+        for _ in 0..<12 { if button.exists && button.isHittable { break }; app.swipeUp() }
         // 58-LG: the list runs on to the bottom edge; a row in the home-indicator strip takes no tap.
         app.reach(button, in: app.sheetBand())
         XCTAssertTrue(button.isHittable, identifier)
@@ -19,7 +19,7 @@ final class HistoryVersionsUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--screen", "grid", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
         return app
     }

@@ -13,7 +13,7 @@ final class Build59VoiceUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(\(language))",
                                "-AppleLocale", language == "ru" ? "ru_RU" : "en_US", "--screen", "voice"] + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.scrollViews["voice.review-scroll"].waitForExistence(timeout: 30))
         return app
     }
@@ -27,7 +27,7 @@ final class Build59VoiceUITests: XCTestCase {
     @MainActor private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -35,16 +35,17 @@ final class Build59VoiceUITests: XCTestCase {
         return condition()
     }
 
-    /// Scrolls until `element` is on screen above the floating bottom bar ("Add …").
+    /// Scrolls until `element` is on screen above the floating bottom bar ("Add …") and below the sheet's own bar: a chip
+    /// under that bar's blur still counts as hittable, and a tap at it lands on the bar.
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication, up: Bool = true) {
         let scroll = app.scrollViews["voice.review-scroll"]
         func visible() -> Bool {
-            guard element.exists, element.isHittable else { return false }
+            guard element.exists, element.isHittable, element.frame.midY > app.sheetBand().lowerBound else { return false }
             let bar = app.buttons["voice.apply"]
             guard bar.exists, bar.identifier != element.identifier else { return true }
             return element.frame.maxY < bar.frame.minY - 4
         }
-        for _ in 0..<10 where !visible() { up ? scroll.swipeUp() : scroll.swipeDown() }
+        for _ in 0..<10 { if visible() { break }; up ? scroll.swipeUp() : scroll.swipeDown() }
     }
 
     /// "More…" opens group D's browser in pick mode: search it and return a row (`sound-bank.row.<id>`).
@@ -282,14 +283,14 @@ final class Build59VoiceUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "--screen", "grid", "--whats-new"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["whatsnew.close"].waitForExistence(timeout: 30), "What's New opens")
         XCTAssertTrue(app.staticTexts["Any song, four stems"].exists)
         XCTAssertTrue(app.buttons["whatsnew.try.0"].exists, "Claude keeps Try it")
         XCTAssertFalse(app.buttons["whatsnew.try.5"].exists, "Whole song has no Try it here")
         let tryStems = app.buttons["whatsnew.try.1"]
         XCTAssertTrue(tryStems.exists, "The stems item has Try it")
-        for _ in 0..<6 where !tryStems.isHittable { app.swipeUp() }
+        for _ in 0..<6 { if tryStems.isHittable { break }; app.swipeUp() }
         shoot("61-whats-new")
         tryStems.tap()
         XCTAssertTrue(app.buttons["stems.close"].waitForExistence(timeout: 10), "Try it opens the stems home")

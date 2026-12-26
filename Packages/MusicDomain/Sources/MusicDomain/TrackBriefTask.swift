@@ -90,6 +90,7 @@ public enum TrackBriefTask: ClaudeTask {
     - instruments: the instruments the musician names, for the chords, bass, melody and drums tracks: an \
     instrument id or a short English name (hang, concert-flute, strings-ensemble, steel-guitar, kit-brushes); "" for a \
     track the description doesn't name. A bansuri or bamboo flute is played by concert-flute, a handpan by hang. \
+    One the app may lack (a kanun, a sitar, a lap steel) goes by its own English name: the app plays the nearest and says so. \
     Something without a match is left out and listed.
     - styleProfile: how the style is played; "" for what the description doesn't say. family: londonJazz (modern \
     British or London jazz: Portico Quartet, GoGo Penguin, Mammal Hands; English, British, London jazz, английский \
@@ -134,7 +135,7 @@ public enum TrackBriefTask: ClaudeTask {
         var lines = [ClaudePipeline.header(task: "read a track description", language: input.language, variation: input.variation)]
         let mode = current.minor ? "minor" : "major"
         lines.append("Current settings: \(current.style.rawValue), \(current.tempo) BPM, \(keys[((current.root % 12) + 12) % 12]) \(mode), \(current.bars) bars, chords \(current.chordText.isEmpty ? "automatic" : current.chordText).")
-        let description = String(input.text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000))
+        let description = MusicianWords.sent(input.text)
         lines.append("Description (JSON string): " + String(decoding: try JSONEncoder().encode(description), as: UTF8.self))
         return [.text(lines.joined(separator: "\n"))]
     }
@@ -195,7 +196,7 @@ public enum TrackBriefTask: ClaudeTask {
     /// instrument it replaces plays nowhere.
     static func instruments(_ answer: BackingPlan.Instruments?, text: String, profile: MusicStyleProfile? = nil, into brief: inout TrackBrief,
                             repairs: inout [String]) {
-        let local = profile.map { $0.instruments(in: text) } ?? InstrumentRequest.plan(text)
+        let local = (profile.map { $0.instruments(in: text) } ?? InstrumentRequest.plan(text)).map { StyleBand.resolvingBareGuitar($0, words: text) }
         var wanted = BackingPlan.Instruments()
         let slots: [(TrackRole, String?, String?, WritableKeyPath<BackingPlan.Instruments, String?>)] = [
             (.harmony, answer?.chords, local?.chords, \.chords), (.bass, answer?.bass, local?.bass, \.bass),
@@ -227,8 +228,8 @@ public enum TrackBriefTask: ClaudeTask {
         brief.beatlessGenre = TrackBrief.beatlessGenre(text, drums: brief.drums, styled: TrackBrief.groove(in: text) != nil)
         var notes = InstrumentRequest.standInKeys(in: text, playing: ids)
         for (asked, id) in [(answer?.chords, wanted.chords), (answer?.bass, wanted.bass), (answer?.melody, wanted.melody), (answer?.drums, wanted.drums)] {
-            guard let asked, let id, InstrumentRequest.standInNote(forAsked: asked, id: id) != nil else { continue }
-            notes += InstrumentRequest.standIns.filter { $0.id == id }.map(\.note)
+            guard let asked, let id, let note = InstrumentRequest.standInKey(forAsked: asked, id: id) else { continue }
+            notes.append(note)
         }
         notes = MelodyWriting.unique(notes)
         if !notes.isEmpty {

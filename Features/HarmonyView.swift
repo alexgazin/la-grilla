@@ -461,6 +461,9 @@ struct DoublingCard: View {
 
     private var track: AudioTrack? { session.project.audioTracks?.first { $0.id == trackID } }
     private var double: DoubleSettings? { track?.double }
+    /// 85: a slider pulled to 0 takes the doubling away. The way up again brings the second take back; it used to become the artificial copy.
+    @State private var second: DoubleSettings?
+    private var bySecondTake: Bool { (double ?? second)?.mode == .real }
     private var canReal: Bool { track.map(VocalExtras.canDoubleWithSecondTake) ?? false }
 
     var body: some View {
@@ -471,8 +474,9 @@ struct DoublingCard: View {
                 Spacer()
                 Text(verbatim: VocalText.percent(double?.amount ?? 0)).font(StudioTypography.index).foregroundStyle(Color.muted)
             }
-            Slider(value: Binding(get: { double == nil ? 0 : double?.amount ?? 0 }, set: { amount in setAmount(amount) }), in: 0...1, label: { Text(VocalText.t("Doubling")) },
-                   onEditingChanged: { editing in if !editing { session.mixerGesture = false; TuneRenderQueue.shared.schedule(session) } })
+            SteadySlider(value: double?.amount ?? 0, in: 0...1, starts: { session.mixerGesture = false }, moves: { amount in setAmount(amount) }, settles: { amount in
+                setAmount(amount); session.mixerGesture = false; TuneRenderQueue.shared.schedule(session)
+            }, caption: { Text(VocalText.t("Doubling")) })
                 .accessibilityValue(Text(verbatim: VocalText.percent(double?.amount ?? 0)))
                 .accessibilityIdentifier("vocal.double.amount")
             Text(VocalText.t("A copy of the voice, slightly detuned and delayed, left and right.")).font(.caption).foregroundStyle(Color.muted)
@@ -489,7 +493,7 @@ struct DoublingCard: View {
     }
 
     private func kind(_ title: String, real: Bool, id: String) -> some View {
-        let on = (double?.mode == .real) == real
+        let on = bySecondTake == real
         return Button { choose(real: real) } label: {
             Text(verbatim: title).font(StudioTypography.label).frame(maxWidth: .infinity, minHeight: 44)
                 .foregroundStyle(on ? Color.ink : Color.studioText)
@@ -501,7 +505,8 @@ struct DoublingCard: View {
     }
 
     private func setAmount(_ amount: Double) {
-        let id = trackID, real = double?.mode == .real, take = double?.take
+        if let double { second = double.mode == .real ? double : nil }
+        let id = trackID, real = bySecondTake && canReal, take = second?.take
         session.coalescedMusicEdit { project in
             guard let t = project.audioTracks?.firstIndex(where: { audio in audio.id == id }) else { return }
             var next = DoubleSettings.artificial(amount: amount)
@@ -513,15 +518,15 @@ struct DoublingCard: View {
 
     private func choose(real: Bool) {
         guard !real || canReal else { return }
+        second = nil
         let id = trackID
         session.edit { project in
             guard let t = project.audioTracks?.firstIndex(where: { audio in audio.id == id }) else { return }
             let track = project.audioTracks![t]
             var settings = track.double ?? DoubleSettings.artificial(amount: 0.5) ?? DoubleSettings(mode: .artificial)
             if real {
-                let lead = track.takeGroups?.first?.comp.first?.take
                 settings.mode = .real
-                settings.take = track.takeGroups?.first?.takes.first { take in take.id != lead && take.muted != true }?.id
+                settings.take = AudioComp.secondTake(track)
             } else {
                 settings.mode = .artificial; settings.take = nil
             }

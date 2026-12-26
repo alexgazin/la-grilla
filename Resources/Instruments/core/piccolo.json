@@ -94,7 +94,10 @@
   "worstErrorDB": -36.6,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "e2984bba879d4c70acd7e3c576323ed09bd0a4e8f2f6807dab1986583d8165e3"
+  }
  },
  "zones": [
   {
@@ -106,11 +109,12 @@
    "frames": 37107,
    "loopStart": 19692,
    "loopEnd": 37107,
-   "tuneCents": -4.11,
+   "tuneCents": 1.0,
    "gainDB": 0.0,
    "source": "Woodwinds/Piccolo/Sus/piccolo_G4_sustain1.wav",
    "sourceSha256": "6bdc2e38e2b5982fa5a9a05dc7d8ad5d6a7e0617a1fe4f23df571400757a5a95",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 84,
@@ -121,11 +125,12 @@
    "frames": 40239,
    "loopStart": 21308,
    "loopEnd": 40239,
-   "tuneCents": 7.85,
+   "tuneCents": 3.0,
    "gainDB": 0.0,
    "source": "Woodwinds/Piccolo/Sus/piccolo_C5_sustain1.wav",
    "sourceSha256": "d3069f1cf627d1cf9715ea5564e26e0988d321a6e7c5d4ffe8ff5345ff78c09f",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 91,
@@ -136,11 +141,12 @@
    "frames": 39659,
    "loopStart": 15076,
    "loopEnd": 39659,
-   "tuneCents": -11.08,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "Woodwinds/Piccolo/Sus/piccolo_G5_sustain1.wav",
    "sourceSha256": "1d12025a1985e51c4223b21b03baa9dc3c4f6a344f0358bcdcfdecce41158cd5",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 96,
@@ -151,11 +157,12 @@
    "frames": 36759,
    "loopStart": 21876,
    "loopEnd": 36759,
-   "tuneCents": -12.75,
+   "tuneCents": -6.0,
    "gainDB": 0.0,
    "source": "Woodwinds/Piccolo/Sus/piccolo_C6_sustain1.wav",
    "sourceSha256": "72a4ef9adf0788a3accbf38bd5f1f850220c67c92146f998f2c2b91e30627f43",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 103,
@@ -166,11 +173,12 @@
    "frames": 36875,
    "loopStart": 23924,
    "loopEnd": 36875,
-   "tuneCents": -14.53,
+   "tuneCents": 3.0,
    "gainDB": 0.0,
    "source": "Woodwinds/Piccolo/Sus/piccolo_G6_sustain1.wav",
    "sourceSha256": "a17900c99093951d62a1179f4cafbc14b19b8a8e9ff4375ff0b83e8f0cbebbf6",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   }
  ]
 }

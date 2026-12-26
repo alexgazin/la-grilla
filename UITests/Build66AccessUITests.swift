@@ -4,14 +4,14 @@ import XCTest
 /// reads is checked through labels and values; the custom actions and rotors are covered by the
 /// domain tests of the rules they call (XCTest cannot invoke a custom action or a rotor).
 final class Build66AccessUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 180 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     @MainActor private func launch(_ screen: String, _ extra: [String] = []) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "--screen", screen,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }
@@ -21,7 +21,7 @@ final class Build66AccessUITests: XCTestCase {
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 5, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))
@@ -80,7 +80,7 @@ final class Build66AccessUITests: XCTestCase {
         let button = app.buttons["notes.op.\(id)"]
         XCTAssertTrue(button.waitForExistence(timeout: 5))
         // The operations scroll after the note buttons: bring them in.
-        for _ in 0..<3 where !button.isHittable { app.buttons["notes.add"].swipeLeft() }
+        for _ in 0..<3 { if button.isHittable { break }; app.buttons["notes.add"].swipeLeft() }
         XCTAssertTrue(button.isHittable, "notes.op.\(id) can be tapped")
         return button
     }

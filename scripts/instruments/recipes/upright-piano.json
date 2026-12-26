@@ -54,7 +54,27 @@
   "root": "Chordophones/Zithers/Upright Piano, Knight/Sustains",
   "include": "\\.wav$",
   "pattern": "Player_vl(?P<layer>\\d)_rr(?P<rr>\\d)_(?P<note>[A-G]#?-?\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "Player_vl1_rr1_F0.wav": -8,
+   "Player_vl2_rr1_F0.wav": -8,
+   "Player_vl1_rr1_C#1.wav": 6,
+   "Player_vl2_rr1_C#1.wav": 6,
+   "Player_vl1_rr1_D#2.wav": -7,
+   "Player_vl2_rr1_D#2.wav": -7,
+   "Player_vl1_rr1_D#5.wav": 7,
+   "Player_vl2_rr1_D#5.wav": 6,
+   "Player_vl2_rr1_B5.wav": 8,
+   "Player_vl1_rr1_C#6.wav": 10,
+   "Player_vl2_rr1_C#6.wav": 10,
+   "Player_vl1_rr1_B6.wav": -29,
+   "Player_vl2_rr1_B6.wav": -29,
+   "Player_vl1_rr1_C7.wav": -25,
+   "Player_vl2_rr1_C7.wav": -31
+  },
+  "fileGain": {
+   "^Player_vl2_rr1_A5": 4.5
+  }
  },
  "core": {
   "step": 3,
@@ -72,7 +92,27 @@
     "root": "Chordophones/Zithers/Upright Piano, Knight/Sustains",
     "include": "\\.wav$",
     "pattern": "Player_vl(?P<layer>\\d)_rr(?P<rr>\\d)_(?P<note>[A-G]#?-?\\d)",
-    "octaveOffset": 1
+    "octaveOffset": 1,
+    "fileTune": {
+     "Player_vl1_rr1_F0.wav": -8,
+     "Player_vl2_rr1_F0.wav": -8,
+     "Player_vl1_rr1_C#1.wav": 6,
+     "Player_vl2_rr1_C#1.wav": 6,
+     "Player_vl1_rr1_D#2.wav": -7,
+     "Player_vl2_rr1_D#2.wav": -7,
+     "Player_vl1_rr1_D#5.wav": 7,
+     "Player_vl2_rr1_D#5.wav": 6,
+     "Player_vl2_rr1_B5.wav": 8,
+     "Player_vl1_rr1_C#6.wav": 10,
+     "Player_vl2_rr1_C#6.wav": 10,
+     "Player_vl1_rr1_B6.wav": -29,
+     "Player_vl2_rr1_B6.wav": -29,
+     "Player_vl1_rr1_C7.wav": -25,
+     "Player_vl2_rr1_C7.wav": -31
+    },
+    "fileGain": {
+     "^Player_vl2_rr1_A5": 4.5
+    }
    },
    {
     "type": "folder",
@@ -84,5 +124,7 @@
     "release": "."
    }
   ]
- }
+ },
+ "autoTune": false,
+ "notes": "84: a piano's octaves are tuned wide by nature: the tuning follows the piano's own smooth curve, and parse.fileTune holds only takes more than about 6 cents away from it. autoTune is off, it would flatten the curve. fileGain: in the hard A6 the two channels cancel each other, and it was 5 dB weaker than the notes beside it."
 }

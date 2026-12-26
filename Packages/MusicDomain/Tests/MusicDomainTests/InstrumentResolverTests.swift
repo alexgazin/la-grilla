@@ -18,7 +18,7 @@ struct InstrumentResolverTests {
             #expect(InstrumentResolver.resolve("strings-ensemble", availability: .coreOnly)?.tier == .core)
             #expect(InstrumentResolver.resolve("strings-ensemble", availability: full, memory: InstrumentMemory(budgetBytes: 1_000_000))?.tier == .core, "Memory guard")
             #expect(InstrumentResolver.resolve("didgeridoo", availability: .coreOnly)?.tier == .fallback, "Pack only, not installed")
-            #expect(InstrumentResolver.resolve("didgeridoo", availability: Self.installed(["P11": 1]))?.tier == .full)
+            #expect(InstrumentResolver.resolve("didgeridoo", availability: Self.installed(["P11": 5]))?.tier == .full, "Its first pack in tune (`tablesSince`)")
             #expect(InstrumentResolver.resolve("piano-v2", availability: Self.installed(["P02": 1]))?.tier == .full, "The 58 piano plays its full pack when installed")
             #expect(InstrumentResolver.resolve("piano-v2", availability: .coreOnly)?.tier == .core, "…and its 58 core otherwise")
             #expect(InstrumentResolver.resolve("nylon-v9", availability: full) == nil && InstrumentResolver.resolve(nil, availability: full) == nil)

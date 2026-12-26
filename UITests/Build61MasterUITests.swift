@@ -4,14 +4,14 @@ import XCTest
 /// fixture song instead of rendering (MasteringFixture); `--sheet master` opens the screen; `--feature-level=simple`
 /// is the Simple level. Without these arguments old tests see the classic studio.
 final class Build61MasterUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 240 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 360 }
 
     @MainActor private func launch(_ extra: [String], sheet: Bool = true) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
             + (sheet ? ["--sheet", "master"] : []) + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         if sheet { XCTAssertTrue(any(app, "master.target.streaming").waitForExistence(timeout: 30), "Mastering opens") }
         return app
     }
@@ -23,7 +23,7 @@ final class Build61MasterUITests: XCTestCase {
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -33,7 +33,7 @@ final class Build61MasterUITests: XCTestCase {
 
     /// Scrolls the sheet until `element` can be tapped, clear of the floating bottom bar.
     @MainActor private func reach(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<12 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<12 { if element.exists && element.isHittable { break }; app.swipeUp() }
         _ = app.reach(element, in: app.sheetBand())
         XCTAssertTrue(element.isHittable, element.identifier)
     }
@@ -107,12 +107,12 @@ final class Build61MasterUITests: XCTestCase {
 
     // 5
     @MainActor func testApplyUndo() {
-        let app = launch(["--master-fixture=quiet"])
+        let app = launch(["--master-fixture=quiet", "--notices-stay"])
         measure(app)
         let apply = app.buttons["master.apply"]
         XCTAssertTrue(apply.waitForExistence(timeout: 5) && apply.isEnabled)
         apply.tap()
-        XCTAssertTrue(app.staticTexts["Master ready"].waitForExistence(timeout: 5) || app.otherElements["Master ready"].exists, "The toast says it")
+        XCTAssertTrue(any(app, "Master ready").waitForExistence(timeout: 10), "The toast says it")
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5) && undo.isEnabled, "Apply is one step of history")
         undo.tap()

@@ -5,20 +5,20 @@ import XCTest
 /// it", the entry points and Claude not connected. Answers are canned (`--claude-stub`, the same as
 /// `--claude-fixture`), never the network; without it Claude is not connected.
 final class Build60SongUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 240 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 360 }
 
     @MainActor private func launch(_ screen: String = "grid", _ extra: [String] = [], stub: Bool = true) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "--screen", screen,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + (stub ? ["--claude-stub"] : []) + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 15, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -55,8 +55,9 @@ final class Build60SongUITests: XCTestCase {
 
     /// The steps give way to the result the moment the song is built, so a row can leave between
     /// two reads. A query count is 0 for a row that is gone; reading `.value` would fail the test.
+    /// 85: the Intel machines run the song's code unoptimised; the last step (the guide's choir) was still being computed after 110 seconds.
     @MainActor private func done(_ app: XCUIApplication, _ rows: [Int], timeout: TimeInterval = 30) -> Bool {
-        eventually(timeout) {
+        eventually(Host.pace > 1 ? max(timeout, 150) : timeout) {
             app.buttons["song.sing"].exists || rows.allSatisfy { row in
                 app.descendants(matching: .any)
                     .matching(NSPredicate(format: "identifier == %@ AND value == %@", "song.step.\(row)", "done")).count > 0
@@ -201,7 +202,7 @@ final class Build60SongUITests: XCTestCase {
         let welcome = XCUIApplication()
         welcome.launchArguments = ["--uitesting", "--respect-welcome", "--show-welcome", "--claude-stub", "--project-store-id", UUID().uuidString,
                                    "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        welcome.launch()
+        welcome.keepLogQuiet(); welcome.launch()
         let card = welcome.buttons["welcome.whole-song"]
         XCTAssertTrue(card.waitForExistence(timeout: 30))
         card.tap()

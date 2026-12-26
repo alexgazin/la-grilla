@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -55,8 +56,54 @@ def lab(*args) -> dict:
     return json.loads(out.strip().splitlines()[-1])
 
 
+def _piped(source: Path, rate: int, channels: int, member: tuple[int, int] | None = None, seconds: float | None = None) -> subprocess.Popen:
+    """ffmpeg decoding a stream into a pipe (a pack holds hours of audio, too much for the disk): a file, or with `member`
+    (first byte, past the last) the stream at those bytes of a pack's archive."""
+    name = str(source) if member is None else f"subfile,,start,{member[0]},end,{member[1]},,:{source}"
+    return subprocess.Popen(["ffmpeg", "-v", "error", "-nostdin", "-i", name] + (["-t", f"{seconds:.3f}"] if seconds else []) +
+                            ["-f", "s16le", "-ac", str(channels), "-ar", str(rate), "-"], stdout=subprocess.PIPE)
+
+
+def partials(source: Path, takes: list[tuple[int, int, float]], rate: int, channels: int, member: tuple[int, int] | None = None) -> list[dict]:
+    """84: what each take holds of the key it stands on, in dB against the take's strongest partial (`lgs_lab partials`):
+    `levels`, the key's first six harmonics, `between`, 1/2, 3/2 and 5/2 of the key, and `strongest`, where that partial lies in
+    semitones from the key. `takes`: (first frame, frames, the key's frequency in the recording). `source`: a decoded stream
+    (.raw), a bank, or a pack's archive with the `member` its stream is."""
+    with tempfile.NamedTemporaryFile("w", suffix=".txt") as listing:
+        listing.write("".join(f"{start} {frames} {hertz:.6f}\n" for start, frames, hertz in takes))
+        listing.flush()
+        if source.suffix == ".raw":
+            return lab("partials", source, channels, rate, listing.name)["takes"]
+        with _piped(source, rate, channels, member) as decoder:
+            out = subprocess.check_output([str(lab_binary()), "partials", "-", str(channels), str(rate), listing.name], stdin=decoder.stdout, text=True)
+    if decoder.returncode:
+        raise subprocess.CalledProcessError(decoder.returncode, "ffmpeg")
+    return json.loads(out)["takes"]
+
+
+def cut(source: Path, spans: list[tuple[int, int]], rate: int, target: Path, member: tuple[int, int] | None = None) -> None:
+    """84: some frames of a stream, (first, past the last) in rising order, written back to back as mono s16le."""
+    at = 0
+    with _piped(source, rate, 1, member, seconds=max(end for _, end in spans) / rate + 1) as decoder, target.open("wb") as out:
+        for start, end in spans:
+            for frames, sink in ((start - at, None), (end - start, out)):
+                left = frames * 2
+                while left:
+                    block = decoder.stdout.read(min(left, 1 << 20))
+                    if not block:
+                        raise ValueError(f"{source.name}: the stream ends before frame {end}")
+                    if sink:
+                        sink.write(block)
+                    left -= len(block)
+            at = end
+        while decoder.stdout.read(1 << 20):   # the second past the last one: ffmpeg finishes in peace
+            pass
+    if decoder.returncode:
+        raise subprocess.CalledProcessError(decoder.returncode, "ffmpeg")
+
+
 def decode(source: Path, target: Path, rate: int, channels: int, start: int = 0, end: int = 0,
-           max_seconds: float | None = None) -> None:
+           max_seconds: float | None = None, af: str | None = None) -> None:
     """Source file → raw s16le at `rate`/`channels`. start/end are frames at the source rate
     (SFZ offset/end); max_seconds limits the decoded length after the start."""
     filters = []
@@ -64,6 +111,8 @@ def decode(source: Path, target: Path, rate: int, channels: int, start: int = 0,
         trim = f"atrim=start_sample={start}" + (f":end_sample={end}" if end else "")
         filters.append(trim)
         filters.append("asetpts=PTS-STARTPTS")
+    if af:   # 73: a recipe's own processing of the source (an amp and a cabinet baked into a clean guitar)
+        filters.append(af)
     cmd = ["ffmpeg", "-v", "error", "-nostdin", "-i", str(source)]
     if filters:
         cmd += ["-af", ",".join(filters)]

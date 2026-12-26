@@ -282,7 +282,10 @@
   "worstErrorDB": -29.7,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "cee017e671220c289fac5bf399c6bc43d1e67d7434a194f8959785d5b09b28ba"
+  }
  },
  "zones": [
   {
@@ -298,7 +301,8 @@
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str1_Main_D2_vl1_rr1.wav",
    "sourceSha256": "4e73eac87f2401171677fb15638faed0bde18842fdd48f442d4cf0d5bbc4193a",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 50,
@@ -309,11 +313,12 @@
    "frames": 57600,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -8.76,
+   "tuneCents": -6.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str1_Main_D2_vl3_rr1.wav",
    "sourceSha256": "d940c70c9431bdf1be007f8c7789e003fbc43c6bd5fe2b6d472683e181ede739",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 54,
@@ -354,11 +359,12 @@
    "frames": 45280,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 6.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_A2_vl1_rr1.wav",
    "sourceSha256": "bff828f328c8b21fd69a573dd4eb94ca36d9548df049eecbd9b0c1692304345f",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 57,
@@ -369,11 +375,12 @@
    "frames": 53280,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -10.49,
+   "tuneCents": -3.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_A2_vl3_rr1.wav",
    "sourceSha256": "978515af287726e9cea5fad7fef1fa14e8ffe94ace42609889f23ada41d590f4",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 59,
@@ -388,7 +395,8 @@
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_B2_vl1_rr1.wav",
    "sourceSha256": "27a768b17878ab8333827d0e1a8169f5dcccab14f0d6b087d0e7aff82b0b64d8",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 59,
@@ -403,7 +411,8 @@
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_B2_vl3_rr1.wav",
    "sourceSha256": "5b9038da7989ef955010b5a806dc45c08e5d5fd813242082c5904f051d4200be",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 62,
@@ -414,11 +423,12 @@
    "frames": 42656,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -6.14,
+   "tuneCents": -2.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_D3_vl1_rr2.wav",
    "sourceSha256": "9b7d915a112b77e627f67dd8de809a5dbcc03c721a07269350c83b842a8c2b09",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 62,
@@ -429,11 +439,12 @@
    "frames": 50176,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -14.57,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str2_Main_D3_vl3_rr1.wav",
    "sourceSha256": "0060bcaeddefd9028da377da0e05d035b476a95534b3fabd68a8f21a0f47a16b",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 66,
@@ -474,7 +485,7 @@
    "frames": 38944,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -3.42,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_A3_vl1_rr1.wav",
    "sourceSha256": "85092689ade53dd7a4f263fe3652d083c4028a5026710a90a8a879e43dfb2ed7",
@@ -489,11 +500,12 @@
    "frames": 45824,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -6.14,
+   "tuneCents": -1.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_A3_vl3_rr1.wav",
    "sourceSha256": "1b80bd79ad71eb63f35ce33a1e206381c6be27a2882c4af301b6776d0d14c7ce",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 71,
@@ -504,11 +516,12 @@
    "frames": 37920,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 4.56,
+   "tuneCents": 6.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_B3_vl1_rr1.wav",
    "sourceSha256": "ebf778c5bfa6ea67726f608f58c5c1450460541d6d19b9399bef0ea0831deb77",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 71,
@@ -519,7 +532,7 @@
    "frames": 44608,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -4.33,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_B3_vl3_rr1.wav",
    "sourceSha256": "266547f7c5768b45d4c9e3325906f36c85dbe861a9e61c88adedb35ea270c551",
@@ -549,11 +562,12 @@
    "frames": 42720,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -6.88,
+   "tuneCents": -1.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Strumstick/Finger/Strumstick_Finger_Str3_Main_D4_vl3_rr1.wav",
    "sourceSha256": "02e5e0f35d6d02cebf97578f89e4b812de9dec3f8fed42f3600a679400cb5a59",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 78,

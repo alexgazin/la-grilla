@@ -7,20 +7,20 @@ import XCTest
 /// Chords from a photo is not covered: "Read with Claude" needs a photo from the system picker,
 /// and there is no launch argument that hands the app one.
 final class Build57AIUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 180 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     @MainActor private func launch(_ screen: String? = "grid", _ extra: [String] = []) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--ai-fixture", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
             + (screen.map { ["--screen", $0] } ?? []) + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -31,14 +31,15 @@ final class Build57AIUITests: XCTestCase {
     @MainActor private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<10 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<10 { if element.exists && element.isHittable { break }; app.swipeUp() }
     }
 
     /// Scrolls the sheet whose page holds `anchor` until `element` can be tapped: up for rows
     /// below (a half-height sheet grows first), down for rows scrolled off the top.
     @MainActor private func sheetReveal(_ element: XCUIElement, anchor: String, in app: XCUIApplication) {
         let page = app.scrollViews.containing(.any, identifier: anchor).firstMatch
-        for _ in 0..<12 where !(element.exists && element.isHittable) {
+        for _ in 0..<12 {
+            if element.exists && element.isHittable { break }
             guard page.exists else { app.swipeUp(); continue }
             let above = element.exists && element.frame.maxY < page.frame.minY + 20
             if above { page.swipeDown() } else { page.swipeUp() }
@@ -77,14 +78,15 @@ final class Build57AIUITests: XCTestCase {
 
     /// Taps a bar number on the ruler, then one of the selection's actions (the row scrolls sideways).
     @MainActor private func selectBar(_ bar: Int, then identifier: String, in app: XCUIApplication) {
-        let number = app.staticTexts["grid.bar.\(bar)"]
+        let number = app.buttons["grid.bar.\(bar)"]
         XCTAssertTrue(number.waitForExistence(timeout: 10), "Bar numbers sit on the ruler")
         number.tap()
         let label = any(app, "grid.selection"), clear = app.buttons["grid.selection.clear"]
         XCTAssertTrue(label.waitForExistence(timeout: 5), "Tapping a bar number selects the bar")
         let button = app.buttons[identifier]
         XCTAssertTrue(button.waitForExistence(timeout: 5), "\(identifier) is offered for the selection")
-        for _ in 0..<6 where !button.isHittable && clear.exists {
+        for _ in 0..<6 {
+            guard !button.isHittable && clear.exists else { break }
             let y = clear.frame.midY, origin = app.coordinate(withNormalizedOffset: .zero)
             origin.withOffset(CGVector(dx: clear.frame.minX - 16, dy: y))
                 .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: label.frame.maxX + 16, dy: y)))

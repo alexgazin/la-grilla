@@ -173,6 +173,11 @@ enum SessionPlayersEngine {
         // 1 · Kit pieces: only the chosen pads play.
         if let pieces { notes.removeAll { inPart($0) && !pieces.contains($0.pad) } }
         guard notes.contains(where: inPart) else { return notes }
+        // 84: a tabla's or a darbuka's cycle has its own ghost strokes and turns: no kick, hat or fill joins it, it only gets softer or louder.
+        if HandDrums.plays(part.section, in: context.project) {
+            let delta = Int(((intensity - 0.5) * 24).rounded())
+            return delta == 0 ? notes : map(notes, where: inPart) { note in var shaped = note; shaped.velocity = clamp(note.velocity + delta); return shaped }
+        }
 
         // 2 · A simpler drummer: no ghost notes, no sixteenth kicks; at 0, kick and snare on the beats.
         let ghostsOff = players.ghostNotes == false || (players.ghostNotes == nil && complexity <= 0.25)
@@ -366,7 +371,7 @@ enum SessionPlayersEngine {
             }
             copy.sections[index].backing = backing.stored
         }
-        let rendered = Compiler.notes(copy).filter { context.role($0) == .harmony }
+        let rendered = Compiler.written(copy).filter { context.role($0) == .harmony }
         var notes = input
         for part in moved {
             let range = part.range

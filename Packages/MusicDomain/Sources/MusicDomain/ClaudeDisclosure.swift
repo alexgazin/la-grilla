@@ -112,6 +112,7 @@ public enum ClaudeProgress {
         "publish-lyrics": "Claude is writing titles and a description from the lyrics…",
         "chord-photo": "Claude is reading the chords in the photo…",
         "band-notes": "Claude is writing notes for the band…",
+        "tape": "Claude is tuning the tape…",
         "track-brief": "Claude is reading your description…",
         "voice-tidy": "Claude is tidying the sung notes…",
         "song-plan": "Claude is planning the form and the chords…",

@@ -18,26 +18,24 @@ struct TabletTopBar: View {
     private var locked: Bool { recordLock && session.recording }
 
     var body: some View {
-        GlassEffectContainer(spacing: LuzGlass.spacing) {
-            VStack(spacing: 6) {
-                HStack(spacing: 12) {
-                    if let sidebar {
-                        IconButton(symbol: "sidebar.leading", label: TabletCopy.key("Songs and parts"), color: .secondary, isOn: sidebar.wrappedValue) {
-                            sidebar.wrappedValue.toggle()
-                        }
-                        .hoverEffect(.highlight)
-                        .accessibilityIdentifier("ipad.sidebar.toggle")
+        VStack(spacing: 6) {
+            HStack(spacing: 12) {
+                if let sidebar {
+                    IconButton(symbol: "sidebar.leading", label: TabletCopy.key("Songs and parts"), color: .secondary, isOn: sidebar.wrappedValue) {
+                        sidebar.wrappedValue.toggle()
                     }
-                    TabletProjectsButton(session: session)
-                    TabletTitle(session: session)
-                    RoomStrip(session: session)
-                    Spacer(minLength: 8)
-                    TabletHeaderActions(session: session)
+                    .hoverEffect(.highlight)
+                    .accessibilityIdentifier("ipad.sidebar.toggle")
                 }
-                .padding(.horizontal, 16).frame(minHeight: 56)
-                .disabled(locked).opacity(locked ? 0.45 : 1)
-                if let tour = session.tour { DemoTourCard(session: session, tour: tour).transition(Luz.Transition.drop(reduceMotion)) }
+                TabletProjectsButton(session: session)
+                TabletTitle(session: session)
+                RoomStrip(session: session) // 84: comes and goes, so it stands outside the container (`StudioView.studioLayout`)
+                Spacer(minLength: 8)
+                GlassEffectContainer(spacing: LuzGlass.spacing) { TabletHeaderActions(session: session) }
             }
+            .padding(.horizontal, 16).frame(minHeight: 56)
+            .disabled(locked).opacity(locked ? 0.45 : 1)
+            if let tour = session.tour { DemoTourCard(session: session, tour: tour).transition(Luz.Transition.drop(reduceMotion)) }
         }
         .modifier(TabletChrome(solid: solid, edge: .top))
     }
@@ -166,22 +164,27 @@ struct TabletConsole: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        GlassEffectContainer(spacing: LuzGlass.spacing) {
-            VStack(spacing: LuzGlass.gap) {
-                HeardCommandRow(session: session)
-                QuickBar(session: session).disabled(recordLock && session.recording)
-                TransportLoopChip(session: session) // 65: "⟲ Intro · 1–4 · Play on" while a loop holds part of the song
-                if layout.consoleRows == 1 {
-                    HStack(spacing: LuzGlass.gap) { TabletTransport(session: session); TabletTabs(session: session).frame(maxWidth: 300) }
-                } else {
-                    TabletTransport(session: session)
-                    TabletTabs(session: session)
+        // 84: the rows that come and go stand outside the container, as on the iPhone (`StudioView.dock`).
+        VStack(spacing: LuzGlass.gap) {
+            HeardCommandRow(session: session)
+            QuickBar(session: session).disabled(recordLock && session.recording)
+            TransportLoopChip(session: session) // 65: "⟲ Intro · 1–4 · Play on" while a loop holds part of the song
+            // 85: outside the container, as on the iPhone: it goes for a drum take and in a performance.
+            TransportScrubber(session: session) // 84: the song's slider and volume, as on the iPhone
+            GlassEffectContainer(spacing: LuzGlass.spacing) {
+                VStack(spacing: LuzGlass.gap) {
+                    if layout.consoleRows == 1 {
+                        HStack(spacing: LuzGlass.gap) { TabletTransport(session: session); TabletTabs(session: session).frame(maxWidth: 300) }
+                    } else {
+                        TabletTransport(session: session)
+                        TabletTabs(session: session)
+                    }
                 }
             }
-            .frame(maxWidth: TabletLayout.consoleMaxWidth)
-            .padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 4)
-            .animation(Luz.Motion.glass(Luz.Motion.glassIn, reduceMotion: reduceMotion || Luz.uiTesting), value: session.partLoop)
         }
+        .frame(maxWidth: TabletLayout.consoleMaxWidth)
+        .padding(.horizontal, 8).padding(.top, 6).padding(.bottom, 4)
+        .animation(Luz.Motion.glass(Luz.Motion.glassIn, reduceMotion: reduceMotion || Luz.uiTesting), value: session.partLoop)
         .frame(maxWidth: .infinity)
         .modifier(TabletChrome(solid: solid, edge: .bottom))
     }
@@ -198,7 +201,7 @@ private struct TabletTransport: View {
                     TabletReadout(session: session).padding(.leading, 18).padding(.trailing, 4)
                 }
                 .buttonStyle(StudioQuietButtonStyle(plate: false)).accessibilityIdentifier("perform.transport")
-                .accessibilityValue(Text(verbatim: session.runtimeTraceReport))
+                .runtimeTraceValue(session)
                 .overlay(alignment: .bottomTrailing) { HandsFreeIndicator(session: session).padding(.trailing, 8).padding(.bottom, 8) }
                 // 66 · Undo in the transport capsule, as on the iPhone; touch and hold for Redo and the history.
                 TransportUndoButton(session: session).padding(.trailing, 4)

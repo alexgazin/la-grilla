@@ -20,6 +20,8 @@ import Foundation
 public enum GuitarPhrases {
     /// The melody track the comping plays on.
     public static let trackName = "Rhythm guitar"
+    /// 74: the template of a comping pattern: "gs:" + style + ":" + player (the memory of the last songs reads it).
+    public static let templatePrefix = "gs:"
 
     /// One chord of a player's comping (`guitar.json`).
     public struct Cell: Codable, Equatable, Sendable {
@@ -128,12 +130,14 @@ public enum GuitarPhrases {
     /// texture, with one GuitarSet player per part. Locked tracks, parts where the chords rest and
     /// styles GuitarSet does not play are left as they are; the same seed plays the same take.
     @discardableResult
-    public static func perform(_ project: inout Project, style words: String, seed: UInt64, only: Set<UUID>? = nil) -> [Played] {
+    public static func perform(_ project: inout Project, style words: String, seed: UInt64, only: Set<UUID>? = nil, recentPlayers: [String] = []) -> [Played] {
         let library = current
         guard !library.cells.isEmpty, let style = style(words: words),
               let harmony = project.tracks.firstIndex(where: { $0.role == .harmony }), project.tracks[harmony].locked != true,
               project.tracks[harmony].instrumentPlugin == nil,
-              let entry = InstrumentCatalog.entry(project.tracks[harmony].studioSound), entry.family == .guitar else { return [] }
+              let entry = InstrumentCatalog.entry(project.tracks[harmony].studioSound), entry.family == .guitar,
+              // 73: a distorted guitar plays power chords and chugs (`DistortedGuitar`), not a clean comping.
+              !DistortedGuitar.sounds.contains(entry.id) else { return [] }
         let pool = library.cells.indices.filter { library.cells[$0].style == style }
         guard !pool.isEmpty else { return [] }
         let harmonyID = project.tracks[harmony].id
@@ -158,6 +162,11 @@ public enum GuitarPhrases {
         let range = entry.comfortable ?? entry.range
         let next = library.next
         var played: [Played] = []
+        // 74 · The players the last songs' guitar had ("gs:rock:3" → 3, of this style) sit this one out where another fits.
+        let avoidPlayers = Set(recentPlayers.suffix(2).compactMap { entry -> Int? in
+            let parts = entry.split(separator: ":")
+            return parts.count == 3 && parts[1] == Substring(style) ? Int(parts[2]) : nil
+        })
         project.removeUnusedPatterns()
         for (number, section) in sections.enumerated() {
             guard project.patterns.count < 128 else { break }
@@ -165,7 +174,7 @@ public enum GuitarPhrases {
             guard !chords.isEmpty else { continue }
             let picked = (section.backing?.texture).map { $0 == .arpeggio || $0 == .broken } ?? false
             let dice = FeelDice(base: seed ^ (UInt64(number + 1) &* 0x9e37_79b9_7f4a_7c15))
-            let player = choosePlayer(chords, pool: pool, library: library, bpm: project.bpm, dice: dice)
+            let player = choosePlayer(chords, pool: pool, library: library, bpm: project.bpm, dice: dice, avoid: avoidPlayers)
             let cells = pool.filter { library.cells[$0].player == player }
             var notes: [(note: NoteEvent, string: Int)] = []
             var used: [Int] = []
@@ -188,7 +197,9 @@ public enum GuitarPhrases {
             }
             let events = finish(notes, length: section.length)
             guard !events.isEmpty else { continue }
-            BeatMachine.place(Pattern(length: section.length, notes: events), on: track, section: section, in: &project)
+            var comping = Pattern(length: section.length, notes: events)
+            comping.template = "\(templatePrefix)\(style):\(player)"  // 74: which player played, for the next song's memory
+            BeatMachine.place(comping, on: track, section: section, in: &project)
             try? BackingEditor.update([section.id], in: &project) { backing in
                 if !(backing.restingTracks ?? []).contains(harmonyID) { backing.restingTracks = (backing.restingTracks ?? []) + [harmonyID] }
             }
@@ -223,7 +234,7 @@ public enum GuitarPhrases {
 
     /// The player of the style whose cells fit the part's chords best (tempo near the song's), with the
     /// seed choosing among close ones.
-    static func choosePlayer(_ chords: [ChordEvent], pool: [Int], library: Library, bpm: Double, dice: FeelDice) -> Int {
+    static func choosePlayer(_ chords: [ChordEvent], pool: [Int], library: Library, bpm: Double, dice: FeelDice, avoid: Set<Int> = []) -> Int {
         let players = Set(pool.map { library.cells[$0].player }).sorted()
         var scores: [(player: Int, score: Double)] = []
         for player in players {
@@ -233,7 +244,7 @@ public enum GuitarPhrases {
                 score += cells.map { match(library.cells[$0], event.chord) }.max() ?? 0
             }
             let tempo = cells.map { abs(log(Double(library.cells[$0].tempo) / max(40, bpm))) }.min() ?? 1
-            scores.append((player, score / Double(chords.count) - tempo + dice.unit(tick: player, pitch: 0, salt: 11) * 0.6))
+            scores.append((player, score / Double(chords.count) - tempo + dice.unit(tick: player, pitch: 0, salt: 11) * 0.6 - (avoid.contains(player) ? 1.5 : 0)))
         }
         return scores.max { $0.score < $1.score || ($0.score == $1.score && $0.player > $1.player) }?.player ?? players[0]
     }

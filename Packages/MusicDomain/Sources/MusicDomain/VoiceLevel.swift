@@ -75,13 +75,15 @@ public enum VoiceLevel {
     static let recordings: [String: Double] = [
         // Quiet: the bottom of the flute, the reeds, the slow bows of the violins, the steel guitar.
         "clarinet": 9, "violins": 9, "steel-guitar": 8, "concert-flute": 7.5, "harmonica": 7.5, "organ-church": 5.5, "strings-pizz": 5.5,
-        "timpani": 5.5, "ocarina": 5, "trumpet": 5, "sax-alto": 4.5, "upright-arco": 4.5, "electric-overdrive": 3, "folk-harp": 2.5,
+        "timpani": 5.5, "ocarina": 5, "trumpet": 5, "sax-alto": 4.5, "upright-arco": 4.5, "electric-overdrive": 1.5, "folk-harp": 2.5,
         "brass-section": 2, "sax-baritone": 2, "sax-tenor": 2, "tuba": 2, "violas": 2, "violin-solo": 2, "bassoon": 1.5, "oboe": 1.5,
         "tubular-bells": 1.5, "upright-piano": 1.5, "upright-pizz": 1.5,
         // Loud: the bright plucked and struck instruments, the grand pianos, the double bass's boom.
         "bass-vintage": -1.5, "concert-marimba": -1.5, "electric-clean": -1.5, "piccolo": -1.5, "strings-tremolo": -1.5, "xylophone": -1.5,
         "hang": -2, "kalimba": -2, "ukulele": -2, "cello-solo": -2, "banjo": -2.5, "hand-chimes": -2.5, "harpsichord": -2.5, "strings-spiccato": -3,
         "trumpet-staccato": -3, "honky-tonk": -3.5, "violin-solo-pizz": -3.5, "grand-steinway": -4, "nylon-guitar-v2": -4.5, "piano-v2": -4.5,
+        // 80: the overdrive's new bank plays 1.5 LU over the old one; the recorded power chords about 4.5 LU over three notes of it.
+        "electric-power-open": -1.5, "electric-crunch-open": -1.5,
         "electric-muted": -5, "strumstick": -5, "mbira": -5.5, "contrabass": -6, "balafon": -8,
     ]
 
@@ -90,7 +92,7 @@ public enum VoiceLevel {
     /// slow bows, the spiccato's short strokes (measured on the drill chords).
     static let recordingsOnChords: [String: Double] = [
         "folk-harp": 9, "steel-guitar": 9, "upright-piano": 9, "strings-ensemble": 8.5, "strings-spiccato": 5, "electric-clean": 0,
-        "electric-overdrive": 0, "kalimba": -1.5, "organ-drawbar": -1.5, "accordion": -2, "grand-steinway": -3, "nylon-guitar-v2": -3,
+        "electric-overdrive": -1.5, "kalimba": -1.5, "organ-drawbar": -1.5, "accordion": -2, "grand-steinway": -3, "nylon-guitar-v2": -3,
         "piano-v2": -3, "electric-muted": -5.5,
     ]
 

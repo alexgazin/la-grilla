@@ -502,7 +502,10 @@
   "worstErrorDB": -36.0,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 0.858
+  "timeScale": 0.858,
+  "retuned": {
+   "recipeSha256": "c9b3d3c7e56e86a9dc9e3185836a47682b70f191743b9372fbcee08e1f609c64"
+  }
  },
  "zones": [
   {
@@ -514,11 +517,12 @@
    "frames": 38629,
    "loopStart": 17224,
    "loopEnd": 38629,
-   "tuneCents": 0.0,
-   "gainDB": 0.0,
+   "tuneCents": 8.0,
+   "gainDB": 12.0,
    "source": "Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_C1_rr1.wav",
    "sourceSha256": "daad4df8c2cd9444a6ff04269149ea92dace2326c481cc6a07da67d7a2e5e76d",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 36,
@@ -529,11 +533,12 @@
    "frames": 45891,
    "loopStart": 25836,
    "loopEnd": 45891,
-   "tuneCents": 0.0,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_C1.wav",
    "sourceSha256": "655578ef565eb845785935baca41600ca620f19dae8ba0c102ef53d4128febd4",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 39,
@@ -545,7 +550,7 @@
    "loopStart": 21912,
    "loopEnd": 37781,
    "tuneCents": 0.0,
-   "gainDB": 0.0,
+   "gainDB": 6.0,
    "source": "Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_D#1_rr1.wav",
    "sourceSha256": "f92037a1ad643c330b22257484e591a3712532e577ce10d0eb9dda2b45a63d41",
    "collection": "vcsl"
@@ -559,11 +564,12 @@
    "frames": 47607,
    "loopStart": 31400,
    "loopEnd": 47607,
-   "tuneCents": 0.0,
+   "tuneCents": -5.0,
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_D#1.wav",
    "sourceSha256": "7ce6ac35c8f951d36a1ebe66043f5a3e1ae3ca6bb3c45c1e74d1a3f64834fa5c",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 42,
@@ -575,7 +581,7 @@
    "loopStart": 26756,
    "loopEnd": 40537,
    "tuneCents": 0.0,
-   "gainDB": 0.0,
+   "gainDB": 12.0,
    "source": "Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_F#1_rr1.wav",
    "sourceSha256": "0a85d53636f262c91730a808ef2c38ae0a8d2bd9fe1b39795526a77e062de29e",
    "collection": "vcsl"
@@ -694,11 +700,12 @@
    "frames": 39795,
    "loopStart": 20740,
    "loopEnd": 39795,
-   "tuneCents": 0.0,
+   "tuneCents": -5.0,
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_F#2_rr1.wav",
    "sourceSha256": "3afa6caad64d5ef3c527b8bc4c22b7a0c55bc5dfaa6701c8b2b98c53de5876ae",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 54,
@@ -709,11 +716,12 @@
    "frames": 47475,
    "loopStart": 20048,
    "loopEnd": 47475,
-   "tuneCents": 0.0,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_F#2.wav",
    "sourceSha256": "0fccf2e5ad86e2ef4ea2475a69fdb4d6c2687e69f83a15d06cbae03e34ac5eee",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 57,
@@ -724,11 +732,12 @@
    "frames": 40007,
    "loopStart": 19288,
    "loopEnd": 40007,
-   "tuneCents": 0.0,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_A2_rr1.wav",
    "sourceSha256": "c39ec6c7e26dee6a3661e54a96c4a2a04bce08130864244458a7db1b627b3c93",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 57,
@@ -874,11 +883,12 @@
    "frames": 36933,
    "loopStart": 18232,
    "loopEnd": 36933,
-   "tuneCents": 0.0,
+   "tuneCents": 4.0,
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_C4_rr1.wav",
    "sourceSha256": "14f3a97253046b883e9689d9fb5420b9eb69e7b65564e2396b5098f245b0cd10",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 72,
@@ -1024,11 +1034,12 @@
    "frames": 37039,
    "loopStart": 15440,
    "loopEnd": 37039,
-   "tuneCents": 0.0,
+   "tuneCents": 8.0,
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_D#5_rr1.wav",
    "sourceSha256": "ce6f6f9e7bfde82ce2feaa5fc3f76137b917934f54835fb43e2ca4fd62bde9c9",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 87,
@@ -1054,11 +1065,12 @@
    "frames": 38841,
    "loopStart": 15832,
    "loopEnd": 38841,
-   "tuneCents": 0.0,
+   "tuneCents": 4.0,
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_F#5_rr1.wav",
    "sourceSha256": "7dc91dd5dfec81db6e17bea27ef6da160fe46b250353e96754157fcb7bc805b0",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 90,
@@ -1129,11 +1141,12 @@
    "frames": 45495,
    "loopStart": 20476,
    "loopEnd": 45495,
-   "tuneCents": 0.0,
+   "tuneCents": 5.0,
    "gainDB": 0.0,
    "source": "Aerophones/Edge-blown Aerophones/Pipe Organ/Loud/Rode_Man3Open_C6.wav",
    "sourceSha256": "fcb7ed9e78012eab036f89dfd9529852ba11193afa2f224fd4536fe427f8292b",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   }
  ]
 }

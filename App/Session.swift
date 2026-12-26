@@ -20,7 +20,7 @@ import Observation
     var quantize: Quantize = .sixteenth; var overdub = true; var countIn = true
     /// I06/I07: how far recorded hits move to the grid (1 = fully) and swing (0.5 = straight).
     var quantizeStrength = 1.0; var swing = 0.5
-    var recording = false; var armed = false; var armClock: UInt64 = 0
+    var recording = false{didSet{keepScreenOn()}}; var armed = false{didSet{keepScreenOn()}}; var armClock: UInt64 = 0
     var passClock: UInt64 = 0; var replaceNextPass = false
     struct RawHit {let tick: Int;let sampleFrame: UInt64;let event: DrumEvent}
     var rawHits: [RawHit] = []
@@ -31,7 +31,7 @@ import Observation
     var padVelocityFromTouch=false
     /// I01/I02: measured click-to-tap offset per output route (ms), applied to recorded hits only.
     var routeLatency:[String:Double]=(UserDefaults.standard.dictionary(forKey:"studio.routeLatency") as? [String:Double]) ?? [:]
-    var currentRouteKey:String{AVAudioSession.sharedInstance().currentRoute.outputs.first.map{$0.portType.rawValue} ?? "unknown"}
+    var currentRouteKey:String{_ = audio.routeVersion;return AVAudioSession.sharedInstance().currentRoute.outputs.first.map{$0.portType.rawValue} ?? "unknown"}
     func saveRouteLatency(_ milliseconds:Double?){
         routeLatency[currentRouteKey]=milliseconds
         UserDefaults.standard.set(routeLatency,forKey:"studio.routeLatency")
@@ -77,15 +77,34 @@ import Observation
     @ObservationIgnored private var previewingNewTrack = false
     @ObservationIgnored private var draftEndTick: Int?
     @ObservationIgnored private var draftTailStart: UInt64?
-    var harmonyPreview=false;private var previewPosition=0;private var previewPlaying=false
+    var harmonyPreview=false{didSet{keepScreenOn()}};private var previewPosition=0;private var previewPlaying=false
+    /// 84 · Where the last long preview stopped, in its own song: «Listen» goes on from there instead of playing the intro again.
+    var previewPlace=0
+    /// 84 · A preview of eight bars or more, or one that ends by itself, is listened to like a song: it goes on when the app is left, once
+    /// to its end, and the lock screen shows it.
+    private struct LongPreview{let song:Project;let range:Range<Int>;let base:SampleLibrary}
+    @ObservationIgnored private var longPreview:LongPreview?
+    @ObservationIgnored private var previewTick=0.0
+    /// 84 · The preview was moved, so the open song that played before it goes back to its place when it ends.
+    @ObservationIgnored private var previewMoved=false
+    @ObservationIgnored private var remoteForPreview=false
     /// 63 · Bumped by every preview start and stop: a catalog bank that finishes loading resubmits only its own preview.
     @ObservationIgnored var previewInstrumentToken = 0
     var noteTrackID:UUID?{didSet{if noteTrackID != oldValue{noteClipID=nil}}}
     var noteClipID:UUID?;var drumClipID:UUID?
     var importing=false
     private var backgrounded=false
-    private var microphoneOwner:UUID?
+    private var microphoneOwner:UUID?{didSet{keepScreenOn()}}
     @ObservationIgnored private var stopMicrophone:(()->Void)?
+    /// 84 · The take that holds the microphone goes on when the app is left (`beginMicrophone(goesOn:)`).
+    @ObservationIgnored private var microphoneGoesOn=false
+    /// 84 · The open Tape plays on its own engine and decides itself what goes on when the app is left (true) and when it is back
+    /// (false); the studio leaves the shared audio session alone meanwhile. Nil without a Tape.
+    @ObservationIgnored var tapeAway:((Bool)->Void)?
+    /// 84 · What the lock screen shows of the open Tape, and its Play and Stop (every tape together).
+    struct TapeCard:Equatable{var title:String;var playing:Bool}
+    @ObservationIgnored var tapeToggle:(()->Void)?
+    @ObservationIgnored var tapeCard:TapeCard?{didSet{if tapeCard != oldValue{if tapeCard==nil{remoteActive=false;remote.clear()}else{updateNowPlaying()}}}}
     @ObservationIgnored private var remoteStarting=false
     private var remoteActive=false
     @ObservationIgnored private lazy var remote=NowPlayingController{ [weak self] action in self?.remoteCommand(action) }
@@ -118,13 +137,15 @@ import Observation
     var pendingSongFile:URL?
     /// 61 · J: a room link (`lagrilla://room#…`) waiting for the room screen.
     var pendingRoomLink:URL?
-    enum Sheet: String, Identifiable {case projects, newProject, trackBuilder, export, settings, gettingStarted, bass, sections, notes, harmony, assistant, voice, perform, midiDevices, palettes, history, versions, trash, commands, variations, comp, chordImport, melodyIdeas, lyrics, master, mood, doctor, earTraining, whatsNew, coNotes, vj, help, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, automation, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scalePicker, restyle, melodyWriter, phraseBacking, partVariants, continueIdea, rhythmTrainer, teacher, bandSheet, barEdit, lyricsForm, explainSong, mixWords, publishText, studioMix, soundPacks, wholeSong, loops
+    enum Sheet: String, Identifiable {case projects, newProject, trackBuilder, export, settings, gettingStarted, bass, sections, notes, harmony, assistant, voice, perform, midiDevices, palettes, history, versions, trash, commands, variations, comp, chordImport, melodyIdeas, lyrics, master, mood, doctor, earTraining, whatsNew, coNotes, vj, help, grooves, practicePlayer, beatMachine, tuner, markers, dynamics, automation, course, audioTracks, plugins, arpeggiator, backing, aiComposer, scalePicker, restyle, melodyWriter, phraseBacking, partVariants, continueIdea, rhythmTrainer, teacher, bandSheet, barEdit, lyricsForm, explainSong, mixWords, publishText, studioMix, soundPacks, wholeSong, loops, drumTouch
         // 61 · Stems, karaoke and chords from a stem (groups T, P), the room nearby and its panel (group J).
         case stems, stemMix, karaoke, stemNotes, room, roomPanel
         // 70 · The studio version (ACE-Step 1.5 through the La Grilla server).
         case studioTake
         // 69 · Backing mode: the musician plays live over the song (BackingModeView).
         case backingMode
+        // 71 · «Лента»: the four-head tape loop (TapeLooperView).
+        case tapeLooper
         var id: String { rawValue }}
     private static var qaProjectStoreID:UUID? {
         let arguments=ProcessInfo.processInfo.arguments
@@ -177,7 +198,7 @@ import Observation
     func adoptGeneratedSketchLoop(bars:Int){
         guard (1...64).contains(bars),!recording,!armed else{return}
         UserDefaults.standard.set(["bars":bars,"enabled":true],forKey:generatedLoopKey(project.id))
-        setLoop(bars:bars,enabled:true)
+        setLoop(bars:bars,enabled:true,byHand:false)
     }
     private func copyGeneratedLoopPreference(from source:UUID,to copy:UUID){
         if let value=UserDefaults.standard.dictionary(forKey:generatedLoopKey(source)){UserDefaults.standard.set(value,forKey:generatedLoopKey(copy))}
@@ -207,7 +228,7 @@ import Observation
         // 59: before a pack's files are deleted, the open song moves to its core banks.
         InstrumentLibrary.shared.beforeRemovingPack={ [weak self] packID in await self?.movePackToCore(packID) }
         // 60: the vocal studio's A/B swaps tuned takes and harmonies in or out of live playback.
-        TuneRenderQueue.shared.onRevision={ [weak self] in self?.sync() }
+        TuneRenderQueue.shared.onRevision={ [weak self] in self?.soundsChanged() }
     }
     func runtimeTrace(_ event:String){
         guard runtimeTraceEnabled else{return}
@@ -217,7 +238,7 @@ import Observation
         if runtimeTraceEvents.count>96{runtimeTraceEvents.removeFirst(runtimeTraceEvents.count-96)}
     }
     private var runtimeTraceCurrentState:String{
-        "ready=\(ready) backgrounded=\(backgrounded) project=\(project.id) revision=\(project.revision) preview=\(harmonyPreview) loopBars=\(loopBars) loopEnabled=\(loop) loopRangeStart=\(loopRange.lowerBound) loopRangeEnd=\(loopRange.upperBound) loopRangeCount=\(loopRange.count) outputPeak=\(audio.meters[masterBus]) padAccepted=\(acceptedPadHits) padUIWaitMs=\(lastPadDispatchMilliseconds) recordedHits=\(drumPass?.events.count ?? 0) saveError=\(saveError ?? "none") | \(audio.runtimeTraceState)"
+        "ready=\(ready) backgrounded=\(backgrounded) project=\(project.id) revision=\(project.revision) preview=\(harmonyPreview) loopBars=\(loopBars) loopEnabled=\(loop) loopRangeStart=\(loopRange.lowerBound) loopRangeEnd=\(loopRange.upperBound) loopRangeCount=\(loopRange.count) outputPeak=\(audio.meters[masterBus]) padAccepted=\(acceptedPadHits) padUIWaitMs=\(lastPadDispatchMilliseconds) recordedHits=\(drumPass?.events.count ?? 0) masterLift=\(project.mastering.map{String(format:"%.1f",$0.gainDB)} ?? "none") saveError=\(saveError ?? "none") | \(audio.runtimeTraceState)"
     }
     var runtimeTraceReport:String{
         guard runtimeTraceEnabled else{return ""}
@@ -259,6 +280,8 @@ import Observation
                     }catch{markLibraryFailure(entry.id,error:error.localizedDescription)}
                 }
                 if entries.isEmpty {
+                    // 84: the example that a first launch leaves in the library plays recorded instruments, as every other new song.
+                    if Build59Launch.current.genreInstruments{project=Self.begun(project,genre:.pop,levels:.example)}
                     savedRevision=try await store.save(project);await refreshLibraryEntry(project.id,validated:true)
                 }
             } catch {message=error.localizedDescription;runtimeTrace("bootstrap.failure \(error.localizedDescription)")}
@@ -312,28 +335,42 @@ import Observation
         if project.midi != value{let configured=value;edit{$0.midi=configured}}
         syncMIDI()
     }
-    func ownsMicrophone(_ owner:UUID)->Bool{microphoneOwner==owner && !backgrounded}
+    func ownsMicrophone(_ owner:UUID)->Bool{microphoneOwner==owner && (!backgrounded || microphoneGoesOn)}
     /// 60 · G: someone holds the microphone (hands-free's listen-only input waits for it to be free).
     var microphoneInUse:Bool{microphoneOwner != nil}
-    func beginMicrophone(stop:@escaping()->Void)->UUID? {
+    /// `goesOn` (84): a recording the musician started goes on behind another app or a locked screen, like the song under it. What only
+    /// listens (tuner, dictation, humming, hands-free) stops when the app is left, as before.
+    func beginMicrophone(goesOn:Bool=false,stop:@escaping()->Void)->UUID? {
         guard !backgrounded else{return nil}
         stopMicrophone?()
-        let owner=UUID();microphoneOwner=owner;stopMicrophone=stop;return owner
+        let owner=UUID();microphoneGoesOn=goesOn;microphoneOwner=owner;stopMicrophone=stop;return owner
     }
     func endMicrophone(_ owner:UUID){
         guard microphoneOwner==owner else{return}
-        microphoneOwner=nil;stopMicrophone=nil
+        microphoneOwner=nil;stopMicrophone=nil;microphoneGoesOn=false
         if !backgrounded,UIApplication.shared.applicationState == .active{syncMIDI()}
         else{suspendIdleAudio()}
     }
     @ObservationIgnored private var takeSavedOnLeave=false
     func sceneChanged(_ phase:ScenePhase){
         runtimeTrace("scene.\(phase).before");defer{runtimeTrace("scene.\(phase).after")}
-        if phase == .active{backgrounded=false;if ready{_ = ensureAudio();syncMIDI()};if takeSavedOnLeave{takeSavedOnLeave=false;showToast("Your take was kept when the app went to the background")};return}
-        // U66: leaving the app mid-recording keeps the take as it is.
+        if phase == .active{backgrounded=false;if let tapeAway{tapeAway(false)}else if ready{_ = ensureAudio();syncMIDI()};if takeSavedOnLeave{takeSavedOnLeave=false;showToast("Your take was kept when the app went to the background")};return}
+        // 79 · Control Center, the notification shade, a Face ID prompt or the app-switcher peek only make the scene inactive: the song
+        // and a running take go on; only the work is saved. Leaving the app for real (background) keeps the take as it is (U66).
+        if phase != .background{Task{await save()};return}
+        // 84 · What goes on, as the song does: a long preview, a recording over the song, a sounding Tape.
+        BackgroundTime.appWasLeft()
         if recording{takeSavedOnLeave=true}
         finishTake();Task{await save()}
-        if phase == .background{backgrounded=true;stopMicrophone?();microphoneOwner=nil;stopMicrophone=nil;if harmonyPreview{endHarmonyPreview()};suspendIdleAudio();backupInBackground()}
+        backgrounded=true
+        if !microphoneGoesOn{stopMicrophone?();microphoneOwner=nil;stopMicrophone=nil}
+        if harmonyPreview{if longPreview==nil{endHarmonyPreview()}else{playPreviewOnce()}}
+        tapeAway?(true)
+        suspendIdleAudio();backupInBackground()
+    }
+    /// 84 · Nobody touches the screen while they listen to a draft or record: it must not lock by itself and cut them off.
+    private func keepScreenOn(){
+        ScreenAwake.hold(.preview,harmonyPreview);ScreenAwake.hold(.take,recording || armed);ScreenAwake.hold(.microphone,microphoneOwner != nil)
     }
     // MARK: I77 · automatic backup to a Files folder
     var backupFolderName:String?=UserDefaults.standard.string(forKey:"backup.folderName")
@@ -392,11 +429,19 @@ import Observation
         }catch{if force{message=error.localizedDescription}}
     }
     private func suspendIdleAudio(){
-        guard backgrounded,!audio.playing,!performance.stopping else{return}
+        guard backgrounded,!audio.playing,!performance.stopping,microphoneOwner==nil,tapeAway==nil else{return}
         midi.suspend();audio.reset();try? AVAudioSession.sharedInstance().setActive(false,options:.notifyOthersOnDeactivation)
     }
     private func updateNowPlaying(){
-        guard !harmonyPreview else{return}
+        if harmonyPreview{
+            // 84: a long preview goes on when the app is left, so the lock screen shows it and can stop it.
+            guard let shown=longPreview,audio.playing else{return}
+            if !remoteActive{remoteActive=true;remoteForPreview=true}
+            let song=shown.song,part=SectionNavigation.index(at:Int(audio.tick),in:song.sections).map{song.sections[$0].name}
+            remote.update(title:song.name,seconds:audio.tick/Double(ppq)*60/song.bpm,duration:Double(song.length)/Double(ppq)*60/song.bpm,playing:true,section:part)
+            return
+        }
+        if let tapeCard{remoteActive=true;remote.update(title:tapeCard.title,seconds:0,duration:0,playing:tapeCard.playing);return}
         if audio.playing{remoteActive=true}
         guard remoteActive else{return}
         let source=displayProject,seconds=performance.contextActive ? performance.seconds:audio.tick/Double(ppq)*60/source.bpm
@@ -405,6 +450,41 @@ import Observation
         remote.update(title:source.name,seconds:seconds,duration:Double(source.length)/Double(ppq)*60/source.bpm,playing:audio.playing,section:part)
     }
     private func remoteCommand(_ action:StudioRemoteAction){
+        // 84: in a preview the lock screen and the headphones' button stop it (it used to fall silent while its button still said Stop)
+        // and skip by the parts of the song that is heard.
+        if harmonyPreview{
+            switch action{
+            case .play:break
+            case .pause,.toggle,.stop:stopPreview()
+            case .nextSection,.previousSection:
+                if let shown=longPreview,let now=SectionNavigation.index(at:Int(audio.tick),in:shown.song.sections){
+                    let parts=shown.song.sections,next=now+(action == .nextSection ? 1:-1)
+                    if parts.indices.contains(next),shown.range.contains(parts[next].start){jumpPreview(to:parts[next].start)}
+                }
+            case .position(let seconds):
+                if let shown=longPreview{
+                    let tick=Int(seconds*shown.song.bpm/60*Double(ppq))
+                    remote.moved=true;jumpPreview(to:max(shown.range.lowerBound,min(shown.range.upperBound-1,tick)))
+                }
+            }
+            updateNowPlaying();suspendIdleAudio();return
+        }
+        // 84: the open Tape has its own card, and Play and Pause on it are the Tape's.
+        if tapeCard != nil{
+            switch action{
+            case .play:if tapeCard?.playing==false{tapeToggle?()}
+            case .pause,.stop:if tapeCard?.playing==true{tapeToggle?()}
+            case .toggle:tapeToggle?()
+            case .nextSection,.previousSection,.position:break
+            }
+            updateNowPlaying();return
+        }
+        // 84: a take goes on behind the lock screen. Pause ends it there, with the song, and what was recorded is kept; nothing moves the
+        // song under a running take.
+        if microphoneGoesOn,microphoneOwner != nil,action != .stop{
+            if action == .pause || action == .toggle{stopMicrophone?();if audio.playing{togglePlay()}}
+            updateNowPlaying();suspendIdleAudio();return
+        }
         switch action {
         case .play:if !audio.playing{remoteStarting=true;togglePlay();remoteStarting=false}
         case .pause:if audio.playing{togglePlay()}
@@ -412,9 +492,19 @@ import Observation
         case .stop:interrupt();remote.clear();remoteActive=false
         case .nextSection:skipSection(1)
         case .previousSection:skipSection(-1)
+        case .position(let seconds):
+            guard !performance.contextActive,!recording,!armed else{break}
+            remote.moved=true
+            // A paused song has let go of the sound engine: only its place moves, and Play starts there.
+            let tick=max(0,min(max(0,project.length-1),Int(seconds*project.bpm/60*Double(ppq))))
+            if audio.isPrepared{seek(to:tick)}else{if partLoop != nil,tick>=loopRange.upperBound{releaseLoop()};audio.seek(tick)}
         }
         updateNowPlaying();suspendIdleAudio()
     }
+    /// 84 · A sound of the open song changed without an edit: an instrument finished decoding, its pack arrived, a tuned take was rendered.
+    /// The song goes to the engine again, but not over a running Listen: that one used to stop by itself in the middle. When it ends,
+    /// `endHarmonyPreview` hands the song over with the new sound.
+    func soundsChanged() { if !harmonyPreview { sync() } }
     func sync() {
         if performance.contextActive{if let p=performance.runtimeProject{audio.mix(p)};syncMIDI();return}
         restorePreviewTransport()
@@ -467,6 +557,13 @@ import Observation
         if performance.contextActive{do{try performance.editMix(change)}catch{message=error.localizedDescription};return}
         do { try withHistoryTransaction{h,p in try h.applyMix(&p, coalescing: mixerGesture, change)}; mixerGesture = true; sync(); scheduleSave() }
         catch { message = error.localizedDescription }
+    }
+    /// 84 · A change the app makes by itself (`autoMaster`). `joining`: it belongs to the last edit, and one Undo takes both back.
+    /// When it cannot be made, nothing is said: nobody asked for it.
+    func automaticEdit(joining:Bool,_ change:(inout Project)throws->Void){
+        guard !performance.contextActive,!recording,!armed else{return}
+        mixerGesture=false
+        do{try withHistoryTransaction{h,p in try h.apply(&p,coalescing:joining,change)};sync();scheduleSave()}catch{}
     }
     func coalescedMusicEdit(_ change:(inout Project)throws->Void){
         guard !performance.contextActive else{message="Return to editing before changing the source project.";return}
@@ -540,7 +637,20 @@ import Observation
         tab=0
         tour=DemoTour()
     }
-    func showToast(_ text:String){toast=text;Task{@MainActor in try? await Task.sleep(for:.seconds(1.2));if toast==text{toast=nil}}}
+    @ObservationIgnored private var toastEnd:Task<Void,Never>?
+    /// 84 · A toast stays as long as it takes to read. It was 1.2 s for every text: "Master ready" went away while the sheet
+    /// was still closing over it, and a whole sentence was gone before it could be read. The same words again start anew.
+    func showToast(_ text:String,atLeast seconds:Double=0){
+        toast=text;toastEnd?.cancel()
+        let words=NSLocalizedString(text,comment:"")
+        AccessibilityNotification.Announcement(words).post()
+        let stay=Luz.stay(max(seconds,min(4.5,1.4+Double(words.count)/20)))
+        toastEnd=Task{@MainActor [weak self] in
+            try? await Task.sleep(for:.seconds(stay))
+            guard !Task.isCancelled,let self else{return}
+            toast=nil
+        }
+    }
     /// Undo or redo from a gesture; true when something changed.
     func gestureUndo(_ forward:Bool)->Bool {
         guard !recording,!armed,!performance.contextActive,forward ? history.canRedo:history.canUndo else{return false}
@@ -698,6 +808,7 @@ import Observation
         case .bass: presentEditor(.bass)
         case .perform: sheet = .perform
         case .backingMode: finishTake();sheet = .backingMode
+        case .tapeLooper: openTapeLooper()
         case .settings: presentEditor(.settings)
         case .projects: sheet = .projects
         case .newProject: sheet = .newProject
@@ -755,6 +866,8 @@ import Observation
         // 58: the studio mix sheet, and the Backing sheet whose feel row sits under Version.
         case .studioMix: openStudioMix()
         case .backingFeel: openBacking()
+        // 85: ghost notes, swing and the snare's place.
+        case .drumTouch: presentEditor(.drumTouch)
         case .transitions:
             let before=project.revision
             edit{try TransitionAdvisor.addAll(in:&$0)}
@@ -870,12 +983,26 @@ import Observation
             }
         }
     }
+    /// 84: how often Play or Stop was asked for. What starts the song by itself after a wait looks whether a person was there first.
+    @ObservationIgnored private(set) var playTouches=0
     func togglePlay() {
         runtimeTrace("togglePlay.before");defer{runtimeTrace("togglePlay.after")}
+        playTouches &+= 1
         if performance.contextActive{if performance.playing || performance.starting{Task{await performance.stop();pollPerformance()}}else if performance.replaying,let take=performance.replayTake{replayPerformance(take)}else{startPerformance(record:false)};return}
+        // 84: Play (or a spoken "stop") while a draft is heard ends it as its own Stop does; it used to fall silent and count as playing.
+        // Slow practice keeps going: its Play and Stop are these.
+        if harmonyPreview,!practicing{let heard=audio.playing;stopPreview();if heard{Luz.Haptics.transportStop();return}}
         // 61 · J: in a room Play and Stop are requests to the host (shared transport).
         if !recording,!armed,roomObserver?.roomTransport(play:!audio.playing)==true{return}
         if audio.playing {finishTake();audio.stop();commitAutomation();Luz.Haptics.transportStop()}else if ensureAudio(){if audio.tick>=Double(loopRange.upperBound){audio.seek(loopRange.lowerBound)};audio.play();Luz.Haptics.transportStart()}
+    }
+    /// 77 · The scrubber: moves the playhead to `tick` while playing or stopped (a stopped song stays where it was put).
+    func seek(to tick:Int){
+        guard !performance.contextActive,!recording,!armed,audio.isPrepared || ensureAudio() else{return}
+        let target=max(0,min(max(0,project.length-1),tick))
+        // 84: put past a part's loop, the song plays on from there; it used to jump back to the loop at the next bar.
+        if partLoop != nil,target>=loopRange.upperBound{releaseLoop()}
+        audio.seek(target)
     }
     func rewind() {if performance.contextActive{Task{await leavePerformance();rewind()};return};finishTake();audio.stop();audio.seek(loopRange.lowerBound)}
     /// U16 · Set when recording would start on a late route; the studio asks first.
@@ -908,6 +1035,12 @@ import Observation
         passClock=armClock;replaceNextPass = !overdub;armed=true;sync();Luz.Haptics.transportStart()
     }
     func pollRecording() {
+        if harmonyPreview,audio.playing{
+            // 84: with nobody at the screen a looping preview plays to its end once, like a song.
+            if backgrounded,audio.tick+Double(ppq)<previewTick{stopPreview();updateNowPlaying();suspendIdleAudio();return}
+            // 84: brought back from its end while the last sound rang out, it has that sound again at the next end.
+            previewTick=audio.tick;draftTailStart=nil
+        }
         if let end = draftEndTick, harmonyPreview, !audio.playing, Int(audio.tick) == end {
             if draftTailStart == nil { draftTailStart = audio.clock }
             let start = draftTailStart ?? audio.clock
@@ -916,7 +1049,8 @@ import Observation
             // A tap on Stop or another section still ends the audition immediately.
             if elapsed >= 5 || (elapsed >= 2 && audio.meters[masterBus] < 0.0005) {
                 if runtimeTraceEnabled { runtimeTrace("draft.preview-finished end=\(end)") }
-                endHarmonyPreview()
+                // 84: with nobody at the screen the song that played before does not start by itself.
+                if backgrounded { stopPreview() } else { endHarmonyPreview() }
             }
         }
         flushRepeatHits()
@@ -926,7 +1060,8 @@ import Observation
         // A finite arrangement can stop itself without a transport tap. Keep
         // the final partial drum pass and release the recording/editing lock.
         if (recording || armed),!audio.playing{finishTake();if backgrounded{suspendIdleAudio()};return}
-        if backgrounded,!audio.playing{suspendIdleAudio();return}
+        // 84: the last sound of a draft rings out first (above).
+        if backgrounded,!audio.playing,draftTailStart==nil{suspendIdleAudio();return}
         if armed && audio.clock>=armClock { armed=false; recording=true }
         guard recording else { return }
         let frames = UInt64(Double(loopRange.count)/960*60/project.bpm*audio.sampleRate)
@@ -998,7 +1133,8 @@ import Observation
     /// I8: while recording, the first tap discards what was played in the current
     /// pass; with an empty pass it removes the previous committed pass. The loop
     /// and the recording keep going.
-    var canUndoPass:Bool{recording && (!(drumPass?.events.isEmpty ?? true) || drumDraft?.canUndoPass == true)}
+    /// 84: `rawHits` holds the hits of the pass that is not committed yet, as `drumPass` does, and it is observed: the button follows them.
+    var canUndoPass:Bool{recording && (!rawHits.isEmpty || drumDraft?.canUndoPass == true)}
     func undoPass() {
         guard recording,var draft=drumDraft else{return}
         drainPadRecordingInputs()
@@ -1073,13 +1209,22 @@ import Observation
     func previewHarmony(_ p:Project,section:MusicDomain.Section){
         previewAssistant(p,wholeSong:false,sectionID:section.id)
     }
-    func previewAssistant(_ candidate:Project,wholeSong:Bool,sectionID:UUID,rangeOverride:Range<Int>?=nil,loopOverride:Bool?=nil){
+    /// `place` (84): where a new listening starts (`previewPlace`), also while the open song plays; without it the preview starts at its
+    /// first bar, or at the playing song's.
+    func previewAssistant(_ candidate:Project,wholeSong:Bool,sectionID:UUID,rangeOverride:Range<Int>?=nil,loopOverride:Bool?=nil,from place:Int?=nil){
         guard !performance.contextActive else{message="Return to editing before changing the source project.";return}
         finishTake();guard ensureAudio()else{return}
         guard candidate.id==project.id,candidate.revision==project.revision,let section=candidate.sections.first(where:{$0.id==sectionID})else{message=AssistantError.stale.localizedDescription;return}
         if let rangeOverride{guard rangeOverride.lowerBound>=0,rangeOverride.upperBound<=candidate.length,!rangeOverride.isEmpty else{message=MusicError.invalidProject.localizedDescription;return}}
         do{try candidate.validate()}catch{message=error.localizedDescription;return}
-        auditionDraft(candidate, range:rangeOverride ?? (wholeSong ? 0..<candidate.length:section.start..<section.start+section.length), loop:loopOverride ?? true)
+        let range=rangeOverride ?? (wholeSong ? 0..<candidate.length:section.start..<section.start+section.length),new = !harmonyPreview
+        let loops=loopOverride ?? true
+        auditionDraft(candidate, range:range, loop:loops)
+        draftEndTick=loops ? nil:range.upperBound;draftTailStart=nil
+        if new,let place{
+            // A place at the very end would be over at once: from the start again.
+            jumpPreview(to:(range.lowerBound..<max(range.lowerBound+1,range.upperBound-ppq)).contains(place) ? place:range.lowerBound)
+        }
     }
     /// Plays a prepared draft; false (with `message` or `audio.error` set) when it cannot start.
     @discardableResult func previewNewTrack(_ draft: PreparedTrackDraft, range: Range<Int>? = nil) -> Bool {
@@ -1099,6 +1244,7 @@ import Observation
         let library = auditionLibrary(for: candidate, base: draft.samples)
         guard audio.audition(candidate, range: bounds, loop: loops, samples: library.samples, restart: true) else { return false }
         loadPreviewInstruments(library.missing, candidate: candidate, base: draft.samples, range: bounds, loop: loops)
+        listenLong(candidate, range: bounds, loops: loops, base: draft.samples)
         previewingNewTrack = true
         draftTailStart = nil
         draftEndTick = loops ? nil : bounds.upperBound
@@ -1114,10 +1260,31 @@ import Observation
         let library=auditionLibrary(for:candidate,base:audio.samples)
         audio.audition(candidate,range:range,loop:loop,samples:library.samples);syncMIDI()
         loadPreviewInstruments(library.missing,candidate:candidate,base:audio.samples,range:range,loop:loop)
+        listenLong(candidate,range:range,loops:loop,base:audio.samples)
+    }
+    private func listenLong(_ candidate:Project,range:Range<Int>,loops:Bool,base:SampleLibrary){
+        previewTick=audio.tick
+        longPreview = !loops || range.count>=8*barTicks ? LongPreview(song:candidate,range:range,base:base):nil
+    }
+    /// 84 · With nobody at the screen a draft that goes round plays to its end once, like a song, and its last sound rings out.
+    private func playPreviewOnce(){
+        guard harmonyPreview,draftEndTick==nil,audio.playing,let shown=longPreview else{return}
+        let library=auditionLibrary(for:shown.song,base:shown.base)
+        guard audio.audition(shown.song,range:shown.range,loop:false,samples:library.samples) else{return}
+        loadPreviewInstruments(library.missing,candidate:shown.song,base:shown.base,range:shown.range,loop:false)
+        draftEndTick=shown.range.upperBound;draftTailStart=nil
+    }
+    /// 84 · Moves a playing preview to `tick` of its song (the slider, a part's chip, the lock screen).
+    func jumpPreview(to tick:Int){
+        guard harmonyPreview else{return}
+        previewTick=Double(tick);previewPlace=tick;previewMoved=true;draftTailStart=nil;audio.restartAt(tick)
     }
     /// U67 · Plays four bars of any project (a template, style, beat or palette) while a card is
     /// held. Nothing is saved; `endHarmonyPreview()` returns the transport to where it was.
-    @discardableResult func holdPreview(_ candidate:Project,range:Range<Int>,samples:SampleLibrary?=nil)->Bool{
+    /// `long` (84): a whole song is being listened to, not a card held; it goes on when the app is left.
+    @discardableResult func holdPreview(_ candidate:Project,range:Range<Int>,samples:SampleLibrary?=nil,long:Bool=false)->Bool{
+        // 84: a preview may be the first to use a newer part of the format (a chain on a plain recorded track); refused, its button did nothing.
+        var candidate=candidate;candidate.normalizeSchema()
         guard !performance.contextActive,!recording,!armed else{return false}
         finishTake();guard ensureAudio()else{return false}
         guard !range.isEmpty,range.lowerBound>=0,range.upperBound<=candidate.length,(try? candidate.validate()) != nil else{return false}
@@ -1126,24 +1293,36 @@ import Observation
         let base=samples ?? audio.samples,library=auditionLibrary(for:candidate,base:base)
         guard audio.audition(candidate,range:range,loop:true,samples:library.samples,restart:true)else{restorePreviewTransport();return false}
         loadPreviewInstruments(library.missing,candidate:candidate,base:base,range:range,loop:true)
-        previewingNewTrack=candidate.id != project.id
+        previewingNewTrack=candidate.id != project.id;longPreview=nil
+        if long{listenLong(candidate,range:range,loops:true,base:base)}
         syncMIDI()
         return true
+    }
+    /// 84 · Stop under «Listen»: silence, also when the open song was playing before, and the place is kept for the next «Listen».
+    func stopPreview(){
+        guard harmonyPreview else{return}
+        previewPlaying=false;endHarmonyPreview()
     }
     func endHarmonyPreview(){
         practicing=false
         guard harmonyPreview else{return};restorePreviewTransport();sync()
     }
     private func restorePreviewTransport(){
-        guard harmonyPreview else{return};harmonyPreview=false
+        guard harmonyPreview else{return};harmonyPreview=false;leaveLongPreview()
         previewInstrumentToken &+= 1;InstrumentBankCache.shared.unpin(.audition)
         // Any normal source sync replaces an audition. A preview started from
-        // idle returns to its stopped position; a running song keeps its phase.
-        if previewingNewTrack && previewPlaying { audio.restartAt(previewPosition) }
+        // idle returns to its stopped position; a running song keeps its phase, unless the preview was moved (84).
+        if previewPlaying, previewingNewTrack || previewMoved { audio.restartAt(previewPosition) }
         else if !previewPlaying { audio.stop(); audio.seek(previewPosition) }
         previewingNewTrack = false
+        previewMoved = false
         draftEndTick = nil
         draftTailStart = nil
+    }
+    private func leaveLongPreview(){
+        if longPreview != nil{previewPlace=Int(previewTick)};longPreview=nil
+        // The lock screen showed only the preview: nothing of it stays there.
+        if remoteForPreview{remoteForPreview=false;remoteActive=false;remote.clear()}
     }
     private(set) var trackIdea = ""
     private(set) var trackDraftName = ""
@@ -1151,10 +1330,13 @@ import Observation
     private(set) var editingArrangementCopy = false
     /// 59 · The words the Claude composer opens with (the Assistant's new-song request); read once.
     var composerIdea = ""
+    /// 84 · The composer opens on the rules of this iPhone, without Claude (asked for that way); read once.
+    var composerOffline = false
     /// 59 · Opens the Claude composer, with the musician's words when there are some.
-    func openComposer(idea: String = "") {
+    func openComposer(idea: String = "", offline: Bool = false) {
         endHarmonyPreview()
-        composerIdea = String(idea.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300))
+        composerIdea = String(idea.trimmingCharacters(in: .whitespacesAndNewlines).prefix(MusicianWords.limit))   // 84: it was cut at 300
+        composerOffline = offline
         presentEditor(.aiComposer)
     }
     func openTrackBuilder(idea:String = "", name:String = "", suggestion: TrackBrief? = nil, asCopy: Bool = false) {
@@ -1212,7 +1394,9 @@ import Observation
     func addMelody(){finishTake();let count=project.tracks.count;edit{try $0.addMelody()};if project.tracks.count>count{noteTrackID=project.tracks.last?.id}}
     func duplicateMelody(_ id:UUID){finishTake();let count=project.tracks.count;edit{try $0.duplicateTrack(id)};if project.tracks.count>count{noteTrackID=project.tracks.last?.id}}
     func deleteMelody(_ id:UUID){finishTake();edit{try ProjectTrash.deleteTrack(id,in:&$0)};noteTrackID=project.tracks.first{$0.role == .melody}?.id}
-    func setLoop(bars: Int? = nil, enabled: Bool? = nil) {guard !recording && !armed else{message="Finish the take before changing the loop.";return};if let bars{loopBars=bars};if let enabled{loop=enabled};saveGeneratedLoopPreference();sync()}
+    /// 84 · Counts the loop set by hand, for the tip about it (`StudioMomentProbe`): the button, the ruler, a part's focus.
+    private(set) var loopTouched=0
+    func setLoop(bars: Int? = nil, enabled: Bool? = nil, byHand: Bool = true) {guard !recording && !armed else{message="Finish the take before changing the loop.";return};if byHand{loopTouched+=1};if let bars{loopBars=bars};if let enabled{loop=enabled};saveGeneratedLoopPreference();sync()}
     func select(_ section: MusicDomain.Section) {if performance.contextActive{performance.queueSection(section.id);return};guard !recording && !armed else{return}
         // 65: a loop on a whole part moves to the next part whole (it kept the old part's bar count).
         let following=focused && section.id != self.section.id
@@ -1437,45 +1621,81 @@ import Observation
     }
     /// 58: a new song starts with Settings › "Sound for new songs" (the studio mix and the feel,
     /// by `genre` when it is known). Older songs, remixes and lessons never pass through here.
-    @discardableResult func create(name: String,bpm: Double,root: Int,minor: Bool,bars: Int,template:ProjectTemplate = .empty,genre:BeatPreset.Genre?=nil) async -> Bool {
+    /// 84: `picked`: the key and the tempo the musician chose for it; the songs asked for next keep them.
+    @discardableResult func create(name: String,bpm: Double,root: Int,minor: Bool,bars: Int,template:ProjectTemplate = .empty,genre:BeatPreset.Genre?=nil,picked:AppMusic.Choices=[]) async -> Bool {
         do {
-            // U35: an empty name becomes "A minor · 92 · Tuesday".
-            let title=name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? ProjectNaming.suggest(keyRoot:root,minor:minor,bpm:bpm):name
-            var project = try ProjectTemplates.make(name:title,bpm:bpm,root:root,minor:minor,bars:bars,template:template)
-            // 59: recorded instruments by genre stay off under UI tests unless --sound-defaults=59.
-            var defaults=SoundDefaults.load();if !Build59Launch.current.genreInstruments{defaults.instruments=false}
-            defaults.apply(to:&project,genre:genre)
-            // 60: new songs are classic (D8) unless --players-defaults=60 (group R).
-            if Build60Launch.current.playersOnNewSongs{SessionPlayers.turnOn(in:&project)}
+            var project=try newSong(name:name,bpm:bpm,root:root,minor:minor,bars:bars,template:template,genre:genre)
+            // 84: a template's music is the app's own and is as loud as a song of the assistant's; an empty song remembers what was picked for it.
+            AppMusic.record(&project,given:picked)
+            if template != .empty{project=await SongLevels.begun(project,words:genre?.title ?? "",saved:project.revision)}
             return await saveNewProject(project)
         } catch { message=error.localizedDescription; return false }
+    }
+    private func newSong(name:String,bpm:Double,root:Int,minor:Bool,bars:Int,template:ProjectTemplate = .empty,genre:BeatPreset.Genre?)throws->Project {
+        // U35: an empty name becomes "A minor · 92 · Tuesday".
+        let title=name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? ProjectNaming.suggest(keyRoot:root,minor:minor,bpm:bpm):name
+        return Self.dressed(try ProjectTemplates.make(name:title,bpm:bpm,root:root,minor:minor,bars:bars,template:template),genre:genre)
     }
 
     /// 54 · Track in a minute: a new project in `genre` with beat, 808, chords, bass and melody as
     /// a verse and a chorus, applied as one undoable edit so "Another one" can swap it.
     var quickTrack:(genre:BeatPreset.Genre,seed:UInt32,projectID:UUID,revision:Int)?
+    /// The song before its quick track: "Another one" is written on it again.
+    @ObservationIgnored private var quickTrackBase:Project?
+    /// 84: the key the musician picked for it, if they did.
+    @ObservationIgnored private var quickTrackPicked:AppMusic.Choices=[]
     /// The card offering a clip and "Another one" shows while the track is as it was made.
     var quickTrackFresh:Bool{guard let quickTrack else{return false};return quickTrack.projectID==project.id && quickTrack.revision==project.revision}
-    @discardableResult func createQuickTrack(_ genre:BeatPreset.Genre,name:String,root:Int,minor:Bool,seed:UInt32=0) async -> Bool {
+    @discardableResult func createQuickTrack(_ genre:BeatPreset.Genre,name:String,root:Int,minor:Bool,seed:UInt32=0,picked:AppMusic.Choices=[]) async -> Bool {
         let title=name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? NSLocalizedString(genre.title,comment:"Genre") : name
-        guard await create(name:title,bpm:QuickTrack.tempo(for:genre,seed:seed),root:root,minor:minor,bars:QuickTrack.sectionBars,genre:genre) else { return false }
-        return await fillQuickTrack(genre,seed:seed)
-    }
-    /// 54 · "Another one": back to the empty project, then a different beat and melody.
-    @discardableResult func anotherQuickTrack() async -> Bool {
-        guard let current=quickTrack,quickTrackFresh,history.canUndo else { return false }
-        undo()
-        return await fillQuickTrack(current.genre,seed:current.seed &+ 1)
-    }
-    private func fillQuickTrack(_ genre:BeatPreset.Genre,seed:UInt32) async -> Bool {
-        let base=project,id=project.id,revision=project.revision
         do {
-            let result=try await Task.detached(priority:.userInitiated){try QuickTrack.make(from:base,genre:genre,seed:seed)}.value
-            try await applyPalette(result.project,kit:result.sounds,projectID:id,revision:revision)
-            quickTrack=(genre,seed,project.id,project.revision)
-            if let verse=project.sections.first{select(verse)}
-            return true
+            let empty=try newSong(name:title,bpm:QuickTrack.tempo(for:genre,seed:seed),root:root,minor:minor,bars:QuickTrack.sectionBars,genre:genre)
+            quickTrackPicked=picked
+            // 84: the track is written, and gets its levels, while the sheet shows that the song is being made; then the song opens with it.
+            let track=try await writtenQuickTrack(genre,seed:seed,over:empty)
+            guard await saveNewProject(empty) else{return false}
+            return try await place(track,over:empty,genre:genre,seed:seed)
         } catch { message=error.localizedDescription; return false }
+    }
+    /// 84: the levels that came later are part of the track, so its card stays.
+    func quickTrackLevelled(from revision:Int){
+        if quickTrack?.projectID==project.id,quickTrack?.revision==revision{quickTrack?.revision=project.revision}
+    }
+    /// 54 · "Another one": back to the empty project, then a different beat and melody. 84: the last one goes when the next one is ready.
+    @discardableResult func anotherQuickTrack() async -> Bool {
+        guard let current=quickTrack,quickTrackFresh,history.canUndo,let empty=quickTrackBase,empty.id==project.id else { return false }
+        let id=project.id,revision=project.revision,seed=current.seed &+ 1
+        do {
+            let track=try await writtenQuickTrack(current.genre,seed:seed,over:empty)
+            // Someone performs or records by now: the track stays as it is, and nothing breaks in on them. Undo would end the performance.
+            guard !performance.contextActive,!recording,!armed else{return false}
+            guard project.id==id,project.revision==revision else{throw SampleError.stale}
+            undo()
+            guard project.id==id,project.tracks==empty.tracks,project.sections==empty.sections,project.patterns==empty.patterns else{throw SampleError.stale}
+            return try await place(track,over:empty,genre:current.genre,seed:seed)
+        } catch { message=error.localizedDescription; return false }
+    }
+    private typealias WrittenTrack=(project:Project,sounds:[(pad:Int,asset:SampleAsset,data:Data)])
+    /// 84: with its levels. It played, and its 15-second clip was shared, some 18 dB quieter than a song of the assistant's.
+    private func writtenQuickTrack(_ genre:BeatPreset.Genre,seed:UInt32,over empty:Project)async throws->WrittenTrack {
+        let made=try await Task.detached(priority:.userInitiated){try QuickTrack.make(from:empty,genre:genre,seed:seed)}.value
+        var song=made.project
+        AppMusic.giveBack(quickTrackPicked,in:&song)
+        let pads=(try? PaletteAudition.library(SampleLibrary(),kit:made.sounds)) ?? SampleLibrary()
+        return (await SongLevels.begun(song,words:genre.title,samples:pads,saved:empty.revision+1),made.sounds)
+    }
+    /// Puts the track on the open song, which is `empty` as it was saved.
+    private func place(_ track:WrittenTrack,over empty:Project,genre:BeatPreset.Genre,seed:UInt32)async throws->Bool {
+        var song=track.project
+        song.revision=project.revision
+        if song.mastering?.measured != nil{song.mastering?.measured?.revision=project.revision+1}
+        try await applyPalette(song,kit:track.sounds,projectID:project.id,revision:project.revision)
+        quickTrackBase=empty
+        quickTrack=(genre,seed,project.id,project.revision)
+        if let verse=project.sections.first{select(verse)}
+        // 84: a slow phone has no levels ready in time: they follow, as part of the track.
+        autoMaster(words:genre.title)
+        return true
     }
 
     @discardableResult func saveGeneratedTrack(_ draft: PreparedTrackDraft) async -> Bool {
@@ -1511,7 +1731,8 @@ import Observation
     @discardableResult func openExample()async->Bool {
         guard let token=beginProjectChange()else{return false}
         defer{endProjectChange(token)}
-        let example=Project.demo()
+        // 84: with recorded instruments and its levels, as a starter: it played the synthesized ones, and much quieter than other songs.
+        let example=Build59Launch.current.genreInstruments ? Self.begun(Project.demo(),genre:.pop,levels:.example):Project.demo()
         var written=false
         do {
             let expected=try await prepareProjectChange(token,checkpoint:true)
@@ -1678,7 +1899,10 @@ import Observation
                 lastExportTiers=tiers
                 exportProgress=1;exportInProgress=false;exportedFolder=folder;exportedURL=url;if sheet == .export{sheet=nil};exportTask=nil;if exportWarning==nil{Luz.Haptics.success()}else{Luz.Haptics.warning()}
                 // 59: an export with light versions says which, once it is ready.
-                if !lightNames.isEmpty{showToast(String(format:NSLocalizedString("Export ready · %@ in light versions",comment:"Export tier notice"),ListFormatter.localizedString(byJoining:lightNames)))}
+                // 84: so is an instrument whose recording did not open; until now the file held its stand-in without a word.
+                let standIns=snapshot.tracks.filter{tiers[$0.id] == .fallback}.compactMap{InstrumentNames.title($0.studioSound)}
+                if !standIns.isEmpty{showToast(String(format:NSLocalizedString("Export ready · %@ did not open: a simple sound plays instead",comment:"Export tier notice"),ListFormatter.localizedString(byJoining:standIns)))}
+                else if !lightNames.isEmpty{showToast(String(format:NSLocalizedString("Export ready · %@ in light versions",comment:"Export tier notice"),ListFormatter.localizedString(byJoining:lightNames)))}
             } catch {
                 try? FileManager.default.removeItem(at:folder)
                 if generation==exportGeneration{exportInProgress=false;exportTask=nil;if !(error is CancellationError){exportError=error.localizedDescription}}
@@ -1924,14 +2148,16 @@ import Observation
         try writer.appendSilence(frames:Int64(seconds*48_000)-Int64(written))
         return try writer.finish()
     }
-    /// The build-59 take fixture: a 54 track (no build-60 field) with a two-second Float32 take.
+    /// The build-59 take fixture: a 54 track (no build-60 field) with a two-second Float32 take. 84: 4.5 s with a vocal fixture,
+    /// whose eight notes start half a second apart; in two seconds there were three.
     private func installLegacyTakeFixture() async {
         var made:UUID?
         let name=String(format:NSLocalizedString("Audio %d",comment:"Audio track name"),1)
         edit{made=try AudioTrackEditing.addTrack(named:name,to:&$0)}
         guard let track=made else { return }
         // A 330 Hz tone with a short fade-out, spelled out so the type checker stays quick.
-        let count=96000
+        let seconds:Double=Build60Launch.current.vocalFixture==nil ? 2:4.5
+        let count=Int(seconds*48000)
         var samples=[Float](repeating:0,count:count)
         for index in 0..<count {
             let phase:Double=Double(index)/48000.0*2.0*Double.pi*330.0
@@ -1940,7 +2166,7 @@ import Observation
         }
         let data=AudioTakeReader.caf(samples,rate:48000)
         guard let sha=try? AssetIntegrity.sha256(data) else { return }
-        let record=AudioAssetRecord(sha256:sha,byteCount:data.count,sampleRate:48000,duration:2,origin:.syntheticFixture)
+        let record=AudioAssetRecord(sha256:sha,byteCount:data.count,sampleRate:48000,duration:seconds,origin:.syntheticFixture)
         _ = await applyAudioTake(AudioTakeResult(data:data,record:record,samples:samples),trackID:track,startTick:0,projectID:project.id,latency:0)
     }
 
@@ -2011,6 +2237,91 @@ import Observation
             showToast(StudioCopy.text("Studio version kept"))
             return saveError==nil
         } catch { message=error.localizedDescription;return false }
+    }
+
+    // MARK: 71 · «Лента»
+
+    /// The tape screen: the studio's transport stops (the tape has its own graph and the microphone).
+    /// 72: a preset from a shared link waits here until the tape screen takes it.
+    var pendingTapePreset:(name:String,settings:TapeSettings)?
+    /// 72: a lagrilla://tape?p=… link opens the tape with that preset.
+    func openTapeLink(_ url:URL)->Bool {
+        guard let shared=TapePresetCode.parse(url) else { return false }
+        pendingTapePreset=(shared.name,shared.settings)
+        if sheet == .tapeLooper { sheet=nil;Task{@MainActor in try? await Task.sleep(for:.milliseconds(350));self.openTapeLooper()} } else { openTapeLooper() }
+        return true
+    }
+
+    func openTapeLooper() {
+        finishTake()
+        if audio.playing{audio.stop()}
+        sheet = .tapeLooper
+    }
+
+    /// A print of the tape (a loop rendered for some bars, or a captured performance) on a new stereo track.
+    @discardableResult func keepTapeTake(_ file:TakeFileInfo,projectID:UUID,name:String) async -> Bool {
+        await keepTapeTakes([(file,name)],projectID:projectID,at:0)
+    }
+
+    /// 72: several prints at once (one per head as stems, or the whole performance at the bar it started), each on its
+    /// own stereo track, in one step of the edit history.
+    @discardableResult func keepTapeTakes(_ files:[(TakeFileInfo,String)],projectID:UUID,at tick:Int) async -> Bool {
+        guard project.id==projectID,!recording,!armed,!files.isEmpty else { message=AssistantError.stale.localizedDescription; return false }
+        let root=store.root,bpm=project.bpm
+        var staged:[(AudioAssetRecord,URL,String)]=[]
+        do {
+            for (file,name) in files {
+                let record=try await Task.detached(priority:.userInitiated){try TakeStore.record(file,origin:.tape,latency:0,bpm:bpm)}.value
+                let url=try await Task.detached(priority:.userInitiated){try TakeStore.stage(file,as:record,root:root,projectID:projectID)}.value
+                staged.append((record,url,name))
+            }
+            guard project.id==projectID else { for (record,_,_) in staged{TakeStore.removeStaged(record,root:root,projectID:projectID)}; return false }
+            var candidate=project
+            for (record,_,name) in staged { try TapeTake.place(record,name:name,at:max(0,tick),in:&candidate) }
+            try candidate.validate()
+            try withHistoryTransaction{h,p in try h.apply(&p){$0=candidate}}
+            for (record,url,_) in staged { audio.insertTakeFile(record.id,url:url) }
+            sync();await save()
+            return saveError==nil
+        } catch {
+            for (record,_,_) in staged{TakeStore.removeStaged(record,root:root,projectID:projectID)}
+            message=error.localizedDescription;return false
+        }
+    }
+
+    /// 72: where a take of this song lives on disk (to put it on the tape).
+    func tapeSourceURL(_ assetID:UUID)->URL? {
+        guard let record=project.audioAssets?.first(where:{$0.id==assetID}) else { return nil }
+        let url=TakeStore.assetURL(record,root:store.root,projectID:project.id)
+        return FileManager.default.fileExists(atPath:url.path) ? url : nil
+    }
+
+    /// 72: the song's mix from the part on screen (up to `maximumSeconds`) to play under the tapes.
+    func renderTapeBacking(maximumSeconds:Double) async throws -> (url:URL,startTick:Int) {
+        let snapshot=project
+        let start=selectedSection.flatMap{id in snapshot.sections.first{$0.id==id}}?.start ?? 0
+        let ticks=Int((maximumSeconds*snapshot.bpm/60*Double(ppq)).rounded(.down))
+        let end=min(snapshot.length,start+max(barTicks,ticks))
+        guard end>start else { throw MusicError.invalidProject }
+        let url=FileManager.default.temporaryDirectory.appendingPathComponent("tape-song-\(UUID().uuidString).wav")
+        let sources=TuneRenderQueue.shared.takeSource(wrapping:audio.takeSource)
+        let samples=await exportInstruments(for:snapshot,samples:audio.samples)
+        defer{finishExportInstruments()}
+        _ = try await OfflineRenderer.render(snapshot,to:url,settings:WAVSettings(sampleRate:48_000,bitDepth:24,tailSeconds:0,dither:false),range:start..<end,samples:samples,takes:sources)
+        return (url,start)
+    }
+
+    /// 72: one MIDI track through its instrument, `bars` long from the part on screen, to put on the tape.
+    func renderTapeSource(track:UUID,bars:Int) async throws -> URL {
+        let snapshot=project
+        let start=selectedSection.flatMap{id in snapshot.sections.first{$0.id==id}}?.start ?? 0
+        let end=min(snapshot.length,start+max(1,bars)*barTicks)
+        guard end>start else { throw MusicError.invalidProject }
+        let url=FileManager.default.temporaryDirectory.appendingPathComponent("tape-track-\(UUID().uuidString).wav")
+        let samples=await exportInstruments(for:snapshot,samples:audio.samples)
+        defer{finishExportInstruments()}
+        _ = try await OfflineRenderer.render(snapshot,to:url,settings:WAVSettings(sampleRate:48_000,bitDepth:24,tailSeconds:0,dither:false),range:start..<end,isolatedTrack:track,samples:samples)
+        return url
     }
 
     // MARK: 54 · Harmony course and assignments
@@ -2524,8 +2835,29 @@ import Observation
     /// Emergency MIDI stop must complete even if the current audio route is no
     /// longer delivering render callbacks to acknowledge a queued stop command.
     func panicMIDI(){interrupt();_ = ensureAudio()}
+    /// 79 · An AVAudioSession interruption ended (a call, Siri, an alarm): the engine is made ready again so Play works at once,
+    /// nothing is torn down (the interruption's start already stopped what was running).
+    func interruptionEnded(shouldResume:Bool){
+        runtimeTrace("interruption.ended shouldResume=\(shouldResume)")
+        guard ready,!backgrounded else{return}
+        _ = ensureAudio();syncMIDI()
+    }
+    /// 79 · The audio route changed. A song that is playing (no take, no microphone) goes on when a device joins, and pauses where
+    /// it is when the old one goes (headphones pulled, a speaker lost), as iOS asks; anything else is reset as before.
+    func routeChanged(oldDeviceLost:Bool,reason raw:UInt){
+        audio.routeDidChange()
+        if audio.playing,!recording,!armed,microphoneOwner == nil,!performance.contextActive{
+            if oldDeviceLost{if harmonyPreview{stopPreview()}else{audio.stop()};Luz.Haptics.transportStop()}
+            runtimeTrace("route.kept reason=\(raw) lost=\(oldDeviceLost)")
+            return
+        }
+        interrupt(reason:"route reason=\(raw)")
+    }
     func interrupt(reason:String="unspecified") {
         runtimeTrace("interrupt.before reason=\(reason)");defer{runtimeTrace("interrupt.after reason=\(reason)")}
-        stopMicrophone?();microphoneOwner=nil;stopMicrophone=nil;if performance.contextActive{performance.finalizeBeforeReset();pollPerformance()};harmonyPreview=false;previewingNewTrack=false;draftEndTick=nil;finishTake();midi.suspend();midi.retry();audio.reset();Task{await save()}
+        // 84: a preview that is cut off keeps its place, and the open song is where it was, not at the preview's bar.
+        let back=harmonyPreview ? previewPosition:nil
+        if harmonyPreview{leaveLongPreview()}
+        stopMicrophone?();microphoneOwner=nil;stopMicrophone=nil;microphoneGoesOn=false;if performance.contextActive{performance.finalizeBeforeReset();pollPerformance()};harmonyPreview=false;previewingNewTrack=false;previewMoved=false;draftEndTick=nil;draftTailStart=nil;finishTake();midi.suspend();midi.retry();audio.reset();if let back{audio.tick=Double(back)};Task{await save()}
     }
 }

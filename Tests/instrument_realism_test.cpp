@@ -1,6 +1,7 @@
 // 65 · Per-track instrument realism (lg_track_realism): count 0, all-zero tracks and a cleared table
 // are bit-identical to never calling it (built-in, synth, LGS1, LGS2, mono and stereo LGS3 voices,
-// with feel and expression); a stereo bank keeps its recorded side by `width`; `keySpread` puts
+// with feel and expression); a stereo bank keeps its recorded side by `width` (84: a take with sound in
+// one channel only is a mono recording and plays in the centre); `keySpread` puts
 // low notes left and high notes right; `ensemble` widens a track with its lows in the centre; the
 // stereo fields keep the track's energy over both channels, the side's taken from the centre (constant
 // power: a voice's mono sum plays at its stereo gain), so realism leaves a track's loudness where it
@@ -35,18 +36,18 @@ struct Stereo {std::vector<float> l,r;};
 bool same(const Stereo &a,const Stereo &b){return a.l.size()==b.l.size()&&std::memcmp(a.l.data(),b.l.data(),a.l.size()*sizeof(float))==0&&std::memcmp(a.r.data(),b.r.data(),a.r.size()*sizeof(float))==0;}
 
 // A 2 s LGS3 bank at 32 kHz: one zone per pitch in `pitches`, each a sine at its pitch whose level
-// is `levels[i]`; stereo banks carry the sine on the left and `right` × it on the right.
-LGSampleBank *bank(const std::vector<int> &pitches,const std::vector<double> &levels,bool stereo=false,double right=0){
+// is `levels[i]`; stereo banks carry `left` × the sine on the left and `right` × it on the right.
+LGSampleBank *bank(const std::vector<int> &pitches,const std::vector<double> &levels,bool stereo=false,double right=0,double left=1,int32_t flags=0){
     const int frames=64000,count=int(pitches.size()),channels=stereo?2:1;
     std::vector<LGSampleZone3> zones(static_cast<size_t>(count));
     for(int i=0;i<count;i++){auto &z=zones[size_t(i)];z={};z.pitch=pitches[size_t(i)];z.velocityTop=127;z.offset=i*frames;z.frames=frames;z.residentFrames=frames;}
-    int16_t *pcm=nullptr;auto *b=lg_sample_alloc_v3(32000,zones.data(),count,frames*count,stereo?LG_V3_STEREO:0,&pcm);assert(b&&pcm);
+    int16_t *pcm=nullptr;auto *b=lg_sample_alloc_v3(32000,zones.data(),count,frames*count,flags|(stereo?LG_V3_STEREO:0),&pcm);assert(b&&pcm);
     for(int i=0;i<count;i++){
-        const double hz=440*std::exp2((pitches[size_t(i)]-69)/12.0);
+        const double hz=(flags&LG_V3_KIT)?220:440*std::exp2((pitches[size_t(i)]-69)/12.0);
         for(int f=0;f<frames;f++){
             const double x=levels[size_t(i)]*9000*std::sin(2*Pi*hz*f/32000.0)*std::min(1.0,(frames-f)/320.0);
             const size_t at=size_t(i*frames+f)*size_t(channels);
-            pcm[at]=int16_t(std::lround(x));if(stereo)pcm[at+1]=int16_t(std::lround(x*right));
+            pcm[at]=int16_t(std::lround(stereo?x*left:x));if(stereo)pcm[at+1]=int16_t(std::lround(x*right));
         }
     }
     assert(lg_sample_seal(b)==1);return b;
@@ -80,10 +81,10 @@ Stereo bypass(void(*setup)(LGKernel*)){
     return out;
 }
 
-Stereo play(LGSampleBank *b,const std::vector<LGNote> &notes,int frames,const LGTrackRealism *realism,const LGTrackFeel *feel=nullptr,float gainDB=0,float pan=0){
+Stereo play(LGSampleBank *b,const std::vector<LGNote> &notes,int frames,const LGTrackRealism *realism,const LGTrackFeel *feel=nullptr,float gainDB=0,float pan=0,bool kit=false){
     auto *k=lg_create(rate);assert(k);
-    std::array<LGSampleBank*,8> instruments{};std::array<LGSampleBank*,16> pads{};instruments[0]=b;
-    std::array<LGProjectTrack,1> tracks={{{{gainDB,pan,1},2,0,0,77}}};
+    std::array<LGSampleBank*,8> instruments{};std::array<LGSampleBank*,16> pads{};if(kit)pads.fill(b);else instruments[0]=b;
+    std::array<LGProjectTrack,1> tracks={{{{gainDB,pan,1},2,kit?1:0,0,77}}};
     assert(lg_submit_project_samples(k,notes.data(),int(notes.size()),120,0,3840*16,0,1,1,tracks.data(),1,0,0,0,instruments.data(),pads.data()));
     if(feel)assert(lg_track_feel(k,feel,1));
     if(realism)assert(lg_track_realism(k,realism,1));
@@ -198,6 +199,30 @@ int main(){
         // The fader moves the side with the track: −60 dB is 60 dB down in both.
         const auto quiet=play(b,note,frames,&on,nullptr,-20);
         assert(std::abs(10*std::log10(sideEnergy(wide,4800,24000)/sideEnergy(quiet,4800,24000))-20)<0.1);
+        lg_sample_release(b);
+    }
+    // 84 · A take that sounds in one channel only is a mono recording its pack holds panned to one side: it
+    // has no side to keep, so with width 1 it plays in the centre, sample for sample as with width 0, on a
+    // melodic track and on a kit pad, whichever channel holds it. Beside it in the same bank a take with a
+    // recorded side keeps it, and so does one whose other channel is 34 dB down.
+    {
+        const LGTrackRealism off{},on{1,0,0,0,0};
+        const std::vector<LGNote> note{{0,960,69,110,0,-1,0}},pad{{0,960,36,110,0,3,1}};
+        for(const auto &[left,right]:{std::pair{1.0,0.0},std::pair{0.0,1.0}}){
+            auto *melodic=bank({69},{1},true,right,left),*kit=bank({3},{1},true,right,left,LG_V3_KIT);
+            const auto wide=play(melodic,note,frames,&on),hit=play(kit,pad,frames,&on,nullptr,0,0,true);
+            assert(power(wide,4800,24000)>1e-3&&power(hit,4800,24000)>1e-3);
+            assert(sideEnergy(wide,0,frames)==0&&sideEnergy(hit,0,frames)==0);
+            assert(same(wide,play(melodic,note,frames,&off)));
+            assert(same(hit,play(kit,pad,frames,&off,nullptr,0,0,true)));
+            // The fader's pan still moves it, and a key spread still places a melodic note.
+            const auto right20=play(kit,pad,frames,&on,nullptr,0,0.5f,true);
+            assert(energy(right20.r,4800,24000)>energy(right20.l,4800,24000)*2);
+            lg_sample_release(melodic);lg_sample_release(kit);
+        }
+        auto *b=bank({69},{1},true,0.02);
+        const auto close=play(b,note,frames,&on);
+        assert(std::abs(std::sqrt(sideEnergy(close,4800,24000)/midEnergy(close,4800,24000))-0.98/1.02)<0.01);
         lg_sample_release(b);
     }
     // Key spread: low notes left, high notes right, the centre in the middle, at the note's own

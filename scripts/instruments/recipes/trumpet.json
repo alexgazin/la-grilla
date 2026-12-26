@@ -53,7 +53,16 @@
   "root": "Brass/Trumpet/sus",
   "include": "\\.wav$",
   "pattern": "_sus_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "Sum_SHTrumpet_sus_F2_v1_rr1.wav": -1,
+   "Sum_SHTrumpet_sus_F2_v3_rr1.wav": 2,
+   "Sum_SHTrumpet_sus_A2_v3_rr1.wav": 2,
+   "Sum_SHTrumpet_sus_C3_v1_rr1.wav": 5,
+   "Sum_SHTrumpet_sus_G3_v1_rr1.wav": -6,
+   "Sum_SHTrumpet_sus_G3_v3_rr1.wav": -3,
+   "Sum_SHTrumpet_sus_A#3_v1_rr1.wav": 0
+  }
  },
  "core": {
   "step": 3,

@@ -305,7 +305,6 @@ struct AudioTracksView: View {
     @State private var lease: UUID?
     @State private var path: [AudioTracksDestination] = []
     @State private var afterTake: AfterTake?
-    @State private var meterTick = 0
     @State private var cpuBusy = false
     @State private var custom = false
     @State private var renaming: UUID?
@@ -313,7 +312,6 @@ struct AudioTracksView: View {
     @State private var savedLoop: Bool?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let meterTimer = Timer.publish(every: 1 / 15, on: .main, in: .common).autoconnect()
 
     enum AudioTracksDestination: Hashable { case inspector(UUID), bestTake(UUID, UUID?), vocal(UUID) }
     /// "Take 3 recorded · Best take · Tuning" after a take, and whether it stopped at the limit.
@@ -332,7 +330,7 @@ struct AudioTracksView: View {
                 if let afterTake { afterTakeSection(afterTake) }
                 if cpuBusy || Build60Launch.current.audioFixture == "cpu" { cpuSection }
                 ForEach(Array(tracks.enumerated()), id: \.element.id) { lane, track in
-                    AudioTrackCard(session: session, track: track, lane: lane, meterTick: meterTick, canRecord: take.state == .idle,
+                    AudioTrackCard(session: session, track: track, lane: lane, canRecord: take.state == .idle,
                                    record: { record(on: track.id) }, rename: { renameText = track.name; renaming = track.id }, open: { destination in path.append(destination) })
                 }
                 limitsSection
@@ -361,9 +359,12 @@ struct AudioTracksView: View {
             .renameAlert("Rename track", item: $renaming, text: $renameText, limit: 40) { id, name in
                 session.edit { p in if let index = p.audioTracks?.firstIndex(where: { track in track.id == id }) { p.audioTracks![index].name = name } }
             }
-            .onReceive(meterTimer) { _ in
-                if session.audio.playing { meterTick &+= 1 }
-                if session.audio.playing, meterTick % 15 == 0, session.audio.renderOverBudget() { cpuBusy = true }
+            .task {
+                // 84: once a second, and only this; the meters used to draw the whole sheet, menus and all, fifteen times a second.
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(1))
+                    if session.audio.playing, session.audio.renderOverBudget() { cpuBusy = true }
+                }
             }
             .onAppear { followRoute() }
             .onChange(of: session.audioRoute) { _, _ in followRoute() }
@@ -598,12 +599,17 @@ struct AudioTracksView: View {
         SwiftUI.Section {
             switch take.state {
             case .waiting:
-                Label(String(format: NSLocalizedString("Recording starts in %.0f s — at the next bar", comment: "Audio take"), max(1, take.waitingSeconds.rounded(.up))), systemImage: "timer")
-                    .accessibilityIdentifier("audio.waiting")
+                LiveReading({ max(1, take.waitingSeconds.rounded(.up)) }) { seconds in
+                    Label(String(format: NSLocalizedString("Recording starts in %.0f s — at the next bar", comment: "Audio take"), seconds), systemImage: "timer")
+                        .accessibilityIdentifier("audio.waiting")
+                }
                 // The words are in front of the singer from the count-in on.
-                if session.audioPrompter, let plan = take.plan { RecordingPrompter(session: session, tick: max(Int(session.audio.tick), plan.punch?.lowerBound ?? plan.startTick)) }
+                if session.audioPrompter, let plan = take.plan {
+                    let first = plan.punch?.lowerBound ?? plan.startTick
+                    LiveReading({ max(Int(session.audio.tick), first) }) { tick in RecordingPrompter(session: session, tick: tick) }
+                }
             case .recording:
-                recordingRows
+                RecordingRows(session: session, take: take, liveTune: liveTune)
             case .finishing:
                 LoadingSkeleton(rows: 1, caption: VocalCopy.key("Saving the take…")).accessibilityIdentifier("audio.saving")
             case .idle:
@@ -618,33 +624,11 @@ struct AudioTracksView: View {
         .listRowBackground(Color.panel)
     }
 
-    @ViewBuilder private var recordingRows: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "record.circle.fill").foregroundStyle(Color.record)
-                .symbolEffect(.pulse, isActive: !reduceMotion).accessibilityHidden(true)
-            Text(verbatim: VocalCopy.clock(take.elapsed) + " / " + VocalCopy.clock(take.limitSeconds))
-                .font(.title2.monospacedDigit()).accessibilityIdentifier("audio.elapsed")
-            Spacer()
-            if take.plan?.mode == .loop {
-                Text(VocalCopy.format("Take %@", "\(take.pass)")).font(.headline).accessibilityIdentifier("audio.take-number")
-            } else if let punch = take.plan?.punch {
-                Text(VocalCopy.format("Punch-in · bars %@–%@", "\(punch.lowerBound / barTicks + 1)", "\(max(punch.lowerBound / barTicks + 1, punch.upperBound / barTicks))")).font(.caption)
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("audio.recording")
-        LuzLevelMeter(level: take.level > 0 ? 20 * log10(take.level) : -60, segments: 12, height: take.channels == 2 ? 6 : 12)
-        if take.plan?.mode != .single, let plan = take.plan { TakeStrip(plan: plan, audio: session.audio) }
-        if take.limitSeconds >= 60, take.plannedDuration >= take.limitSeconds - 0.05, take.limitSeconds - take.elapsed <= 30 {
-            Text(VocalCopy.format("%@ left", VocalCopy.clock(max(0, take.limitSeconds - take.elapsed)))).font(.caption).foregroundStyle(Color.record)
-        }
-        if session.audioPrompter { RecordingPrompter(session: session, tick: Int(session.audio.tick)) }
-        if let tune = tracks.first(where: { $0.id == settings.armed })?.tune, tune.enabled {
-            CapsuleLabel(text: liveTuneChip, color: .mint)
-        }
+    /// "Live tuning · A minor" while the armed track is tuned.
+    private var liveTune: String? {
+        guard let tune = tracks.first(where: { $0.id == settings.armed })?.tune, tune.enabled else { return nil }
+        return VocalCopy.format("Live tuning · %@", session.project.scaleName)
     }
-
-    private var liveTuneChip: String { VocalCopy.format("Live tuning · %@", session.project.scaleName) }
 
     /// The song plays from a run-up before the take (or keeps playing for one take) and the take
     /// starts at its planned bar; loop takes and punch-in play only their bars meanwhile.
@@ -654,12 +638,22 @@ struct AudioTracksView: View {
         guard let lane = tracks.firstIndex(where: { $0.id == trackID }) else { return }
         let stereo = tracks[lane].input == .stereo
         let maximum = min(AudioAssetRecord.audio2MaximumDuration - 0.25, TakeStore.roomSeconds(channels: stereo ? 2 : 1) ?? 600)
-        guard maximum >= 5 else { take.error = TakeSinkError.write.localizedDescription; return }
-        guard let owner = session.beginMicrophone(stop: { take.stop() }) else { return }
+        guard maximum >= 5 else { // 84: it said that the sound could not be saved fast enough
+            take.error = String(format: NSLocalizedString("Not enough space: free up %@ more", comment: "Audio take"),
+                                ByteCountFormatter.string(fromByteCount: TakeStore.missingBytes(channels: stereo ? 2 : 1), countStyle: .file))
+            return
+        }
+        // 84: the take goes on behind another app or a locked screen, like the song it is recorded over.
+        guard let owner = session.beginMicrophone(goesOn: true, stop: { take.stop() }) else { return }
         lease = owner
         session.audioRecord.armed = trackID
         let chosen = session.audioRecord, projectID = session.project.id, bpm = session.project.bpm
         let monitor = chosen.monitor && MonitorInput.monitoringAllowed(session.audio)
+        // 84: also when the take ends without a recording; the microphone, the screen and the song's bars stayed held until the sheet closed.
+        let letGo: @MainActor () -> Void = {
+            restoreTransport(); session.audio.setMonitor(nil); session.endMicrophone(owner)
+            if lease == owner { lease = nil }
+        }
         Task {
             await take.start(audio: session.audio, bpm: bpm, maximum: maximum, channels: stereo ? 2 : 1, monitor: monitor ? session.audio.monitorKernel : nil,
                              latency: session.recordingLatency, schedule: { lead in
@@ -667,8 +661,8 @@ struct AudioTracksView: View {
                 return plan(chosen, lane: lane, lead: lead, maximum: maximum, monitor: monitor)
             }, finished: { recorded in
                 Task { await finish(recorded, trackID: trackID, projectID: projectID, owner: owner, maximum: maximum) }
-            })
-            if !take.isCapturing, take.state == .idle { restoreTransport(); session.audio.setMonitor(nil); session.endMicrophone(owner); if lease == owner { lease = nil } }
+            }, dropped: letGo)
+            if !take.isCapturing, take.state == .idle { letGo() }
         }
     }
 
@@ -694,6 +688,8 @@ struct AudioTracksView: View {
     }
 
     private func finish(_ recorded: RecordedTake, trackID: UUID, projectID: UUID, owner: UUID, maximum: Double) async {
+        // 84: a take that ends with the app left (a call, the song's end) is still written into the song.
+        let time = BackgroundTime("Take"); defer { time.end() }
         let limit = take.limitReached
         restoreTransport()
         session.audio.setMonitor(nil)
@@ -735,13 +731,57 @@ private struct TakeStrip: View {
     }
 }
 
+/// The rows of a running take: its time, level, strip and words. 84: rows of their own, because they are drawn with every read of the engine
+/// and the sheet around them holds the tracks' menus.
+private struct RecordingRows: View {
+    let session: Session
+    let take: AudioTakeController
+    let liveTune: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "record.circle.fill").foregroundStyle(Color.record)
+                .symbolEffect(.pulse, isActive: !reduceMotion).accessibilityHidden(true)
+            Text(verbatim: VocalCopy.clock(take.elapsed) + " / " + VocalCopy.clock(take.limitSeconds))
+                .font(.title2.monospacedDigit()).accessibilityIdentifier("audio.elapsed")
+            Spacer()
+            if take.plan?.mode == .loop {
+                Text(VocalCopy.format("Take %@", "\(take.pass)")).font(.headline).accessibilityIdentifier("audio.take-number")
+            } else if let punch = take.plan?.punch {
+                Text(VocalCopy.format("Punch-in · bars %@–%@", "\(punch.lowerBound / barTicks + 1)", "\(max(punch.lowerBound / barTicks + 1, punch.upperBound / barTicks))")).font(.caption)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("audio.recording")
+        LuzLevelMeter(level: take.level > 0 ? 20 * log10(take.level) : -60, segments: 12, height: take.channels == 2 ? 6 : 12)
+        if take.plan?.mode != .single, let plan = take.plan { TakeStrip(plan: plan, audio: session.audio) }
+        if take.limitSeconds >= 60, take.plannedDuration >= take.limitSeconds - 0.05, take.limitSeconds - take.elapsed <= 30 {
+            Text(VocalCopy.format("%@ left", VocalCopy.clock(max(0, take.limitSeconds - take.elapsed)))).font(.caption).foregroundStyle(Color.record)
+        }
+        if session.audioPrompter { RecordingPrompter(session: session, tick: Int(session.audio.tick)) }
+        if let liveTune { CapsuleLabel(text: liveTune, color: .mint) }
+    }
+}
+
+/// The level of one track's input lane.
+private struct AudioLaneMeter: View {
+    let audio: AudioController
+    let lane: Int
+    let height: CGFloat
+    var body: some View {
+        let level = Double(EngineMeter.recording(lane).level(audio))
+        LuzLevelMeter(level: level > 0 ? 20 * log10(level) : -60, segments: 10, height: height)
+            .accessibilityIdentifier("audio.level.\(lane)")
+    }
+}
+
 /// 60 · One track's card (design §1.3): header, mixer row, processing, room, level and pan, the vocal
 /// studio, then its takes (clips, and stacks of take groups with "Best take").
 private struct AudioTrackCard: View {
     @Bindable var session: Session
     let track: AudioTrack
     let lane: Int
-    let meterTick: Int
     let canRecord: Bool
     let record: () -> Void
     let rename: () -> Void
@@ -829,8 +869,8 @@ private struct AudioTrackCard: View {
 
     @ViewBuilder private var inputButtons: some View {
         Button(VocalCopy.text("Mono — voice")) { setInput(stereo: false) }
-        Button(VocalCopy.text("Stereo — instrument")) { setInput(stereo: true) }.disabled(!MonitorInput.stereoInputAvailable())
-        if !MonitorInput.stereoInputAvailable() { Text(VocalCopy.text("For stereo, connect a USB interface with two inputs.")) }
+        Button(VocalCopy.text("Stereo — instrument")) { setInput(stereo: true) }.disabled(!MonitorInput.stereoInputAvailable(session.audio))
+        if !MonitorInput.stereoInputAvailable(session.audio) { Text(VocalCopy.text("For stereo, connect a USB interface with two inputs.")) }
     }
 
     /// From the next take on; earlier takes keep what they were.
@@ -857,7 +897,7 @@ private struct AudioTrackCard: View {
             }
             .buttonStyle(.borderless).accessibilityLabel("Solo").accessibilityValue(Text(LocalizedStringKey(track.solo ? "On" : "Off")))
             .accessibilityIdentifier("audio.solo.\(lane)")
-            meter.id(meterTick)
+            AudioLaneMeter(audio: session.audio, lane: lane, height: stereo ? 4 : 8)
             Menu { inputButtons } label: {
                 Text(VocalCopy.text(stereo ? "Stereo ▾" : "Mono ▾")).font(.caption.weight(.semibold)).foregroundStyle(Color.mint).frame(minWidth: 44, minHeight: 44)
             }
@@ -865,23 +905,11 @@ private struct AudioTrackCard: View {
         }
     }
 
-    private var meter: some View {
-        let level = Double(session.audio.audioMeter(lane))
-        return LuzLevelMeter(level: level > 0 ? 20 * log10(level) : -60, segments: 10, height: stereo ? 4 : 8)
-            .accessibilityIdentifier("audio.level.\(lane)")
-    }
-
     private var roomRow: some View {
         let room = ChainEditing.room(track, project: session.project)
         return VStack(alignment: .leading, spacing: 2) {
             HStack { Text(VocalCopy.text("Room")); Spacer(); Text(verbatim: VocalCopy.percent(room)).font(.body.monospacedDigit()).foregroundStyle(Color.muted) }
-            Slider(value: Binding(get: { room }, set: { value in
-                session.mixerEdit { p in
-                    guard let index = p.audioTracks?.firstIndex(where: { item in item.id == track.id }) else { return }
-                    var sends = p.audioTracks![index].sends ?? AudioSends(); sends.room = value; p.audioTracks![index].sends = sends
-                    AudioTrackEditing.normalize(&p)
-                }
-            }), in: 0...1, onEditingChanged: { editing in if !editing { session.mixerGesture = false } })
+            SteadySlider(value: room, in: 0...1, starts: { session.mixerGesture = false }, moves: { value in setRoom(value) }, settles: { value in setRoom(value); session.mixerGesture = false })
             .accessibilityLabel(Text(VocalCopy.text("Room"))).accessibilityValue(Text(verbatim: VocalCopy.percent(room)))
             .accessibilityIdentifier("audio.room.\(lane)")
             if session.project.studioMix == nil, track.sends != nil {
@@ -890,12 +918,20 @@ private struct AudioTrackCard: View {
         }
     }
 
+    private func setRoom(_ value: Double) {
+        session.mixerEdit { p in
+            guard let index = p.audioTracks?.firstIndex(where: { item in item.id == track.id }) else { return }
+            var sends = p.audioTracks![index].sends ?? AudioSends(); sends.room = value; p.audioTracks![index].sends = sends
+            AudioTrackEditing.normalize(&p)
+        }
+    }
+
     private var levelAndPan: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Slider(value: Binding(get: { track.gain }, set: { value in session.edit { p in AudioTrackEditing.setMix(track.id, gain: value, in: &p) } }), in: -40...6, step: 1)
+            SteadySlider(Binding(get: { track.gain }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, gain: value, in: &p) } }), in: -40...6, step: 1, ends: { session.mixerGesture = false })
                 .accessibilityLabel("Level").accessibilityIdentifier("audio.gain.\(lane)")
             Text(String(format: NSLocalizedString("Pan %+.0f", comment: "Audio track"), track.pan * 100)).font(.caption).foregroundStyle(Color.muted)
-            Slider(value: Binding(get: { track.pan }, set: { value in session.edit { p in AudioTrackEditing.setMix(track.id, pan: value, in: &p) } }), in: -1...1, step: 0.05)
+            SteadySlider(Binding(get: { track.pan }, set: { value in session.mixerEdit { p in AudioTrackEditing.setMix(track.id, pan: value, in: &p) } }), in: -1...1, step: 0.05, ends: { session.mixerGesture = false })
                 .accessibilityLabel("Pan").accessibilityIdentifier("audio.pan.\(lane)")
         }
     }

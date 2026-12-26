@@ -7,6 +7,9 @@ import MusicDomain
     static let shared = StyleMemoryStore()
     static let enabledKey = "style.memory.on"
     private(set) var profile = StyleMemoryProfile()
+    /// 74: the last songs of this launch only, never saved: variety works inside a session even when the musician turned
+    /// learning off (nothing is written to disk and nothing is sent to Claude from here).
+    private var ring = StyleMemoryProfile()
     private let url: URL?
 
     init() {
@@ -22,6 +25,13 @@ import MusicDomain
         guard learning, !ProcessInfo.processInfo.arguments.contains("--uitesting") || ProcessInfo.processInfo.arguments.contains("--style-memory") else { return }
         profile.observe(project); save()
     }
+    /// 74 · Remembers a generated song's fingerprint so the next one sounds different (`Variety`), without learning the
+    /// musician's taste from it (the weights stay as they are). With learning off it stays in this launch's ring.
+    func recordGenerated(_ project: Project) {
+        guard !ProcessInfo.processInfo.arguments.contains("--uitesting") || ProcessInfo.processInfo.arguments.contains("--style-memory") else { return }
+        let fingerprint = GenerationFingerprint(project: project)
+        if learning { profile.remember(fingerprint); save() } else { ring.remember(fingerprint) }
+    }
     func observe(words: String) { guard learning else { return }; profile.observe(words: words); save() }
     func remove(_ category: StyleMemoryProfile.Category, _ key: String) { profile.remove(category, key); save() }
     func clear() { profile = StyleMemoryProfile(); save() }
@@ -33,11 +43,11 @@ import MusicDomain
 
     /// 65: the last songs for a request like `words`, for the rules on this iPhone (nothing when
     /// learning is off).
-    func recent(for words: String) -> [GenerationFingerprint] { learning ? profile.recent(similarTo: words) : [] }
+    func recent(for words: String) -> [GenerationFingerprint] { learning ? profile.recent(similarTo: words) : ring.recent(similarTo: words) }
 
     /// 65: the same for a Claude request, only when the musician allowed sending the style memory.
     func recentForRequests(_ words: String) -> [GenerationFingerprint] {
-        AIConsent.granted().contains(.styleMemory) ? recent(for: words) : []
+        AIConsent.granted().contains(.styleMemory) && learning ? profile.recent(similarTo: words) : []
     }
 
     private func save() {

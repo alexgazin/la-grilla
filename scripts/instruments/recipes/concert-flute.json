@@ -54,7 +54,12 @@
   "root": "Woodwinds/Flute/susvib",
   "include": "\\.wav$",
   "pattern": "_susvib_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "LDFlute_susvib_A3_v1_1.wav": -1,
+   "LDFlute_susvib_E4_v1_1.wav": 0,
+   "LDFlute_susvib_C5_v1_1.wav": 4
+  }
  },
  "core": {
   "step": 3,

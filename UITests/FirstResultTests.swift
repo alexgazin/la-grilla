@@ -3,13 +3,13 @@ import XCTest
 /// Real UI, canonical persistence and actual DSP-output observations. These
 /// checks do not substitute for hearing the physical iPhone's audio route.
 final class FirstResultTests:XCTestCase {
-    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=120}
+    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=240}
 
     @MainActor private func launch(fastReady:Bool=false)->XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--runtime-trace","--device-output-startup","--project-store-id",UUID().uuidString,"-AppleLanguages","(en)","-AppleLocale","en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         let transport=app.buttons["perform.transport"]
         XCTAssertTrue(fastReady ? (transport.exists || transport.waitForExistence(timeout:15)):transport.waitForExistence(timeout:15))
         return app
@@ -63,7 +63,7 @@ final class FirstResultTests:XCTestCase {
         XCTAssertTrue(saved.exists || saved.waitForExistence(timeout:8))
         let revision=try XCTUnwrap(field("revision",in:current(transport)))
         keepScreenshot("Audit-first-chord-saved")
-        app.terminate();app.launch()
+        app.terminate();app.keepLogQuiet(); app.launch()
         XCTAssertTrue(transport.exists || transport.waitForExistence(timeout:15))
         // Read the complete live value once for this reopened-project phase;
         // hierarchy snapshot values can truncate the kernel/clock fields.
@@ -134,7 +134,7 @@ final class FirstResultTests:XCTestCase {
         XCTAssertTrue(original.waitForExistence(timeout:5));reveal(original,in:app);original.tap()
         wait(transport){field("project",in:self.current(transport))==originalID}
         XCTAssertEqual(chords.allElementsBoundByIndex.map(\.label),chordLabels)
-        app.terminate();app.launch()
+        app.terminate();app.keepLogQuiet(); app.launch()
         XCTAssertTrue(transport.waitForExistence(timeout:15))
         XCTAssertEqual(field("project",in:current(transport)),originalID)
         XCTAssertTrue(app.staticTexts["My starter sketch"].exists)
@@ -158,7 +158,7 @@ final class FirstResultTests:XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--runtime-trace","--device-output-startup","--project-change-probe","--project-store-id",UUID().uuidString,"-AppleLanguages","(en)","-AppleLocale","en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         let transport=app.buttons["perform.transport"]
         XCTAssertTrue(transport.waitForExistence(timeout:15))
         app.buttons["Projects"].tap()
@@ -211,7 +211,7 @@ final class FirstResultTests:XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         for bars in [8,16] {
             app.launchArguments=["--uitesting","--runtime-trace","--device-output-startup","--project-change-probe","--portable-import-bars",String(bars),"--project-store-id",storeID,"-AppleLanguages","(en)","-AppleLocale","en_US"]
-            app.launch()
+            app.keepLogQuiet(); app.launch()
             let transport=app.buttons["perform.transport"]
             XCTAssertTrue(transport.waitForExistence(timeout:15))
             app.buttons["Projects"].tap()
@@ -235,7 +235,7 @@ final class FirstResultTests:XCTestCase {
             XCTAssertNotEqual(imported,report["archiveID"] as? String)
             XCTAssertEqual(field("project",in:current(transport)),imported)
             XCTAssertEqual(field("loopRangeCount",in:current(transport)),String(bars*3840))
-            app.terminate();app.launch()
+            app.terminate();app.keepLogQuiet(); app.launch()
             XCTAssertTrue(transport.waitForExistence(timeout:15))
             XCTAssertEqual(field("project",in:current(transport)),imported)
             XCTAssertEqual(field("loopBars",in:current(transport)),String(bars))
@@ -265,8 +265,9 @@ final class FirstResultTests:XCTestCase {
         XCTAssertTrue(element.isHittable)
     }
     @MainActor private func wait(_ element:XCUIElement,timeout:TimeInterval=5,condition:()->Bool){
-        let deadline=Date().addingTimeInterval(timeout)
+        let deadline=Date().addingTimeInterval(timeout * Host.pace)
         repeat{if condition(){return};RunLoop.current.run(until:Date().addingTimeInterval(0.1))}while Date()<deadline
+        if condition(){return}
         XCTFail("Condition not reached: \(element.debugDescription)")
     }
     @MainActor private func keepScreenshot(_ name:String){let shot=XCTAttachment(screenshot:XCUIScreen.main.screenshot());shot.name=name;shot.lifetime = .keepAlways;add(shot)}

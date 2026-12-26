@@ -326,7 +326,10 @@
   "worstErrorDB": -31.0,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "63108e7473d3440a74c26c76c9ca5d2bdb69ddb7520a55d278c26baf39d2047c"
+  }
  },
  "zones": [
   {
@@ -338,7 +341,7 @@
    "frames": 39543,
    "loopStart": 14768,
    "loopEnd": 39543,
-   "tuneCents": -4.38,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Strings/Cello Section/susvib/susvib_C1_v1_1.wav",
    "sourceSha256": "abdcea431f384e135c469b0f3e4ac2a437f282f521dc5bcbe22abc221536e8de",
@@ -368,11 +371,12 @@
    "frames": 36627,
    "loopStart": 21620,
    "loopEnd": 36627,
-   "tuneCents": 0.0,
+   "tuneCents": 4.0,
    "gainDB": 0.0,
    "source": "Strings/Cello Section/susvib/susvib_E1_v1_1.wav",
    "sourceSha256": "de31a61b02d4e1d5a79b8bc432b0f35fe2e434290ad34402cc0f2dd7dc278cde",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 40,
@@ -383,11 +387,12 @@
    "frames": 43675,
    "loopStart": 19464,
    "loopEnd": 43675,
-   "tuneCents": 0.0,
+   "tuneCents": 4.0,
    "gainDB": 0.0,
    "source": "Strings/Cello Section/susvib/susvib_E1_v3_1.wav",
    "sourceSha256": "ee190b95be4f2416b9f41d248d255a4d7067b722f9b21482b30bc9872a9bb0d1",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 43,
@@ -402,7 +407,8 @@
    "gainDB": 0.0,
    "source": "Strings/Cello Section/susvib/susvib_G1_v1_1.wav",
    "sourceSha256": "9e5d24e8e28d6c7f650f9bb2b33d43c13e341a8bd33124c64e23881378b181ba",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 43,
@@ -428,7 +434,7 @@
    "frames": 39651,
    "loopStart": 10424,
    "loopEnd": 39651,
-   "tuneCents": -4.62,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Strings/Cello Section/susvib/susvib_B1_v1_1.wav",
    "sourceSha256": "4f95c087c4b8d87ee591e9d39c3c9caf085c6f1b9125eac3ca9e4e637da628ee",
@@ -443,11 +449,12 @@
    "frames": 46867,
    "loopStart": 19996,
    "loopEnd": 46867,
-   "tuneCents": -6.36,
+   "tuneCents": -1.0,
    "gainDB": 0.0,
    "source": "Strings/Cello Section/susvib/susvib_B1_v3_1.wav",
    "sourceSha256": "8331a0e13f41243efab111f9b5e9185524c27ee48631269acecafc954ab7eaa8",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 50,
@@ -462,7 +469,8 @@
    "gainDB": 0.0,
    "source": "Strings/Cello Section/susvib/susvib_D2_v1_1.wav",
    "sourceSha256": "e8640dec9febc6e39fcf06b19d2c95a85d5ff8c38f13c9879e69f551eaf38ab8",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 50,
@@ -488,7 +496,7 @@
    "frames": 37167,
    "loopStart": 15664,
    "loopEnd": 37167,
-   "tuneCents": -6.34,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Strings/Cello Section/susvib/susvib_F2_v1_1.wav",
    "sourceSha256": "162054eab4ba118924f8f8986cf1b17ccfd65211d1945743ffbae30b4953f901",
@@ -503,7 +511,7 @@
    "frames": 46601,
    "loopStart": 23168,
    "loopEnd": 46601,
-   "tuneCents": -4.18,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Strings/Cello Section/susvib/susvib_F2_v3_1.wav",
    "sourceSha256": "d965197faf2e6ab8675f1d65505e5ba934a5ab769412d314bad94133e18f24d0",
@@ -548,7 +556,7 @@
    "frames": 37923,
    "loopStart": 15804,
    "loopEnd": 37923,
-   "tuneCents": -4.97,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Strings/Cello Section/susvib/susvib_C3_v1_1.wav",
    "sourceSha256": "a614ee7ca821b44660236e47b89620cf914ec6ad27a99bc0d9764f47dbe512e1",
@@ -563,11 +571,12 @@
    "frames": 45005,
    "loopStart": 17940,
    "loopEnd": 45005,
-   "tuneCents": 6.55,
+   "tuneCents": 2.0,
    "gainDB": 0.0,
    "source": "Strings/Cello Section/susvib/susvib_C3_v3_1.wav",
    "sourceSha256": "51e884d54eea3bf4ba7ee35289a09f15ddb6a52cd849248d01bf18477ccbd07b",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 64,
@@ -608,11 +617,12 @@
    "frames": 37167,
    "loopStart": 24096,
    "loopEnd": 37167,
-   "tuneCents": -12.35,
+   "tuneCents": -1.0,
    "gainDB": 0.0,
    "source": "Strings/Cello Section/susvib/susvib_G3_v1_1.wav",
    "sourceSha256": "8d658346b8d2054fd534b3222b5d7a23196d22a83a68c3a04ffb76b21853a3db",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 67,
@@ -627,7 +637,8 @@
    "gainDB": 0.0,
    "source": "Strings/Cello Section/susvib/susvib_G3_v3_1.wav",
    "sourceSha256": "17df597c259a849870aa25e9fbfa6093371851f83ba7b9deb9cb9e1ec11463a7",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 71,
@@ -668,11 +679,12 @@
    "frames": 39111,
    "loopStart": 20568,
    "loopEnd": 39111,
-   "tuneCents": 3.87,
+   "tuneCents": -1.0,
    "gainDB": 0.0,
    "source": "Strings/Cello Section/susvib/susvib_D4_v1_1.wav",
    "sourceSha256": "b4aa3a7fec1f0e783fa560f493868c17045feb271738e3d6834d1b00594b1c38",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 74,
@@ -683,11 +695,12 @@
    "frames": 42478,
    "loopStart": 20544,
    "loopEnd": 42478,
-   "tuneCents": 6.89,
+   "tuneCents": -1.0,
    "gainDB": 0.0,
    "source": "Strings/Cello Section/susvib/susvib_D4_v3_1.wav",
    "sourceSha256": "2ea7f580738dbcf143b9c9f72703071aa7a8f6bfa33cdd2c2e5da961df1805bb",
-   "collection": "vsco2ce"
+   "collection": "vsco2ce",
+   "libraryCents": 0.0
   },
   {
    "pitch": 77,
@@ -713,7 +726,7 @@
    "frames": 46734,
    "loopStart": 30368,
    "loopEnd": 46734,
-   "tuneCents": 8.58,
+   "tuneCents": 0.0,
    "gainDB": 0.0,
    "source": "Strings/Cello Section/susvib/susvib_F4_v3_1.wav",
    "sourceSha256": "24ea4a0f892cb60c4a52d6a5b1ef8281e4e9a9f78b5f938e078da7cbbfd5ba19",

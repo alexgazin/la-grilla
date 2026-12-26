@@ -20,6 +20,7 @@ struct StudioView: View {
         let root=MusicalNotation.pitchClassName(project.keyRoot,keyRoot:project.keyRoot,minor:project.minor,spelling:PitchSpelling(rawValue:spellingValue) ?? .automatic)
         // 57: a song in a scale or handpan tuning shows it ("D Kurd").
         if let scale=project.scale,let kind=ScaleCatalog.kind(scale.kind){return root+" "+NSLocalizedString(kind.name,comment:"Scale")}
+        if let scale=project.scale,scale.kind=="custom"{return root+" "+(scale.name.flatMap{$0.isEmpty ? nil:$0} ?? NSLocalizedString("My pan",comment:"Scale"))}
         return root+" "+NSLocalizedString(project.minor ? "minor":"major",comment:"Key mode")
     }
     @Environment(\.verticalSizeClass) private var verticalSize
@@ -34,27 +35,37 @@ struct StudioView: View {
     // U64 · 58-LG: one workspace with floating bars that change on rotation, so the workspace (its
     // selection, scroll, zoom and open sheets) is the same view in portrait and landscape. The
     // content scrolls under the bars; each bar has its own GlassEffectContainer (one container for the
-    // whole screen tripped SwiftUI's SDF layer in the build-58 UI run).
+    // whole screen tripped SwiftUI's SDF layer in the build-58 UI run). 84: and a bar's container holds only glass
+    // that is always there. The console's crashed there again as a sheet closed; a row had just joined it, the likely cause. What comes and
+    // goes (that row, the loop chip, the room strip) stands outside with glass of its own.
     private var studioLayout: some View {
         workspaceStage
             .safeAreaBar(edge:.top,spacing:0){topBar}
             .safeAreaBar(edge:.bottom,spacing:0){bottomBar}
             .safeAreaBar(edge:.trailing,spacing:0){trailingBar}
     }
+    /// 84 · The header's height. A toast hangs under it: it stays long enough to be read, and over the header it hid Undo,
+    /// which is what most of its texts are about.
+    @State private var headerHeight:CGFloat=0
     private var topBar: some View {
-        GlassEffectContainer(spacing:LuzGlass.spacing){
-            VStack(spacing:6){
+        VStack(spacing:6){
+            GlassEffectContainer(spacing:LuzGlass.spacing){
                 if landscape{compactHeader}
                 else{header.disabled(recordLocked).opacity(recordLocked ? 0.45:1)}
-                tourCard
-                RoomStrip(session:session)   // 61 · J: the room strip under the header (empty without a room)
             }
+            tourCard
+            RoomStrip(session:session)   // 61 · J: the room strip under the header (empty without a room)
         }.modifier(StudioChrome(solid:solidChrome,edge:.top))
+        .onGeometryChange(for:CGFloat.self){$0.size.height}action:{headerHeight=$0}
     }
     @ViewBuilder private var bottomBar: some View {
-        if !landscape{GlassEffectContainer(spacing:LuzGlass.spacing){dock}.modifier(StudioChrome(solid:solidChrome,edge:.bottom))}
-        // 65: in landscape the loop chip floats alone at the bottom (the sidebar column has no height to spare).
-        else if session.partLoop != nil{GlassEffectContainer(spacing:LuzGlass.spacing){TransportLoopChip(session:session).frame(maxWidth:420)}
+        if !landscape{dock.modifier(StudioChrome(solid:solidChrome,edge:.bottom))}
+        // 65: in landscape the loop chip floats at the bottom (the sidebar column has no height to spare). 84: with the song's slider and
+        // volume over the Grid, as in portrait.
+        else if session.partLoop != nil || session.tab==0{HStack(spacing:LuzGlass.gap){
+                if session.partLoop != nil{TransportLoopChip(session:session).frame(maxWidth:420)}
+                if session.tab==0{TransportScrubber(session:session)}
+            }
             .padding(.horizontal,8).padding(.bottom,4).modifier(StudioChrome(solid:solidChrome,edge:.bottom))}
     }
     @ViewBuilder private var trailingBar: some View {
@@ -85,8 +96,9 @@ struct StudioView: View {
     private var stage: some View {
         VStack(spacing:0){
             notices
-            studioLayout
-        }.overlay(alignment:.top){toast}
+            studioLayout.overlay(alignment:.top){toast}
+                .overlay(alignment:.top){RoomHint(session:session,solid:solidChrome).padding(.top,headerHeight+8)}
+        }
         .animation(reduceMotion ? nil:Luz.Motion.morph,value:session.saveError).animation(reduceMotion ? nil:Luz.Motion.morph,value:session.audio.error)
         .background(Color.ink).foregroundStyle(Color.studioText)
         .overlay{if AudioRuntimeQA.enabled{AudioRuntimeQAView(session:session)}}
@@ -106,7 +118,7 @@ struct StudioView: View {
         if reduceMotion{return .easeOut(duration:0.15)}
         return session.toast == nil ? Luz.Motion.glassOut:Luz.Motion.glassIn
     }
-    /// A drop of glass from the top edge; solid over Jam.
+    /// A drop of glass under the header; solid over Jam.
     @ViewBuilder private var toast: some View {
         if let toast=session.toast{
             Label(LocalizedStringKey(toast),systemImage:toast=="Undo" ? "arrow.uturn.backward":toast=="Redo" ? "arrow.uturn.forward":"checkmark.circle")
@@ -114,7 +126,7 @@ struct StudioView: View {
                 .luzGlass()
                 .glassEffectTransition(Luz.uiTesting ? .identity:.materialize)
                 .environment(\.luzSolidChrome,solidChrome)
-                .padding(.top,8).transition(Luz.uiTesting ? .identity:.opacity)
+                .padding(.top,headerHeight+8).transition(Luz.uiTesting ? .identity:.opacity)
                 .accessibilityAddTraits(.updatesFrequently).allowsHitTesting(false)
         }
     }
@@ -155,7 +167,7 @@ struct StudioView: View {
             .scrollContentBackground(.hidden).tint(.mint).presentationDragIndicator(.visible)
             .luzSheet(sheet.luzSheetStyle)
             .modifier(TabletSheetSizing(sheet:sheet)) // 61 · I: .page and .form sizes on iPad (design §4.6); nothing on iPhone
-            .environment(\.luzSolidChrome,sheet == .perform || sheet == .karaoke || sheet == .backingMode)
+            .environment(\.luzSolidChrome,sheet == .perform || sheet == .karaoke || sheet == .backingMode || sheet == .tapeLooper)
     }
     @ViewBuilder private func sheetScreen(_ sheet:Session.Sheet)->some View {
         switch sheet {
@@ -220,6 +232,8 @@ struct StudioView: View {
         case .soundPacks: SoundPacksView(session:session)
         case .wholeSong: WholeSongView(session:session)
         case .loops: LoopsSheet(session:session)
+        // 85: how the drums are played.
+        case .drumTouch: GrooveSheet(session:session)
         case .dynamics: DynamicsView(session:session)
         case .practicePlayer: PracticePlayerView(session:session)
         // 61 · T: "Any song", the stems panel, chords and notes from a stem; P: karaoke (solid, like Perform); J: the room.
@@ -232,6 +246,7 @@ struct StudioView: View {
         case .studioTake: StudioTakeView(session:session)
         // 69 · Backing mode (solid, like Perform).
         case .backingMode: BackingModeView(session:session)
+        case .tapeLooper: TapeLooperView(session:session)
         }
     }
     /// Grid, Jam and Mixer replace each other with a short cross-fade and settle (no blur:
@@ -276,7 +291,7 @@ struct StudioView: View {
         }
         LuzGlassGroup{
             TransportLoopButton(session:session) // 66: a tap toggles (off keeps the bars); touch and hold: skip, play on, remove
-            Button{if session.performance.contextActive{session.sheet = .perform}}label:{CompactPosition(audio:session.audio,bpm:session.project.bpm).frame(minWidth:44,minHeight:44)}.buttonStyle(StudioQuietButtonStyle(plate:false)).accessibilityIdentifier("perform.transport").accessibilityValue(Text(verbatim:session.runtimeTraceReport))
+            Button{if session.performance.contextActive{session.sheet = .perform}}label:{CompactPosition(audio:session.audio,bpm:session.project.bpm).frame(minWidth:44,minHeight:44)}.buttonStyle(StudioQuietButtonStyle(plate:false)).accessibilityIdentifier("perform.transport").runtimeTraceValue(session)
         }
         StudioTabBar(session:session,puck:tabPuck,vertical:true)
         Spacer(minLength:0)
@@ -379,7 +394,7 @@ struct StudioView: View {
             LuzGlassGroup{
                 Button{if session.performance.contextActive{session.sheet = .perform}}label:{TransportReadout(session:session).padding(.leading,18).padding(.trailing,4)}
                     .buttonStyle(StudioQuietButtonStyle(plate:false)).luzZoomSource(Session.Sheet.perform,in:sheetZoom).accessibilityIdentifier("perform.transport")
-                    .accessibilityValue(Text(verbatim:session.runtimeTraceReport))
+                    .runtimeTraceValue(session)
                     .overlay(alignment:.bottomTrailing){HandsFreeIndicator(session:session).padding(.trailing,8).padding(.bottom,8)} // 60 · G: hands-free glyph, its own element
                 // 66 · Undo in the transport capsule (guidelines report); touch and hold for Redo and the history.
                 TransportUndoButton(session:session).padding(.trailing,4)
@@ -394,15 +409,22 @@ struct StudioView: View {
             }
         }.padding(.top,density.space(4))
     }
-    /// The console: one-hand bar, quick bar, transport and tabs, each floating on its own glass.
+    /// The console: one-hand bar, quick bar, transport and tabs, each floating on its own glass. 84: the transport and the
+    /// tabs share a container; the rows that come and go stand outside it with glass of their own (see `studioLayout`).
     private var dock: some View {
         VStack(spacing:LuzGlass.gap){
-            if oneHand{oneHandBar}
+            if oneHand{GlassEffectContainer(spacing:LuzGlass.spacing){oneHandBar}}
             HeardCommandRow(session:session) // 60 · G: "Heard …" with Undo, the console's top row (not an overlay)
             QuickBar(session:session).disabled(recordLocked)
             TransportLoopChip(session:session) // 65: "⟲ Intro · 1–4 · Play on" while a loop holds part of the song
-            transport
-            StudioTabBar(session:session,puck:tabPuck)
+            // 85: outside the container: it goes for a drum take and in a performance, and comes back as Perform's sheet closes into the transport.
+            TransportScrubber(session:session) // 77 · drag to any second of the song; Stop keeps the place
+            GlassEffectContainer(spacing:LuzGlass.spacing){
+                VStack(spacing:LuzGlass.gap){
+                    transport
+                    StudioTabBar(session:session,puck:tabPuck)
+                }
+            }
         }.padding(.horizontal,8).padding(.top,6).padding(.bottom,4)
         .animation(Luz.Motion.glass(Luz.Motion.glassIn,reduceMotion:reduceMotion || Luz.uiTesting),value:session.partLoop)
     }
@@ -667,8 +689,8 @@ private struct StudioKeyCommands: View {
             Button("Start a drum take") { session.tab = 1; session.record() }.keyboardShortcut("r", modifiers: [])
             Button("Loop on or off") { session.toggleLoop() }.keyboardShortcut("l", modifiers: [])
             Button("Focus or leave the section") { session.toggleFocus() }.keyboardShortcut("f", modifiers: [])
-            Button("Undo the last change") { session.undo() }.keyboardShortcut("z", modifiers: .command)
-            Button("Redo the last change") { session.redo() }.keyboardShortcut("z", modifiers: [.command, .shift])
+            Button("Undo the last change") { session.undo() }.keyboardShortcut("z", modifiers: .command).buttonRepeatBehavior(.enabled)
+            Button("Redo the last change") { session.redo() }.keyboardShortcut("z", modifiers: [.command, .shift]).buttonRepeatBehavior(.enabled)
             Button("Repeat the last action") { session.run(.repeatLast) }.keyboardShortcut("y", modifiers: .command)
             // I53: page-turner pedals send Page Down / Page Up.
             Button("Start a drum take (pedal)") { session.tab = 1; session.record() }.keyboardShortcut(.pageDown, modifiers: [])
@@ -677,6 +699,8 @@ private struct StudioKeyCommands: View {
             Button("Open Jam") { session.tab = 1 }.keyboardShortcut("2", modifiers: .command)
             Button("Open Mixer") { session.tab = 2 }.keyboardShortcut("3", modifiers: .command)
         }
+        // 84: a key or a pedal held too long must not start a take and stop it again; only ⌘Z and ⇧⌘Z go on.
+        .buttonRepeatBehavior(.disabled)
         .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
         .disabled(session.sheet != nil)
     }

@@ -1,11 +1,11 @@
 import XCTest
 
 final class AssistantCompositionTests:XCTestCase {
-    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=120}
+    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=240}
     @MainActor private func launch(screen:String="assistant-song-proposal")->XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication();app.launchArguments=["--uitesting","--device-output-startup","--screen",screen,"-AppleLanguages","(en)","-AppleLocale","en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         if screen=="grid"{XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))}
         else{XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout:15))}
         return app
@@ -79,7 +79,7 @@ final class AssistantCompositionTests:XCTestCase {
             XCTAssertEqual(state.value as? String,"Original")
             let proposal=app.buttons["assistant.b"];revealFully(proposal,in:app);proposal.tap()
             wait(state,NSPredicate(format:"label == 'PLAYING' AND value == 'Preview'"))
-            let control=change=="mode" ? app.buttons["Commands"]:app.buttons["assistant.language.en"]
+            let control=change=="mode" ? app.buttons["Commands"]:app.buttons["assistant.language.ru"] // 84: the examples start in the interface's language
             let scroll=app.scrollViews["assistant.review-scroll"]
             for _ in 0..<10 {
                 let viewport=scroll.frame.intersection(app.frame),frame=control.frame
@@ -91,8 +91,8 @@ final class AssistantCompositionTests:XCTestCase {
             control.tap()
             if change=="language" {
                 wait(control,NSPredicate{_,_ in control.exists && control.isSelected})
-                XCTAssertEqual(control.label,"EN")
-                XCTAssertFalse(app.buttons["assistant.language.ru"].isSelected)
+                XCTAssertEqual(control.label,"RU")
+                XCTAssertFalse(app.buttons["assistant.language.en"].isSelected)
             }
             // Check the actual Session preview flag and transport even after
             // the review controls disappear; hiding the proposal is insufficient.
@@ -153,7 +153,7 @@ final class AssistantCompositionTests:XCTestCase {
     }
 
     @MainActor private func wait(_ element:XCUIElement,_ predicate:NSPredicate){
-        XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:predicate,object:element)],timeout:5),.completed)
+        XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:predicate,object:element)],timeout:15),.completed)
     }
     @MainActor private func openJazzReview(_ app:XCUIApplication){
         app.buttons["assistant.open"].tap();XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout:5))

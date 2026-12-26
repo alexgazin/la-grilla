@@ -11,13 +11,13 @@ final class Build53UITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
             + (screen.map { ["--screen", $0] } ?? []) + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         if screen != "projects" { XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30)) }
         return app
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -37,7 +37,7 @@ final class Build53UITests: XCTestCase {
     }
 
     @MainActor private func reach(_ element: XCUIElement, in scroll: XCUIElement, _ name: String) {
-        for _ in 0..<12 where !(element.exists && element.isHittable) { scroll.swipeUp() }
+        for _ in 0..<12 { if element.exists && element.isHittable { break }; scroll.swipeUp() }
         XCTAssertTrue(element.exists, "\(name) should be on the screen")
     }
 
@@ -112,11 +112,11 @@ final class Build53UITests: XCTestCase {
         // The EQ button carries an identifier, so it is found by that, not by its label.
         let eq = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'mixer.eq.'")).firstMatch
         XCTAssertTrue(eq.waitForExistence(timeout: 15))
-        for _ in 0..<6 where !eq.isHittable { app.swipeUp() }
+        for _ in 0..<6 { if eq.isHittable { break }; app.swipeUp() }
         eq.tap()
         XCTAssertTrue(app.navigationBars["Parametric EQ"].waitForExistence(timeout: 8))
         let without = app.buttons["eq.listen.1"]
-        for _ in 0..<8 where !without.isHittable { app.swipeUp() }
+        for _ in 0..<8 { if without.isHittable { break }; app.swipeUp() }
         without.tap()
         app.buttons["eq.play"].tap()
         XCTAssertTrue(any(app, "eq.match").waitForExistence(timeout: 60), "Levels are matched before the version without the EQ plays")
@@ -140,11 +140,11 @@ final class Build53UITests: XCTestCase {
         XCTAssertTrue(example.waitForExistence(timeout: 8)); example.tap()
         let scroll = app.scrollViews["assistant.review-scroll"]
         let generate = app.buttons["assistant.generate"]
-        for _ in 0..<8 where !generate.isHittable { scroll.swipeUp() }
+        for _ in 0..<8 { if generate.isHittable { break }; scroll.swipeUp() }
         generate.tap()
         let discard = app.buttons["assistant.discard"]
         XCTAssertTrue(discard.waitForExistence(timeout: 20))
-        for _ in 0..<8 where !discard.isHittable { scroll.swipeUp() }
+        for _ in 0..<8 { if discard.isHittable { break }; scroll.swipeUp() }
         discard.tap()
         XCTAssertTrue(eventually { !app.buttons["assistant.apply"].exists }, "Discard closes the proposal")
         app.navigationBars["Claude"].buttons["Cancel"].firstMatch.tap()
@@ -152,11 +152,11 @@ final class Build53UITests: XCTestCase {
         // Name ideas for a new song.
         app.buttons["commands.open"].tap()
         let field = app.textFields["commands.field"]; XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("new project\n")
+        field.enter("new project")
         // The name section sits below "Track in a minute" and "Start with a beat" (build 54).
         XCTAssertTrue(app.navigationBars["New project"].waitForExistence(timeout: 10))
         let idea = app.buttons["project.name-idea.0"]
-        for _ in 0..<5 where !(idea.exists && idea.isHittable) { app.swipeUp() }
+        for _ in 0..<5 { if idea.exists && idea.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(idea.waitForExistence(timeout: 10))
         let name = idea.label
         idea.tap()
@@ -186,7 +186,7 @@ final class Build53UITests: XCTestCase {
         let app = launch("jam")
         let kick = any(app, "jam.layer.drag.0"), hats = any(app, "jam.layer.drag.2")
         XCTAssertTrue(kick.waitForExistence(timeout: 15) && hats.waitForExistence(timeout: 5))
-        for _ in 0..<6 where !(kick.isHittable && hats.isHittable) { app.swipeUp() }
+        for _ in 0..<6 { if kick.isHittable && hats.isHittable { break }; app.swipeUp() }
         kick.press(forDuration: 1.2, thenDragTo: hats, withVelocity: .slow, thenHoldForDuration: 0.6)
         XCTAssertTrue(eventually(10) { app.buttons["Undo"].firstMatch.isEnabled }, "The swap is one edit")
     }
@@ -242,10 +242,10 @@ final class Build53UITests: XCTestCase {
         let app = launch("jam")
         app.buttons["commands.open"].tap()
         let field = app.textFields["commands.field"]; XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("beat machine\n")
+        field.enter("beat machine")
         XCTAssertTrue(app.navigationBars["Beat machine"].waitForExistence(timeout: 15))
         let own = app.buttons["beat.sound.own"]
-        for _ in 0..<8 where !own.exists || !own.isHittable { app.swipeUp() }
+        for _ in 0..<8 { guard !own.exists || !own.isHittable else { break }; app.swipeUp() }
         XCTAssertTrue(own.exists, "My sound sits with the bass sounds")
     }
 }

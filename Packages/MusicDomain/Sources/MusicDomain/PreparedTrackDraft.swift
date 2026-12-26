@@ -9,6 +9,16 @@ public struct PreparedTrackDraft: Sendable {
 
     public var bundle: PortableProjectBundle { PortableProjectBundle(project: project, assets: assets) }
 
+    /// 84 · The draft with its levels (`AutoLevels`), so Listen plays, Create saves and an export writes the same mix. `samples`: the
+    /// draft's own with the recorded instruments its tracks name.
+    public func levelled(words: String, samples: SampleLibrary) async throws -> Self {
+        guard let levels = try await AutoLevels.measure(project, words: words, samples: samples) else { return self }
+        var song = project
+        guard AutoLevels.apply(levels, measured: project, to: &song, revision: project.revision) else { return self }
+        try song.validate()
+        return Self(project: song, assets: assets, samples: self.samples, loops: loops)
+    }
+
     public static func make(brief: TrackBrief, name: String, factoryDirectory: URL?, sourcePrompt: String = "") throws -> Self {
         try Task.checkCancellation()
         var project = try arrangedProject(brief: brief, name: name, sourcePrompt: sourcePrompt)
@@ -58,6 +68,7 @@ public struct PreparedTrackDraft: Sendable {
             }
         }
         try Task.checkCancellation()
+        AppMusic.record(&project, given: brief.given(in: project, prompt: sourcePrompt))
         try project.validate()
         return Self(project: project, assets: files, samples: library, loops: !composedEnding)
     }
@@ -71,6 +82,8 @@ public struct PreparedTrackDraft: Sendable {
         // 61: the catalog instruments the description named, on the tracks that suit them
         // (`Project.setInstrument` / `setKit`: the domain names them, the app loads their banks).
         var wanted = brief.instruments
+        // 84: a violin or a trumpet named alone is placed by the band (`StyleBand.lineup`): it leads.
+        if let line = wanted?.chords, wanted?.melody == nil, MissingSounds.leads(line), line == InstrumentRequest.plan(sourcePrompt)?.chords { wanted?.chords = nil }
         // 65: with no beat and no groove, the tracks the description leaves alone play the genre's
         // recorded instruments (`InstrumentCatalog.defaults(for:)`: the upright bass under a handpan),
         // not the builder's synth presets.
@@ -92,6 +105,13 @@ public struct PreparedTrackDraft: Sendable {
         var notes: [String] = []
         _ = ClaudeBacking.applyInstruments(band, to: &project, repairs: &notes)
         StyleBand.applySynths(lineup.synths, to: &project)
+        // 84: "no bass", "only handpan": the bass line the builder wrote is left out, and with "only …" its lead plays the instrument named.
+        if lineup.refusesBass {
+            for id in project.tracks.indices.filter({ AudibleArrangement.part(of: $0, in: project) == .bass }).map({ project.tracks[$0].id }) { try? project.deleteTrack(id) }
+        }
+        if lineup.only || brief.beatlessGenre != nil, lineup.instruments.melody == nil, lineup.synths[.melody] == nil, let named = lineup.instruments.chords, InstrumentCatalog.entry(named)?.fits(.melody) == true {
+            for index in project.tracks.indices where AudibleArrangement.part(of: index, in: project) == .lead && project.tracks[index].studioSound == nil { try? project.setInstrument(named, track: index) }
+        }
         // 64: the drums play a recorded kit that suits the description, its beats fitted to the kit's
         // pads; here, so the picture draws the hits the saved draft plays.
         if RecordedKits.enabled, RecordedKits.hasDrums(project), case .kit(let id) = RecordedKits.wish(for: brief, prompt: sourcePrompt) {
@@ -109,14 +129,31 @@ public struct PreparedTrackDraft: Sendable {
         Texture.apply(brief.styleProfile?.textureSpec(texture, words: sourcePrompt) ?? texture, to: &project)
         // 66: an acoustic style plays no synths: its stand-ins give way to recorded instruments, before
         // the levels below.
-        if let style = brief.styleProfile { AudibleArrangement.voice(&project); style.finish(&project) }
+        // 84: never a recording the description named or the style chose; its synth plays only until its pack arrives.
+        if let style = brief.styleProfile {
+            AudibleArrangement.voice(&project)
+            style.finish(&project, tracks: Set(project.tracks.filter { InstrumentCatalog.entry($0.studioSound) == nil }.map(\.id)), words: sourcePrompt)
+        }
+        // 84: nor does a description that refuses them.
+        if !InstrumentRequest.synthRefusal(sourcePrompt).isEmpty { AudibleArrangement.voice(&project); MusicStyleProfile.finishWithoutSynths(&project, words: sourcePrompt) }
         // 65: the bass and the lead are heard (a stand-in synth where nothing else plays) at the
         // generated-song levels.
         AudibleArrangement.finish(&project)
         // 67 · The drums played the way human drummers play the style (`LiveGroove`), not on the grid.
-        if let drummers = LiveGroove.style(words: sourcePrompt, genre: genre) {
+        // 84: a tabla, a tombak or a darbuka the words name plays its own cycles, not these steps.
+        let byHand = HandDrums.play(in: &project, words: sourcePrompt, variation: Int(brief.seed &- 1) % 4, seed: UInt64(brief.seed) &+ StyleHarmony.seed(sourcePrompt))
+        if byHand.patterns.isEmpty, let drummers = LiveGroove.style(words: sourcePrompt, genre: genre) {
             LiveGroove.perform(&project, style: drummers, seed: UInt64(brief.seed) &+ StyleHarmony.seed(sourcePrompt))
         }
+        // 84: "no drums in the intro", "no kick" hold in a song form too.
+        DrumWish.settle(&project, words: sourcePrompt)
+        // 84: "only bass and drums" keeps its chords muted, as in the composer.
+        let rhythmOnly = RhythmOnly(TrackBrief.asksOnlyGroove(sourcePrompt) ? "only drums and bass" : sourcePrompt)
+        rhythmOnly.apply(to: &project, before: project, repairs: &notes)
+        if rhythmOnly.muted.contains(.melody) {
+            for id in project.tracks.filter({ $0.role == .melody && !SongEditParser.isBassName($0.name) }).map(\.id) { try? project.deleteTrack(id) }
+        }
+        DrumTouch.give(to: &project, words: sourcePrompt, genre: genre)   // 85
         // 65 · "Guide vocal (sketch voice)": a topline the guide singer sings in front of the band, on the
         // "oo" choir pad until its phrases are rendered (and in exports, which leave the guide singer out).
         if brief.vocal == true { VocalTopline.add(to: &project, seed: UInt64(brief.seed), sound: try? VocalTopline.choirPad().asset) }

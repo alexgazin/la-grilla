@@ -56,7 +56,16 @@
    "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)",
    "octaveOffset": 1,
    "minPitch": 0,
-   "maxPitch": 54
+   "maxPitch": 54,
+   "fileTune": {
+    "susvib_C1_v1_1.wav": 0,
+    "susvib_E1_v1_1.wav": 4,
+    "susvib_E1_v3_1.wav": 5,
+    "susvib_B1_v1_1.wav": 0,
+    "susvib_B1_v3_1.wav": -1,
+    "susvib_F2_v1_1.wav": 0,
+    "susvib_F2_v3_1.wav": 0
+   }
   },
   {
    "type": "folder",
@@ -76,7 +85,14 @@
    "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)",
    "octaveOffset": 1,
    "minPitch": 65,
-   "maxPitch": 127
+   "maxPitch": 127,
+   "fileTune": {
+    "VlnEns_susVib_F#3_v1.wav": 0,
+    "VlnEns_susVib_F#3_v2.wav": -1,
+    "VlnEns_susVib_A3_v1.wav": 3,
+    "VlnEns_susVib_B4_v1.wav": 0,
+    "VlnEns_susVib_D5_v1.wav": 0
+   }
   }
  ],
  "core": {

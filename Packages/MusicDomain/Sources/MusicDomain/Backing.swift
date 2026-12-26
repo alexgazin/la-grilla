@@ -101,10 +101,20 @@ public struct SectionBacking: Codable, Equatable, Hashable, Sendable {
     /// 65: tracks (by id) that rest in this part: a build's bass waits for its entry, an ostinato
     /// intro is the chords alone (`StyleForms`). Their clips stay; the compiled notes leave them out.
     public var restingTracks: [UUID]?
+    /// 74: seeds the figure variants of this part (`BackingRender.figure`); nil = the classic figure.
+    /// Optional, so older files decode; the composer fills it from its own seed.
+    public var variety: UInt64?
+    /// 84: the style's own hand in the chords and the bass (`BackingManner`); nil = the plain figures. The keys of 84 are optional like the
+    /// ones above: an older app ignores them.
+    public var manner: BackingManner?
+    /// 84: where the middle of a beat falls for the chords and the bass (0.66: triplets, like the drummer's); nil = straight.
+    public var swing: Double?
+    /// 84: the song ends with this part: the chords and the bass hold its last bar.
+    public var closes: Bool?
     public init(texture: ChordTexture? = nil, bass: BassStyle? = nil, energy: SectionEnergy? = nil, rhythm: String? = nil, feel: FeelLevel? = nil, strumHand: StrumHand? = nil,
-                players: SessionPlayers? = nil, voicing: ChordVoicing? = nil, restingTracks: [UUID]? = nil) {
+                players: SessionPlayers? = nil, voicing: ChordVoicing? = nil, restingTracks: [UUID]? = nil, variety: UInt64? = nil) {
         self.texture = texture; self.bass = bass; self.energy = energy; self.rhythm = rhythm; self.feel = feel; self.strumHand = strumHand; self.players = players
-        self.voicing = voicing; self.restingTracks = restingTracks
+        self.voicing = voicing; self.restingTracks = restingTracks; self.variety = variety
     }
     public var resolvedTexture: ChordTexture { texture ?? .sustain }
     public var resolvedEnergy: SectionEnergy { energy ?? .normal }
@@ -116,7 +126,7 @@ public struct SectionBacking: Codable, Equatable, Hashable, Sendable {
     public var stored: SectionBacking? {
         let chosen56 = texture != nil || bass != nil || energy != nil || rhythm != nil
         let chosen58 = feel != nil || strumHand != nil
-        return chosen56 || chosen58 || players != nil || voicing != nil || restingTracks != nil ? self : nil
+        return chosen56 || chosen58 || players != nil || voicing != nil || restingTracks != nil || variety != nil || manner != nil || swing != nil || closes != nil ? self : nil
     }
 }
 
@@ -170,8 +180,8 @@ public enum BackingRender {
     static let step = barTicks / 16
 
     /// One hit of a one-bar figure, in sixteenth steps.
-    struct Hit {
-        enum Pick { case chord, strumDown, strumUp, upper, tone(Int) }
+    struct Hit: Equatable {
+        enum Pick: Equatable { case chord, strumDown, strumUp, upper, tone(Int) }
         var step: Int
         var length: Int
         var pick: Pick
@@ -188,8 +198,11 @@ public enum BackingRender {
     /// 65: so does a part's voicing (the bass ignores it).
     static func backing(at tick: Int, in sections: [Section], bass: Bool = false) -> SectionBacking {
         guard let backing = section(at: tick, in: sections)?.backing else { return SectionBacking() }
-        return SectionBacking(texture: backing.texture, bass: backing.bass, energy: backing.energy, feel: backing.feel, strumHand: bass ? nil : backing.strumHand,
-                              voicing: bass ? nil : backing.voicing)
+        var sounding = SectionBacking(texture: backing.texture, bass: backing.bass, energy: backing.energy, feel: backing.feel, strumHand: bass ? nil : backing.strumHand,
+                                      voicing: bass ? nil : backing.voicing, variety: backing.variety)
+        sounding.manner = backing.manner
+        if backing.closes == true, let section = section(at: tick, in: sections), section.id == sections.last?.id, tick >= section.start + section.length - barTicks { sounding.closes = true }
+        return sounding
     }
 
     /// Splits [start, end) at bar lines and groups bars whose `key` is equal.
@@ -208,7 +221,7 @@ public enum BackingRender {
 
     // MARK: Chords
 
-    static func figure(_ texture: ChordTexture, _ energy: SectionEnergy) -> [Hit] {
+    static func legacyFigure(_ texture: ChordTexture, _ energy: SectionEnergy) -> [Hit] {
         switch (texture, energy) {
         case (.sustain, .dense), (.pad, .dense): return [Hit(step: 0, length: 8, pick: .chord, accent: 4), Hit(step: 8, length: 8, pick: .chord, accent: -6)]
         case (.sustain, _), (.pad, _): return []   // held for the whole run
@@ -272,10 +285,15 @@ public enum BackingRender {
     /// all inside `reach` (the chord instrument's range). Strums keep their guitar shapes and the
     /// handpan ripple (or a handpan song) its own notes.
     public static func chordNotes(_ chord: Chord, start: Int, end: Int, velocity base: Int, sections: [Section], track: Int, instrument: [Int]? = nil, feel: BackingFeel? = nil,
-                                  styled: [ChordVoicing: [Int]] = [:], hasBass: Bool = true, reach: ClosedRange<Int> = 0...127) -> [CompiledNote] {
+                                  styled: [ChordVoicing: [Int]] = [:], hasBass: Bool = true, reach: ClosedRange<Int> = 0...127, strummed: Bool = true, seed: UInt64 = 0) -> [CompiledNote] {
         let written = chord.notes
         guard end > start, !written.isEmpty else { return [] }
         var result: [CompiledNote] = []
+        // 84: a part with a voicing stays inside the instrument's recordings: the chord as written, an arpeggio's octave and a strum's low
+        // strings too. A chord the musician shaped is played as it is, and so is a handpan's own scale.
+        func inside(_ notes: [CompiledNote], _ part: SectionBacking) -> [CompiledNote] {
+            part.voicing == nil || instrument != nil || !VoiceLeading.isFree(chord) ? notes : RecordedRange.fitted(notes, into: reach)
+        }
         for run in runs(start, end, key: { backing(at: $0, in: sections) }) {
             let texture = run.key.resolvedTexture, energy = run.key.resolvedEnergy
             let style = feel.map { PartFeel($0, backing: run.key, texture: texture, chord: chord) }
@@ -292,22 +310,35 @@ public enum BackingRender {
                 }
                 voiced = true
             }
-            if texture == .sustain || texture == .pad, energy != .dense {
+            // 84: a part that names its variant is written for the instrument that plays it.
+            let variant = BackingVariety.variant(run.key.variety)
+            if variant != nil, run.key.closes == true || texture != .handpan && (texture != .strum || !strummed) { pitches = fitted(pitches, reach: reach, root: chord.root, hasBass: hasBass) }
+            if texture == .sustain || texture == .pad || run.key.closes == true, energy != .dense || run.key.closes == true {
                 var held = pitches
                 if texture == .pad, !voiced, let low = pitches.min() { held = pitches.filter { $0 != low } + [low + 12]; if energy == .calm { held = Array(held.suffix(3)) } }
                 let v = velocity(base, accent: 0, energy: energy, texture: texture)
-                result += held.map { CompiledNote(tick: run.start, duration: run.end - run.start, pitch: min(127, $0), velocity: v, track: track) }
+                result += inside(held.map { CompiledNote(tick: run.start, duration: run.end - run.start, pitch: min(127, $0), velocity: v, track: track) }, run.key)
                 continue
             }
-            let hits = figure(texture, energy)
+            // 84: a part that names its variant answers itself in every fourth bar, and a long chord moves its upper notes.
+            let long = end - start > 2 * barTicks
+            let classic = variant == nil ? figure(texture, energy, seed: seed ^ (run.key.variety ?? 0)) : []
+            func hits(in bar: Int) -> [Hit] {
+                guard let variant else { return classic }
+                let place = (bar - (section(at: max(bar, run.start), in: sections)?.start ?? 0)) / barTicks
+                return composed(texture, energy, variant: variant, manner: run.key.manner, turn: place % 4 == 3, moved: long && (bar - start) / barTicks % 2 == 1)
+            }
+            let opening = hits(in: run.start / barTicks * barTicks)
             // 57: on a handpan song the ripple plays the instrument's own notes of the chord.
             let tones = texture == .handpan ? (instrumentTones(pitches, instrument: instrument) ?? field(pitches, texture: texture)) : field(pitches, texture: texture)
-            let strum = style?.strum
+            var strum = style?.strum
+            // Keys that play a strum keep the low thirds of the guitar's shape out of their left hand.
+            if variant != nil, !strummed, let shape = strum?.strings { strum?.strings = fitted(shape, reach: reach, root: chord.root, hasBass: hasBass) }
             var notes: [CompiledNote] = []
             var played = false
             var bar = run.start / barTicks * barTicks
             while bar < run.end {
-                for hit in hits {
+                for hit in hits(in: bar) {
                     let onset = bar + hit.step * step
                     guard onset >= run.start, onset < run.end else { continue }
                     played = played || onset == run.start
@@ -317,17 +348,19 @@ public enum BackingRender {
                 bar += barTicks
             }
             // A chord that starts between the figure's hits is still heard when it starts.
-            if !played, texture != .offbeat {
-                let next = hits.map { run.start / barTicks * barTicks + $0.step * step }.filter { $0 > run.start }.min() ?? run.end
+            if !played, texture != .offbeat || run.key.manner == .comping {
+                let next = opening.map { run.start / barTicks * barTicks + $0.step * step }.filter { $0 > run.start }.min() ?? run.end
                 let length = min(run.end, max(next, run.start + 2 * step)) - run.start
                 notes += render(Hit(step: 0, length: 0, pick: texture == .strum ? .strumDown : .chord), at: run.start, length: length,
                                 pitches: pitches, tones: tones, base: base, energy: energy, texture: texture, track: track, strum: strum)
             }
             // 58 · Р3: broken chords, arpeggios and the ripple ring on until the chord changes.
             if style?.pedal == true { notes = VoiceLeading.pedal(notes, until: run.end) }
-            result += notes
+            // A handpan's ripple is its own scale, wherever it lies.
+            if variant != nil, texture != .handpan || instrument == nil { notes = notes.map { var note = $0; note.pitch = folded(note.pitch, into: reach); return note } }
+            result += inside(notes, run.key)
         }
-        return result
+        return swung(result, in: sections)
     }
 
     static func render(_ hit: Hit, at onset: Int, length: Int, pitches: [Int], tones: [Int], base: Int, energy: SectionEnergy, texture: ChordTexture, track: Int, strum: Strum? = nil) -> [CompiledNote] {
@@ -450,10 +483,10 @@ public enum BackingRender {
 
     // MARK: Bass
 
-    struct BassHit { var step: Int; var length: Int; var tone: BassTone; var accent: Int = 0 }
+    struct BassHit: Equatable { var step: Int; var length: Int; var tone: BassTone; var accent: Int = 0 }
     enum BassTone { case root, third, fifth, octave, approach }
 
-    static func bassFigure(_ style: BassStyle, _ energy: SectionEnergy) -> [BassHit] {
+    static func legacyBassFigure(_ style: BassStyle, _ energy: SectionEnergy) -> [BassHit] {
         switch (style, energy) {
         case (.held, .dense): return [BassHit(step: 0, length: 8, tone: .root), BassHit(step: 8, length: 8, tone: .root, accent: -6)]
         case (.held, _): return []
@@ -474,7 +507,7 @@ public enum BackingRender {
             return [BassHit(step: 0, length: 3, tone: .root, accent: 6), BassHit(step: 3, length: 2, tone: .root, accent: -6), BassHit(step: 6, length: 2, tone: .fifth),
                     BassHit(step: 10, length: 2, tone: .octave), BassHit(step: 12, length: 3, tone: .root)]
         case (.syncopated, .dense):
-            return bassFigure(.syncopated, .normal) + [BassHit(step: 14, length: 1, tone: .fifth, accent: -8), BassHit(step: 15, length: 1, tone: .octave, accent: -8)]
+            return legacyBassFigure(.syncopated, .normal) + [BassHit(step: 14, length: 1, tone: .fifth, accent: -8), BassHit(step: 15, length: 1, tone: .octave, accent: -8)]
         case (.ostinato, .calm): return zip([0, 6, 8], [BassTone.root, .fifth, .root]).map { BassHit(step: $0, length: $0 == 6 ? 2 : 6, tone: $1) }
         case (.ostinato, .normal): return zip([0, 3, 6, 8, 11, 14], [BassTone.root, .fifth, .octave, .root, .fifth, .octave]).map { BassHit(step: $0, length: 3, tone: $1, accent: $0 % 8 == 0 ? 4 : -2) }
         case (.ostinato, .dense): return zip([0, 2, 3, 6, 8, 10, 11, 14], [BassTone.root, .fifth, .octave, .fifth, .root, .fifth, .octave, .fifth]).map { BassHit(step: $0, length: 2, tone: $1) }
@@ -493,15 +526,26 @@ public enum BackingRender {
     /// With `feel` (58 · Р4) a part that plays with a feel gets fingers instead of a gate: a 0.85
     /// gate on played lines, ±4 velocity per note and, in Natural and Loose, a muted ghost note a
     /// sixteenth before the chord changes (not on an 808).
-    public static func bassNotes(_ chord: Chord, next: Chord?, start: Int, end: Int, project: Project, track: Int, feel: BackingFeel? = nil) -> [CompiledNote] {
+    public static func bassNotes(_ chord: Chord, next: Chord?, start: Int, end: Int, project: Project, track: Int, feel: BackingFeel? = nil, seed: UInt64 = 0) -> [CompiledNote] {
         guard end > start else { return [] }
         // 65: inside the bass instrument's range (`Compiler.bassFloor`; a classic bass as before).
         let floor = Compiler.bassFloor(project.tracks[track])
+        // 84: a didgeridoo as the bass has one octave: its fifths and octaves lie inside it.
+        let small = InstrumentCatalog.entry(project.tracks[track].studioSound).map(\.range).flatMap { $0.count < 24 ? $0 : nil }
         let root = Compiler.bassPitch(for: chord, register: project.bassOctave, floor: floor)
         let classes = Set(chord.notes.map { (($0 % 12) + 12) % 12 })
         let rootClass = ((root % 12) + 12) % 12
-        let fifth = classes.contains((rootClass + 7) % 12) || !classes.contains((rootClass + 6) % 12) ? 7 : 6
-        let third = classes.contains((rootClass + 3) % 12) && !classes.contains((rootClass + 4) % 12) ? 3 : 4
+        // 74: the bass takes the chord's own fifth (a diminished chord's b5, an augmented chord's #5), measured from the
+        // chord's root, so a slash bass such as G/B walks the G (a minor third above the B), not an F♯ the chord does not hold.
+        // A suspended chord's walking "third" is its own 4th or 2nd, not a major third that the chord leaves out.
+        func has(_ interval: Int) -> Bool { classes.contains((rootClass + interval) % 12) }
+        let chordRootClass = ((chord.root % 12) + 12) % 12
+        func hasAboveChordRoot(_ interval: Int) -> Bool { classes.contains((chordRootClass + interval) % 12) }
+        let fifthAbove = hasAboveChordRoot(7) ? 7 : hasAboveChordRoot(6) ? 6 : hasAboveChordRoot(8) ? 8 : 7
+        let fifth = ((chordRootClass + fifthAbove) - rootClass + 12) % 12
+        let hasThird = has(3) || has(4)
+        let third = has(3) && !has(4) ? 3 : (!hasThird && has(5) ? 5 : (!hasThird && has(2) ? 2 : 4))
+        let composed = BackingVariety.variant(section(at: start, in: project.sections)?.backing?.variety) != nil
         let nextRoot = next.map { Compiler.bassPitch(for: $0, register: project.bassOctave, floor: floor) }
         func pitch(_ tone: BassTone, lastBar: Bool) -> Int {
             switch tone {
@@ -511,15 +555,24 @@ public enum BackingRender {
             case .octave: return root + 12 <= 72 ? root + 12 : root
             case .approach:
                 guard lastBar, let target = nextRoot, target != root else { return root + fifth + 2 <= 72 ? root + fifth + 2 : root + third }
-                let below = target - 1
-                return abs(below - root) <= 7 ? below : (target > root ? root + fifth + 1 : root - 1)
+                // 84: an octave up where the instrument has nothing below (the finger bass has no A1); in a composed part always the semitone under the next root.
+                let below = target - 1 < floor ?? (composed ? 24 : 0) ? target + 11 : target - 1
+                return composed || abs(below - root) <= 7 ? below : (target > root ? root + fifth + 1 : root - 1)
             }
         }
         var result: [CompiledNote] = []
         for run in runs(start, end, key: { backing(at: $0, in: project.sections, bass: true) }) {
             let style = run.key.bass, energy = run.key.resolvedEnergy
             let shift = energy == .calm ? -10 : energy == .dense ? 4 : 0
-            let hits = bassFigure(style ?? .held, energy)
+            let variant = BackingVariety.variant(run.key.variety), closes = run.key.closes == true
+            let classic = variant == nil ? bassFigure(style ?? .held, energy, seed: seed ^ (run.key.variety ?? 0)) : []
+            func hits(in bar: Int) -> [BassHit] {
+                guard !closes else { return [] }
+                guard let variant else { return classic }
+                let place = (bar - (section(at: max(bar, run.start), in: project.sections)?.start ?? 0)) / barTicks
+                return composedBass(style ?? .held, energy, variant: variant, manner: run.key.manner, turn: place % 4 == 3)
+            }
+            let opening = hits(in: run.start / barTicks * barTicks)
             let level = feel.map { $0.level(run.key) } ?? FeelLevel.none
             let fingers = feel.flatMap { level == FeelLevel.none ? nil : $0.dice }
             let gate = fingers == nil ? project.bassGate : min(project.bassGate, feelGate)
@@ -528,7 +581,7 @@ public enum BackingRender {
                 let wobble = fingers.map { Int(($0.signed(tick: tick, pitch: pitch, salt: 11) * 4).rounded()) } ?? 0
                 return min(127, max(1, value + wobble))
             }
-            if hits.isEmpty {
+            if opening.isEmpty {
                 result.append(CompiledNote(tick: run.start, duration: max(1, Int(Double(run.end - run.start) * project.bassGate)), pitch: root,
                                            velocity: velocity(94 + shift, tick: run.start, pitch: root), track: track, instrument: 2))
                 continue
@@ -538,25 +591,25 @@ public enum BackingRender {
             var bar = run.start / barTicks * barTicks
             while bar < run.end {
                 let lastBar = bar + barTicks >= end
-                for hit in hits {
+                for hit in hits(in: bar) {
                     let onset = bar + hit.step * step
                     guard onset >= run.start, onset < run.end else { continue }
                     played = played || onset == run.start
                     let length = max(30, Int(Double(min(hit.length * step, run.end - onset)) * gate))
-                    let note = min(127, max(0, pitch(hit.tone, lastBar: lastBar)))
+                    let tone = pitch(hit.tone, lastBar: lastBar), note = min(127, max(0, small.map { RecordedRange.fold(tone, into: $0) } ?? tone))
                     result.append(CompiledNote(tick: onset, duration: min(length, run.end - onset), pitch: note,
                                                velocity: velocity(94 + hit.accent + shift, tick: onset, pitch: note), track: track, instrument: 2))
                 }
                 bar += barTicks
             }
             if !played {
-                let next = hits.map { run.start / barTicks * barTicks + $0.step * step }.filter { $0 > run.start }.min() ?? run.end
+                let next = opening.map { run.start / barTicks * barTicks + $0.step * step }.filter { $0 > run.start }.min() ?? run.end
                 let length = max(30, Int(Double(min(run.end, max(next, run.start + 2 * step)) - run.start) * gate))
                 result.append(CompiledNote(tick: run.start, duration: min(length, run.end - run.start), pitch: root, velocity: velocity(94 + shift, tick: run.start, pitch: root), track: track, instrument: 2))
             }
             // A muted ghost note a sixteenth before the chord changes (Natural and Loose).
             let ghostTick = run.end - step
-            let changes = next.map { $0 != chord } ?? false
+            let changes = !closes && (next.map { $0 != chord } ?? false)
             guard let feel, level == .natural || level == .loose, !feel.bass808, changes, run.end == end, ghostTick > run.start,
                   let chosen = style, ghostStyles.contains(chosen), !result[first...].contains(where: { $0.tick == ghostTick }) else { continue }
             for index in first..<result.count where result[index].tick < ghostTick && result[index].tick + result[index].duration > ghostTick {
@@ -564,7 +617,7 @@ public enum BackingRender {
             }
             result.append(CompiledNote(tick: ghostTick, duration: step / 2, pitch: root, velocity: ghostVelocity, track: track, instrument: 2))
         }
-        return result
+        return swung(result, in: project.sections)
     }
 
     // MARK: Drums
@@ -577,7 +630,8 @@ public enum BackingRender {
     public static func shapeDrums(_ notes: [CompiledNote], project: Project) -> [CompiledNote] {
         // 68: a drummer's phrases (`DrumPhrases`) were chosen calm or full for their part and keep every
         // ghost note as played.
-        let shaped = project.sections.filter { ($0.backing?.resolvedEnergy ?? .normal) != .normal && !DrumPhrases.plays($0, in: project) }
+        // 84: so are the cycles of a tabla or a darbuka, whose main strokes play the pads a drum kit's fills use, and the soft beats of hands.
+        let shaped = project.sections.filter { ($0.backing?.resolvedEnergy ?? .normal) != .normal && !DrumPhrases.plays($0, in: project) && !HandDrums.plays($0, in: project) && !SoftBeats.plays($0, in: project) }
         guard !shaped.isEmpty, let drumsIndex = project.tracks.firstIndex(where: { $0.role == .drums }) else { return notes }
         var result: [CompiledNote] = []
         result.reserveCapacity(notes.count)
@@ -609,5 +663,264 @@ public enum BackingRender {
             }
         }
         return result
+    }
+}
+
+// MARK: - 74 · Seeded figure variants
+
+/// 74 · Every (texture, energy) and (bass style, energy) has six figures: variant 0 is the classic one
+/// (what every earlier build played), variants 1...5 come from a small parametric generator (an accent
+/// mask over the bar's sixteen steps, a syncopation shift, a pick order and ghost notes) kept inside the
+/// style: a strum stays a strum, octaves stay octaves, a walk stays on chord tones with an approach.
+/// The seed picks the variant; seed 0 is always the classic figure.
+extension BackingRender {
+    static let variantCount = 6
+
+    /// The variant a seed picks for one style and energy: a pure function, 0 for seed 0.
+    static func variant(seed: UInt64, salt: UInt64) -> Int {
+        guard seed != 0 else { return 0 }
+        var state = seed ^ (salt &* 0x9e37_79b9_7f4a_7c15)
+        return Int(FeelDice.splitMix(&state) % UInt64(variantCount))
+    }
+
+    static func energyIndex(_ energy: SectionEnergy) -> UInt64 { UInt64(SectionEnergy.allCases.firstIndex(of: energy) ?? 0) }
+
+    static func figure(_ texture: ChordTexture, _ energy: SectionEnergy, seed: UInt64 = 0) -> [Hit] {
+        let salt = UInt64(ChordTexture.allCases.firstIndex(of: texture) ?? 0) * 3 + energyIndex(energy) + 1
+        return figure(texture, energy, variant: variant(seed: seed, salt: salt))
+    }
+
+    static func bassFigure(_ style: BassStyle, _ energy: SectionEnergy, seed: UInt64 = 0) -> [BassHit] {
+        let salt = 101 + UInt64(BassStyle.allCases.firstIndex(of: style) ?? 0) * 3 + energyIndex(energy)
+        return bassFigure(style, energy, variant: variant(seed: seed, salt: salt))
+    }
+
+    /// Lays hits on `steps`: each rings to the next hit (at most `cap` steps); ghosts are soft extra hits.
+    static func lay(_ steps: [Int], cap: Int, ghosts: [Int] = [], pick: (Int, Int) -> Hit.Pick, accent: (Int) -> Int) -> [Hit] {
+        let sorted = steps.sorted()
+        var hits: [Hit] = []
+        for (index, step) in sorted.enumerated() {
+            let next = index + 1 < sorted.count ? sorted[index + 1] : 16
+            hits.append(Hit(step: step, length: max(1, min(cap, next - step)), pick: pick(index, step), accent: accent(step)))
+        }
+        for ghost in ghosts where !sorted.contains(ghost) { hits.append(Hit(step: ghost, length: 1, pick: pick(-1, ghost), accent: -16)) }
+        return hits
+    }
+
+    static func figure(_ texture: ChordTexture, _ energy: SectionEnergy, variant: Int) -> [Hit] {
+        let v = ((variant % variantCount) + variantCount) % variantCount
+        guard v != 0 else { return legacyFigure(texture, energy) }
+        let k = v - 1
+        func chord(_ steps: [[Int]], cap: Int, ghosts: [[Int]] = [], top: Int = 6, mid: Int, off: Int) -> [Hit] {
+            lay(steps[k], cap: cap, ghosts: ghosts.indices.contains(k) ? ghosts[k] : [], pick: { _, _ in .chord }, accent: { $0 == 0 ? top : $0 % 4 == 0 ? mid : off })
+        }
+        switch texture {
+        case .sustain, .pad:
+            guard energy == .dense else { return [] }
+            let cuts = [[12], [6], [4], [8, 12], [10]]
+            let cut = cuts[k]
+            var hits: [Hit] = []
+            var edges = [0] + cut + [16]
+            if k == 3 { edges = [0, 8, 12, 16] }
+            for index in 0..<(edges.count - 1) {
+                hits.append(Hit(step: edges[index], length: edges[index + 1] - edges[index], pick: .chord, accent: index == 0 ? 4 : -6))
+            }
+            return hits
+        case .pulse:
+            switch energy {
+            case .calm: return chord([[0, 4, 8, 12], [0, 3, 8, 11], [0, 4, 7, 12], [0, 6, 8, 14], [0, 4, 8, 10, 12]], cap: 3, ghosts: [[14]], top: 6, mid: 0, off: 0)
+            case .normal:
+                return chord([[0, 2, 4, 6, 8, 10, 12, 14], [0, 2, 4, 7, 8, 10, 12, 15], [0, 3, 4, 6, 8, 11, 12, 14], [0, 2, 6, 8, 10, 14], [0, 2, 3, 6, 8, 10, 11, 14]],
+                             cap: 2, ghosts: [[15]], top: 6, mid: 6, off: -4)
+            case .dense:
+                return chord([[0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14], [0, 2, 3, 4, 6, 7, 8, 10, 11, 12, 14, 15], [0, 1, 3, 4, 5, 7, 8, 9, 11, 12, 13, 15],
+                              [0, 2, 4, 5, 6, 8, 10, 12, 13, 14], [0, 1, 2, 3, 4, 6, 8, 9, 10, 11, 12, 14]], cap: 1, top: 8, mid: 8, off: -10)
+            }
+        case .offbeat:
+            let masks: [[Int]]
+            switch energy {
+            case .calm: masks = [[4, 10], [2, 10], [6, 14], [4, 11], [4, 12]]
+            case .normal: masks = [[2, 6, 10, 13], [2, 5, 10, 14], [2, 6, 9, 14], [3, 6, 11, 14], [2, 6, 10, 14]]
+            case .dense: masks = [[2, 3, 6, 10, 11, 14, 15], [2, 6, 7, 10, 14, 15], [2, 3, 6, 7, 10, 14], [2, 5, 6, 10, 11, 14], [3, 6, 7, 11, 14, 15]]
+            }
+            let ghosts: [Int] = energy == .calm && k == 4 ? [15] : energy == .normal && k == 4 ? [15] : []
+            return lay(masks[k], cap: energy == .calm ? 2 : 1, ghosts: ghosts, pick: { _, _ in .upper }, accent: { energy == .dense ? ($0 % 2 == 0 ? 0 : -14) : 0 })
+        case .strum:
+            let masks: [[Int]]
+            switch energy {
+            case .calm: masks = [[0, 6], [0, 10], [0, 4, 8], [0, 8, 12], [0, 6, 12]]
+            case .normal: masks = [[0, 2, 4, 6, 10, 12, 14], [0, 4, 6, 8, 12, 14], [0, 3, 6, 10, 12, 14], [0, 4, 6, 10, 14], [0, 2, 6, 8, 10, 14]]
+            case .dense: masks = [[0, 2, 4, 6, 7, 8, 10, 12, 14], [0, 2, 3, 4, 6, 8, 10, 11, 12, 14], [0, 2, 4, 6, 8, 9, 10, 12, 14], [0, 1, 2, 4, 6, 8, 10, 12, 14], [0, 2, 4, 6, 8, 10, 12, 13, 14]]
+            }
+            return lay(masks[k], cap: energy == .calm ? 8 : energy == .normal ? 4 : 2, pick: { _, step in step % 4 == 0 ? .strumDown : .strumUp }, accent: { $0 == 0 ? 6 : 0 })
+        case .arpeggio:
+            // Orders over the chord's tone field: ping-pong, thirds, descending, Alberti, up-down.
+            func order(_ kind: Int, _ i: Int) -> Int {
+                switch kind {
+                case 0: return [0, 1, 2, 3, 2, 1][i % 6]
+                case 1: return [0, 2, 1, 3][i % 4]
+                case 2: return [3, 2, 1, 0][i % 4]
+                case 3: return [0, 2, 1, 2][i % 4]
+                case 4: return [0, 1, 2, 3, 3, 2, 1, 0][i % 8]
+                default: return [0, 2, 3, 1][i % 4]
+                }
+            }
+            let steps: [Int]
+            var kind = k
+            switch energy {
+            case .calm:
+                steps = k == 3 ? [0, 3, 8, 11] : [0, 4, 8, 12]
+                kind = k == 3 ? -1 : k == 4 ? 5 : k + 1
+            case .normal: steps = k == 3 ? [0, 2, 3, 6, 8, 10, 11, 14] : [0, 2, 4, 6, 8, 10, 12, 14]
+            case .dense: steps = Array(0..<16)
+            }
+            let cap = energy == .calm ? 4 : energy == .normal ? 2 : 1
+            return lay(steps, cap: cap, pick: { index, _ in .tone(kind < 0 ? index : order(kind, index)) }, accent: { energy == .calm ? ($0 == 0 ? 4 : 0) : energy == .normal ? ($0 == 0 ? 6 : 0) : ($0 % 4 == 0 ? 6 : -4) })
+        case .broken:
+            if energy == .calm {
+                let shapes: [[(Int, Hit.Pick, Int)]] = [
+                    [(0, .tone(0), 4), (4, .upper, 4), (8, .tone(1), 4), (12, .upper, 4)],
+                    [(0, .tone(0), 8), (3, .upper, 5), (8, .tone(0), 8), (11, .upper, 5)],
+                    [(0, .tone(0), 6), (6, .upper, 2), (8, .tone(0), 6), (14, .upper, 2)],
+                    [(0, .tone(0), 4), (4, .upper, 2), (6, .tone(1), 2), (8, .tone(0), 4), (12, .upper, 2), (14, .tone(1), 2)],
+                    [(0, .tone(0), 8), (8, .tone(1), 4), (12, .upper, 4)]]
+                return shapes[k].map { Hit(step: $0.0, length: $0.2, pick: $0.1, accent: $0.0 == 0 ? 4 : 0) }
+            }
+            let cycles: [[Int]] = [[0, 1, 2, 1], [0, -1, 1, 2], [0, 2, 1, -1], [0, -1, 1, -1], [0, 1, -1, 1]]
+            if energy == .normal {
+                let steps = k == 3 ? [0, 2, 3, 6, 8, 10, 11, 14] : [0, 2, 4, 6, 8, 10, 12, 14]
+                return lay(steps, cap: 2, pick: { index, _ in .tone(cycles[k][index % 4]) }, accent: { $0 == 0 ? 6 : 0 })
+            }
+            let dense: [[Int]] = [[0, 1, -1, 1], [0, -1, 2, 1], [0, 2, 1, -1], [0, 1, 2, -1], [0, -1, 1, 2]]
+            return lay(Array(0..<16), cap: 1, pick: { index, _ in .tone(dense[k][index % 4]) }, accent: { $0 % 4 == 0 ? 6 : -4 })
+        case .handpan:
+            let shapes: [(steps: [Int], tones: [Int])]
+            switch energy {
+            case .calm: shapes = [([0, 5, 10], [0, 1, 2]), ([0, 6, 10], [0, 1, 2]), ([0, 7, 11], [0, 2, 1]), ([0, 8], [0, 2]), ([0, 6, 12], [0, 2, 1])]
+            case .normal: shapes = [([0, 3, 6, 8, 11, 14], [0, 2, 3, 1, 2, 4]), ([0, 3, 6, 9, 12, 14], [0, 1, 2, 3, 2, 1]), ([0, 3, 5, 8, 11, 13], [0, 2, 1, 3, 4, 2]),
+                                    ([0, 2, 6, 8, 10, 14], [0, 3, 1, 2, 4, 3]), ([0, 3, 6, 8, 12, 14], [0, 4, 2, 1, 3, 2])]
+            case .dense: shapes = [([0, 2, 3, 5, 8, 10, 11, 13], [0, 2, 1, 3, 1, 4, 2, 3]), ([0, 3, 4, 6, 8, 11, 12, 14], [0, 1, 3, 2, 4, 1, 2, 3]),
+                                   ([0, 2, 4, 6, 8, 10, 12, 14], [0, 3, 2, 4, 1, 3, 5, 2]), ([0, 2, 3, 6, 8, 9, 11, 14], [0, 2, 4, 3, 1, 5, 2, 4]),
+                                   ([0, 3, 6, 8, 10, 11, 14, 15], [0, 4, 2, 1, 3, 5, 2, 3])]
+            }
+            let shape = shapes[k]
+            let cap = energy == .calm ? 6 : energy == .normal ? 3 : 2
+            return lay(shape.steps, cap: cap, pick: { index, _ in .tone(shape.tones[max(0, index) % shape.tones.count]) },
+                       accent: { energy == .calm ? ($0 == 0 ? 6 : 0) : $0 % 8 == 0 ? 6 : (energy == .normal ? -2 : -4) })
+        }
+    }
+
+    static func bassFigure(_ style: BassStyle, _ energy: SectionEnergy, variant: Int) -> [BassHit] {
+        let v = ((variant % variantCount) + variantCount) % variantCount
+        guard v != 0 else { return legacyBassFigure(style, energy) }
+        let k = v - 1
+        /// Explicit hits: (step, length, tone, accent).
+        func hits(_ list: [(Int, Int, BassTone, Int)]) -> [BassHit] { list.map { BassHit(step: $0.0, length: $0.1, tone: $0.2, accent: $0.3) } }
+        /// A grid of hits on `steps`, each ringing to the next (at most `cap`), plus soft ghosts of the root.
+        func grid(_ steps: [Int], cap: Int, ghosts: [Int] = [], tone: (Int) -> BassTone, accent: (Int) -> Int) -> [BassHit] {
+            var result: [BassHit] = []
+            for (index, step) in steps.enumerated() {
+                let next = index + 1 < steps.count ? steps[index + 1] : 16
+                result.append(BassHit(step: step, length: max(1, min(cap, next - step)), tone: tone(step), accent: accent(step)))
+            }
+            for ghost in ghosts where !steps.contains(ghost) { result.append(BassHit(step: ghost, length: 1, tone: .root, accent: -16)) }
+            return result
+        }
+        /// A walk: three chord tones on the beats, then an approach note into the next chord.
+        func walk(_ tones: [BassTone], approach: Int, dotted: Bool = false) -> [BassHit] {
+            let steps = [0, 4, 8]
+            var result = tones.enumerated().map { BassHit(step: steps[$0.offset], length: dotted && $0.offset == 2 ? 6 : 4, tone: $0.element, accent: $0.offset == 0 ? 4 : 0) }
+            result.append(BassHit(step: approach, length: 16 - approach, tone: .approach))
+            return result
+        }
+        switch (style, energy) {
+        case (.held, .dense):
+            let cuts = [12, 6, 10, 4, 8]
+            let cut = cuts[k]
+            var result = [BassHit(step: 0, length: cut, tone: .root), BassHit(step: cut, length: 16 - cut, tone: .root, accent: -6)]
+            if k == 4 { result = [BassHit(step: 0, length: 8, tone: .root), BassHit(step: 8, length: 4, tone: .root, accent: -6), BassHit(step: 12, length: 4, tone: .root, accent: -8)] }
+            return result
+        case (.held, _): return []
+        case (.eighths, .calm):
+            return grid([[0, 4, 8, 12], [0, 3, 8, 11], [0, 4, 8, 14], [0, 6, 8, 14], [0, 4, 10, 12]][k], cap: 4, ghosts: k == 0 ? [15] : [], tone: { _ in .root }, accent: { $0 == 0 ? 4 : 0 })
+        case (.eighths, .normal):
+            let masks = [[0, 2, 3, 6, 8, 10, 11, 14], [0, 2, 4, 6, 8, 10, 12, 15], [0, 3, 4, 6, 8, 11, 12, 14], [0, 2, 4, 7, 8, 10, 12, 14], [0, 2, 6, 8, 10, 14]]
+            return grid(masks[k], cap: 2, ghosts: k == 4 ? [15] : [], tone: { _ in .root }, accent: { $0 % 4 == 0 ? 4 : -4 })
+        case (.eighths, .dense):
+            let masks = [[0, 2, 4, 6, 8, 10, 12, 14], [0, 2, 4, 6, 8, 10, 12, 14, 15], [0, 2, 3, 4, 6, 8, 10, 11, 12, 14], [0, 2, 4, 6, 7, 8, 10, 12, 14], [0, 3, 4, 6, 8, 11, 12, 14]]
+            let popped: [Set<Int>] = [[6, 14], [14], [14], [7], [6, 14]]
+            return grid(masks[k], cap: 2, tone: { popped[k].contains($0) ? .octave : .root }, accent: { $0 % 4 == 0 ? 6 : -2 })
+        case (.rootFifth, .calm):
+            return hits([[(0, 10, .root, 0), (10, 6, .fifth, 0)], [(0, 12, .root, 0), (12, 4, .fifth, -4)], [(0, 8, .root, 4), (8, 4, .root, -4), (12, 4, .fifth, 0)],
+                         [(0, 6, .root, 4), (8, 8, .fifth, 0)], [(0, 14, .root, 0), (14, 2, .fifth, -6)]][k])
+        case (.rootFifth, .normal):
+            return hits([[(0, 6, .root, 4), (6, 2, .root, -6), (8, 8, .fifth, 0)], [(0, 8, .root, 4), (8, 6, .fifth, 0), (14, 2, .root, -6)], [(0, 6, .root, 4), (6, 4, .fifth, 0), (10, 6, .root, 0)],
+                         [(0, 4, .root, 4), (4, 4, .fifth, 0), (8, 8, .root, 0)], [(0, 8, .root, 4), (8, 4, .fifth, 0), (12, 4, .octave, 0)]][k])
+        case (.rootFifth, .dense):
+            return hits([[(0, 4, .root, 0), (4, 4, .fifth, 0), (8, 4, .root, 0), (12, 4, .fifth, 0)], [(0, 4, .root, 0), (4, 4, .fifth, 0), (8, 4, .octave, 0), (12, 4, .root, 0)],
+                         [(0, 3, .root, 0), (3, 3, .fifth, -4), (6, 2, .root, 0), (8, 4, .octave, 0), (12, 4, .fifth, 0)], [(0, 4, .root, 0), (4, 4, .root, -4), (8, 4, .fifth, 0), (12, 4, .octave, 0)],
+                         [(0, 4, .root, 0), (4, 4, .fifth, 0), (8, 4, .fifth, -2), (12, 4, .octave, 0)]][k])
+        case (.octaves, _):
+            let masks: [[Int]]
+            switch energy {
+            case .calm: masks = [[0, 3, 8, 11], [0, 4, 8, 12, 14], [0, 3, 6, 10], [0, 4, 6, 12], [0, 2, 8, 10]]
+            case .normal: masks = [[0, 2, 4, 6, 8, 10, 12, 15], [0, 2, 3, 4, 6, 8, 10, 11, 12, 14], [0, 3, 4, 7, 8, 11, 12, 15], [0, 2, 4, 6, 8, 10, 14], [0, 2, 4, 6, 8, 10, 12, 14]]
+            case .dense: masks = [[0, 2, 4, 6, 8, 10, 12, 14, 15], [0, 2, 3, 4, 6, 8, 10, 11, 12, 14], [0, 1, 4, 6, 8, 9, 12, 14], [0, 2, 4, 6, 8, 10, 12, 13, 14], [0, 3, 4, 6, 8, 11, 12, 14, 15]]
+            }
+            let ghosts: [Int] = energy == .normal && k == 4 ? [7] : []
+            var result = grid(masks[k], cap: energy == .calm ? 3 : 1, tone: { $0 % 4 == 0 ? .root : .octave }, accent: { energy == .calm ? 0 : $0 % 4 == 0 ? 4 : -2 })
+            for ghost in ghosts { result.append(BassHit(step: ghost, length: 1, tone: .octave, accent: -14)) }
+            return result
+        case (.walking, .calm):
+            return hits([[(0, 8, .root, 0), (8, 8, .third, 0)], [(0, 8, .root, 0), (8, 6, .fifth, 0), (14, 2, .approach, 0)], [(0, 8, .root, 4), (8, 8, .octave, 0)],
+                         [(0, 6, .root, 4), (6, 2, .third, -4), (8, 8, .fifth, 0)], [(0, 8, .root, 0), (8, 4, .third, 0), (12, 4, .fifth, 0)]][k])
+        case (.walking, .normal):
+            switch k {
+            case 0: return walk([.root, .fifth, .third], approach: 12)
+            case 1: return walk([.root, .fifth, .octave], approach: 12)
+            case 2: return walk([.root, .third, .octave], approach: 12)
+            case 3: return walk([.root, .octave, .fifth], approach: 12)
+            default: return walk([.root, .third, .fifth], approach: 14, dotted: true)
+            }
+        case (.walking, .dense):
+            let lines: [[BassTone]] = [[.root, .fifth, .third, .octave], [.root, .third, .octave, .fifth], [.root, .fifth, .octave, .third], [.root, .third, .fifth, .third], [.root, .fifth, .third, .fifth]]
+            return zip([0, 4, 8, 12, 14], lines[k] + [.approach]).map { BassHit(step: $0, length: $0 >= 12 ? 2 : 4, tone: $1) }
+        case (.syncopated, .calm):
+            return hits([[(0, 5, .root, 4), (5, 3, .root, 0), (8, 4, .fifth, 0), (12, 4, .root, 0)], [(0, 4, .root, 4), (6, 4, .fifth, 0), (10, 6, .root, 0)],
+                         [(0, 6, .root, 4), (6, 2, .root, -4), (8, 4, .octave, 0), (12, 4, .fifth, 0)], [(0, 3, .root, 4), (3, 3, .root, -4), (8, 8, .fifth, 0)],
+                         [(0, 6, .root, 4), (6, 4, .fifth, 0), (10, 6, .root, 0)]][k])
+        case (.syncopated, .normal):
+            return syncopatedNormal(k)
+        case (.syncopated, .dense):
+            let tails: [[(Int, Int, BassTone, Int)]] = [[(14, 1, .fifth, -8), (15, 1, .octave, -8)], [(15, 1, .octave, -6)], [(15, 1, .fifth, -8)], [(15, 1, .octave, -8)], [(15, 1, .fifth, -8)]]
+            return syncopatedNormal(k) + hits(tails[k])
+        case (.ostinato, .calm):
+            return hits([[(0, 6, .root, 0), (6, 2, .fifth, 0), (8, 8, .root, 0)], [(0, 6, .root, 0), (8, 8, .fifth, 0)], [(0, 8, .root, 0), (8, 6, .root, 0), (14, 2, .fifth, 0)],
+                         [(0, 5, .root, 0), (6, 2, .fifth, 0), (10, 6, .root, 0)], [(0, 6, .root, 0), (6, 2, .octave, 0), (8, 8, .root, 0)]][k])
+        case (.ostinato, .normal):
+            let shapes: [([Int], [BassTone])] = [([0, 3, 6, 8, 11, 14], [.root, .fifth, .root, .octave, .fifth, .root]), ([0, 3, 6, 9, 12, 14], [.root, .fifth, .octave, .fifth, .root, .fifth]),
+                                                ([0, 3, 5, 8, 11, 13], [.root, .fifth, .octave, .root, .fifth, .octave]), ([0, 2, 6, 8, 10, 14], [.root, .octave, .fifth, .root, .fifth, .octave]),
+                                                ([0, 3, 6, 8, 12, 14], [.root, .fifth, .octave, .root, .fifth, .root])]
+            let shape = shapes[k]
+            return zip(shape.0, shape.1).map { BassHit(step: $0, length: 3, tone: $1, accent: $0 % 8 == 0 ? 4 : -2) }
+        case (.ostinato, .dense):
+            let shapes: [([Int], [BassTone])] = [([0, 2, 3, 5, 8, 10, 11, 13], [.root, .fifth, .octave, .fifth, .root, .fifth, .octave, .fifth]),
+                                                ([0, 3, 4, 6, 8, 11, 12, 14], [.root, .fifth, .octave, .fifth, .root, .octave, .fifth, .octave]),
+                                                ([0, 2, 4, 6, 8, 10, 12, 14], [.root, .fifth, .root, .octave, .root, .fifth, .octave, .fifth]),
+                                                ([0, 2, 3, 6, 8, 9, 11, 14], [.root, .octave, .fifth, .root, .octave, .fifth, .root, .fifth]),
+                                                ([0, 3, 6, 8, 10, 11, 14, 15], [.root, .fifth, .octave, .root, .fifth, .octave, .fifth, .root])]
+            let shape = shapes[k]
+            return zip(shape.0, shape.1).map { BassHit(step: $0, length: 2, tone: $1) }
+        }
+    }
+
+    private static func syncopatedNormal(_ k: Int) -> [BassHit] {
+        let shapes: [[(Int, Int, BassTone, Int)]] = [
+            [(0, 3, .root, 6), (3, 2, .root, -6), (6, 2, .octave, 0), (10, 2, .fifth, 0), (12, 3, .root, 0)],
+            [(0, 3, .root, 6), (4, 2, .root, -6), (7, 2, .fifth, 0), (10, 2, .root, 0), (13, 3, .octave, 0)],
+            [(0, 2, .root, 6), (3, 3, .fifth, 0), (6, 2, .root, -4), (9, 2, .octave, 0), (12, 4, .root, 0)],
+            [(0, 3, .root, 6), (3, 3, .root, -6), (8, 2, .fifth, 0), (11, 2, .octave, 0), (14, 2, .fifth, -4)],
+            [(0, 4, .root, 6), (6, 2, .fifth, 0), (8, 3, .root, 0), (11, 2, .root, -6), (14, 2, .octave, 0)]]
+        return shapes[k].map { BassHit(step: $0.0, length: $0.1, tone: $0.2, accent: $0.3) }
     }
 }

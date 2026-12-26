@@ -54,7 +54,23 @@
   "root": "Idiophones/Plucked Idiophones/Kalimba, Kenya",
   "include": "\\.wav$",
   "pattern": "_MainSpirit_(?P<note>[A-G]#?-?\\d)_k\\d+_vl(?P<layer>\\d)_rr(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "Mbira6_Normal_MainSpirit_B2_k8_vl3_rr2.wav": 9,
+   "Mbira6_Normal_MainSpirit_C#3_k7_vl3_rr2.wav": -20,
+   "Mbira6_Normal_MainSpirit_D#3_k6_vl3_rr2.wav": -2,
+   "Mbira6_Normal_MainSpirit_D#3_k9_vl3_rr2.wav": 6,
+   "Mbira6_Normal_MainSpirit_F#3_k10_vl3_rr2.wav": 0,
+   "Mbira6_Normal_MainSpirit_F#3_k5_vl3_rr2.wav": 0,
+   "Mbira6_Normal_MainSpirit_G#3_k11_vl3_rr2.wav": -37,
+   "Mbira6_Normal_MainSpirit_G#3_k4_vl3_rr2.wav": -37,
+   "Mbira6_Normal_MainSpirit_B3_k12_vl3_rr2.wav": -10,
+   "Mbira6_Normal_MainSpirit_B3_k3_vl3_rr2.wav": -8,
+   "Mbira6_Normal_MainSpirit_C#4_k2_vl3_rr2.wav": -20,
+   "Mbira6_Normal_MainSpirit_D#4_k13_vl3_rr2.wav": -28,
+   "Mbira6_Normal_MainSpirit_F#4_k14_vl3_rr2.wav": -43,
+   "Mbira6_Normal_MainSpirit_A4_k1_vl3_rr2.wav": 38
+  }
  },
  "core": {
   "step": 3,

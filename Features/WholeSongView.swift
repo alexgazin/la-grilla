@@ -44,7 +44,9 @@ extension WholeSongStrings {
     private(set) var listening = false
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var monitor: NWPathMonitor?
-    @ObservationIgnored private var variation = 0
+    // 74: each song opens on a variation of its own (it was 0, so the first tap always gave the style's first sounds);
+    // "Another version" counts on from it.
+    @ObservationIgnored private var variation = Int.random(in: 0...9_999)
 
     init(text: String) {
         self.text = text
@@ -84,7 +86,7 @@ extension WholeSongStrings {
         // 65: the last songs for a similar request (sent to Claude only with style-memory consent).
         let words = [text, genre?.title ?? ""].joined(separator: " ")
         brief.recent = engine == .claude ? StyleMemoryStore.shared.recentForRequests(words) : StyleMemoryStore.shared.recent(for: words)
-        brief.installedPacks = PackManager.shared.instrumentAvailability.playingPacks  // 67
+        brief.installedPacks = PackManager.shared.installedPackIDs  // 67; 73: installed, not only playing
         return brief
     }
 
@@ -247,6 +249,9 @@ extension WholeSongStrings {
         run?.setGuide(on)
     }
 
+    /// The words the song's balance is chosen by, next to its notes (`AutoMix.genre`).
+    var requestWords: String { [run?.brief.text ?? text, (run?.brief.genre ?? genre)?.title ?? ""].joined(separator: " ") }
+
     /// Another instrument on a track of the preview.
     func setInstrument(_ id: String, track: Int) {
         try? run?.adjust { try WholeSongRules.setInstrument(id, track: track, in: &$0) }
@@ -299,6 +304,8 @@ struct WholeSongView: View {
     @State private var model: WholeSongModel
     @State private var showSetup = false
     @State private var applying = false
+    /// 84: the song's levels, worked out while it is looked at, so Listen plays what «Just keep it» writes.
+    @State private var levels = SongLevels()
 
     init(session: Session) {
         self.session = session
@@ -330,7 +337,7 @@ struct WholeSongView: View {
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
         ToolbarItem(placement: .cancellationAction) {
-            SheetCloseButton(id: "song.close") { close() }
+            SheetCloseButton(id: "song.close") { close() }.disabled(applying)
         }
         ToolbarItem(placement: .primaryAction) {
             Button { showSetup = true } label: { Image(systemName: "gearshape") }
@@ -342,12 +349,12 @@ struct WholeSongView: View {
         switch model.phase {
         case .request: WholeSongRequestView(session: session, model: model, connect: { showSetup = true })
         case .working: WholeSongStepsView(model: model)
-        case .ready: WholeSongPreviewView(session: session, model: model)
+        case .ready: WholeSongPreviewView(session: session, model: model, levels: levels).disabled(applying)
         }
     }
 
     private func close() {
-        model.cancel()
+        model.cancel(); levels.cancel()
         if model.listening { session.endHarmonyPreview() }
         session.sheet = nil
     }
@@ -356,10 +363,12 @@ struct WholeSongView: View {
     private func apply(sing: Bool) {
         guard let draft = model.run?.draft, !applying else { return }
         applying = true
-        if model.listening { session.endHarmonyPreview(); model.setListening(false) }
-        let name = model.name
+        if model.listening { session.stopPreview(); model.setListening(false) }
+        let name = model.name, words = model.requestWords
         Task { @MainActor in
-            let done = await session.applyWholeSong(draft, name: name, sing: sing)
+            // 84: with its levels; when they are not known yet, a few seconds.
+            await levels.wait()
+            let done = await session.applyWholeSong(draft, name: name, sing: sing, levels: levels, words: words)
             applying = false
             guard done else { return }
             model.cancel()
@@ -419,6 +428,7 @@ private struct WholeSongRequestView: View {
                 .background(Color.panel, in: RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous))
                 .overlay { RoundedRectangle(cornerRadius: Luz.Radius.card, style: .continuous).strokeBorder(Color.outline.opacity(0.7), lineWidth: 0.75) }
                 .accessibilityIdentifier("song.text")
+                .wordsLimit($model.text, identifier: "song.text.count")
             HStack(spacing: 10) {
                 // 60 · Voice 2.0 (group G): dictation on this iPhone (`song.dictate`) adds to the description.
                 SpeechTalkButton(session: session, entry: .wholeSong) { heard in dictated(heard) }
@@ -717,13 +727,22 @@ private struct WholeSongStepRow: View {
 private struct WholeSongPreviewView: View {
     @Bindable var session: Session
     @Bindable var model: WholeSongModel
+    let levels: SongLevels
+    /// 84: a tap on Listen that waits for the song's levels, a few seconds; «Just keep it» takes it back.
+    @State private var waiting: Task<Void, Never>?
+    @Environment(\.isEnabled) private var enabled
+
+    /// What the sheet plays now; a call or pulled headphones end a preview without a tap.
+    private var playing: Bool { model.listening && session.harmonyPreview }
 
     var body: some View {
         if let run = model.run, let draft = run.draft {
             VStack(alignment: .leading, spacing: 16) {
                 summary(draft)
-                WholeSongFormBand(session: session, model: model, draft: draft)
+                WholeSongFormBand(draft: draft) { place in play(draft, from: place) }
                 listen(draft)
+                // 84: the same slider as under Claude's plan; the parts are the chips above.
+                PreviewScrubber(session: session, song: draft.project, showsParts: false) { play(draft, from: session.previewPlace) }
                 if run.lyricsFailed { lyricsFailed }
                 WholeSongInstruments(model: model, draft: draft)
                 if !draft.lyricParts.isEmpty { WholeSongLyricsCard(model: model, draft: draft) }
@@ -737,6 +756,13 @@ private struct WholeSongPreviewView: View {
             }
             // 64: the song's recorded kit and instruments decode before Listen, so it starts on them.
             .task(id: Set(draft.project.tracks.compactMap(\.studioSound))) { await session.warmPreviewInstruments(for: draft.project) }
+            // 84: measured again when an instrument, the guide or the words change.
+            .task(id: draft.project) {
+                levels.measure(draft.project, words: model.requestWords, samples: WholeSongPreviewSong.samples(draft, session: session), in: session)
+            }
+            .onAppear { session.previewPlace = 0 }
+            .onDisappear { waiting?.cancel(); waiting = nil }
+            .onChange(of: enabled) { if !enabled { waiting?.cancel(); waiting = nil } }
         }
     }
 
@@ -753,14 +779,37 @@ private struct WholeSongPreviewView: View {
 
     private func listen(_ draft: WholeSongDraft) -> some View {
         Button {
-            if model.listening { session.endHarmonyPreview(); model.setListening(false) }
-            else { model.setListening(WholeSongPreviewSong.hold(draft, range: 0..<draft.project.length, session: session)) }
+            if playing { waiting?.cancel(); waiting = nil; session.stopPreview(); model.setListening(false) }
+            else if waiting != nil { waiting?.cancel(); waiting = nil }
+            else { play(draft, from: session.previewPlace) }
         } label: {
-            Label(model.listening ? WS.t("Stop") : WS.t("Listen"), systemImage: model.listening ? "stop.fill" : "play.fill")
+            if waiting != nil {
+                HStack(spacing: StudioMetrics.tight) { ProgressView(); Text("Preparing instruments…") }
+            } else {
+                Label(playing ? WS.t("Stop") : WS.t("Listen"), systemImage: playing ? "stop.fill" : "play.fill")
+            }
         }
         .buttonStyle(StudioActionStyle(prominent: false))
-        .accessibilityValue(Text(verbatim: model.listening ? WS.t("playing") : ""))
+        .accessibilityValue(Text(verbatim: playing ? WS.t("playing") : ""))
         .accessibilityIdentifier("song.play")
+    }
+
+    /// 84: the song plays with its levels, as «Just keep it» writes it; the first tap may wait for them a few seconds.
+    private func play(_ draft: WholeSongDraft, from place: Int) {
+        waiting?.cancel(); waiting = nil
+        session.previewPlace = place
+        guard levels.measuring else { hold(draft, song: levels.levelled(draft.project)); return }
+        waiting = Task { @MainActor in
+            await levels.wait()
+            // An instrument or the guide changed meanwhile: the song as it is now, whose levels were waited for.
+            guard !Task.isCancelled, let now = model.run?.draft else { return }
+            waiting = nil
+            hold(now, song: levels.levelled(now.project))
+        }
+    }
+
+    private func hold(_ draft: WholeSongDraft, song: Project) {
+        model.setListening(WholeSongPreviewSong.hold(draft, song: song, from: session.previewPlace, session: session))
     }
 
     private var lyricsFailed: some View {
@@ -854,17 +903,28 @@ private struct WholeSongGuideVoice: View {
 /// The candidate as Apply writes it. Listen holds the song with the sounds Apply stages (the guide's
 /// choir pad, `draft.sounds`) in the audition library, so the guide plays the sound it will have.
 enum WholeSongPreviewSong {
-    /// 64 · `draft.sounds` also holds the drum machine's pads an electronic beat plays.
-    @MainActor static func hold(_ draft: WholeSongDraft, range: Range<Int>, session: Session) -> Bool {
-        if !draft.sounds.isEmpty, let samples = try? session.paletteLibrary(draft.sounds.map { (pad: -1, asset: $0.asset, data: $0.data) }) {
-            return session.holdPreview(draft.project, range: range, samples: samples)
+    /// 84: `song` is the draft's project with its levels; it plays from `place` and goes on when the app is left, like a song.
+    @MainActor static func hold(_ draft: WholeSongDraft, song: Project, from place: Int, session: Session) -> Bool {
+        let range = 0..<song.length, started: Bool
+        if let samples = samples(draft, session: session) {
+            started = session.holdPreview(song, range: range, samples: samples, long: true)
+        } else {
+            started = session.holdPreview(playable(draft, song), range: range, long: true)
         }
-        return session.holdPreview(playable(draft), range: range)
+        // A place at the very end would be over at once: from the start then.
+        if started { session.jumpPreview(to: (0..<max(1, song.length - ppq)).contains(place) ? place : 0) }
+        return started
+    }
+
+    /// 64 · The draft's own sounds: the guide's choir pad and the drum machine's pads an electronic beat plays.
+    @MainActor static func samples(_ draft: WholeSongDraft, session: Session) -> SampleLibrary? {
+        guard !draft.sounds.isEmpty else { return nil }
+        return try? session.paletteLibrary(draft.sounds.map { (pad: -1, asset: $0.asset, data: $0.data) })
     }
 
     /// Without its staged sound the guide plays the built-in melody voice.
-    static func playable(_ draft: WholeSongDraft) -> Project {
-        var song = draft.project
+    private static func playable(_ draft: WholeSongDraft, _ song: Project) -> Project {
+        var song = song
         if let index = draft.guideIndex { song.tracks[index].instrumentSample = nil }
         return song
     }
@@ -873,17 +933,15 @@ enum WholeSongPreviewSong {
 /// The parts as chips (44 pt, coloured by energy like the Backing cards, the name inside); a tap
 /// plays from that part.
 private struct WholeSongFormBand: View {
-    @Bindable var session: Session
-    @Bindable var model: WholeSongModel
     let draft: WholeSongDraft
+    /// Plays from a tick.
+    let play: (Int) -> Void
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 ForEach(Array(draft.project.sections.enumerated()), id: \.element.id) { index, section in
-                    Button {
-                        model.setListening(WholeSongPreviewSong.hold(draft, range: section.start..<draft.project.length, session: session))
-                    } label: {
+                    Button { play(section.start) } label: {
                         Text(verbatim: section.name).font(.caption.weight(.semibold)).foregroundStyle(Color.ink)
                             .padding(.horizontal, 12).frame(minWidth: 44, minHeight: 44)
                             .background(color(section), in: RoundedRectangle(cornerRadius: Luz.Radius.cell, style: .continuous))
@@ -1002,7 +1060,13 @@ private struct WholeSongBottomBar: View {
             case .ready:
                 Button(action: sing) { Text(WS.t("Sing over it")).glassActionLabel(prominent: true) }
                     .luzFloatingAction(prominent: true).disabled(applying).accessibilityIdentifier("song.sing")
-                Button(action: take) { Text(WS.t("Just keep it")).glassActionLabel(prominent: false) }
+                Button(action: take) {
+                    HStack(spacing: StudioMetrics.tight) {
+                        if applying { ProgressView() }
+                        Text(WS.t("Just keep it"))
+                    }
+                    .glassActionLabel(prominent: false)
+                }
                     .luzFloatingAction().disabled(applying).accessibilityIdentifier("song.take")
             }
         }
@@ -1024,13 +1088,15 @@ extension Session {
     /// 60 · Applies a whole song: always a new project (the current one is saved first), the song
     /// written into it as one history step, so one Undo brings back the empty project. With `sing`,
     /// the "Voice" audio track comes in the same step and the first chorus is selected.
-    func applyWholeSong(_ draft: WholeSongDraft, name: String, sing: Bool) async -> Bool {
+    /// 84: `levels` are what Listen played it with; a song to sing over takes the parts' balance and keeps its headroom.
+    func applyWholeSong(_ draft: WholeSongDraft, name: String, sing: Bool, levels: SongLevels, words: String) async -> Bool {
         let typed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         let title = typed.isEmpty ? draft.title : typed
         let song = draft.project
         guard await create(name: title, bpm: song.bpm, root: song.keyRoot, minor: song.minor, bars: 4, template: .empty, genre: draft.genre) else { return false }
+        let written = WholeSongRules.rebase(song, onto: project, name: title)
         do {
-            var candidate = WholeSongRules.rebase(song, onto: project, name: title)
+            var candidate = levels.levelled(written, mastered: !sing)
             if sing { try WholeSongRules.addVoiceTrack(to: &candidate) }
             let kit = draft.sounds.map { (pad: -1, asset: $0.asset, data: $0.data) }
             try await applyPalette(candidate, kit: kit, projectID: project.id, revision: project.revision)
@@ -1038,8 +1104,10 @@ extension Session {
             message = error.localizedDescription
             return false
         }
-        upgradeWhenDownloaded(draft.upgrades)  // 68
-        if !sing { autoMaster() }  // 67: at streaming loudness; a sung song keeps headroom for the voice
+        // 67: at streaming loudness; a sung song keeps headroom for the voice. 84: it came with its levels, or they follow.
+        if !sing { SongLevels.remember(written, as: project); autoMaster(words: words) }
+        upgradeWhenDownloaded(draft.upgrades, words: words)  // 68
+        StyleMemoryStore.shared.recordGenerated(project)  // 74: the next song differs from this one
         let start = sing ? WholeSongRules.singingStart(draft) : 0
         if let start, project.sections.indices.contains(start) { select(project.sections[start]) }
         return true

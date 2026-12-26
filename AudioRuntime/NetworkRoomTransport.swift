@@ -266,8 +266,10 @@ final class RoomAsyncLoopback: RoomTransport, @unchecked Sendable {
         return NearbyRoom(advert: RoomAdvert(roomID: id, hostName: Self.name, song: "Bot song", taken: fixture == "full" ? 4 : 1, appBuild: build), endpoint: nil)
     }
 
-    /// The musician joins the bot's room: a new in-process connection (nil during the drop-rejoin outage).
-    func connect(appBuild: String) -> RoomTransport? {
+    /// The musician joins the bot's room: a new in-process connection (nil during the drop-rejoin outage). `edited`: the musician
+    /// has changed something while cut off.
+    func connect(appBuild: String, edited: Bool = false) -> RoomTransport? {
+        if edited { outage = false }
         guard !outage else { return nil }
         if host == nil {
             let host = RoomHost(project: Self.song(), hostName: Self.name, crypto: RoomCryptoKit(), appBuild: appBuild, clock: { ProcessInfo.processInfo.systemUptime })
@@ -298,7 +300,7 @@ final class RoomAsyncLoopback: RoomTransport, @unchecked Sendable {
     private func hostEvent(_ event: RoomHost.Event) {
         switch event {
         case .joinRequest(let request):
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in MainActor.assumeIsolated { self?.host?.admit(request.id) } }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (Luz.noticesStay ? 20 : 1)) { [weak self] in MainActor.assumeIsolated { self?.host?.admit(request.id) } }
         case .joined:
             remember(host?.project)
             afterJoining()
@@ -360,11 +362,12 @@ final class RoomAsyncLoopback: RoomTransport, @unchecked Sendable {
         }
     }
 
-    /// drop-rejoin: the connection drops for 6 s; meanwhile the room's tempo changes to 96.
+    /// drop-rejoin: the connection drops until the musician has changed something (two minutes at most); meanwhile the room's tempo
+    /// changes to 96.
     private func dropAndChangeTempo() {
         outage = true
         link?.drop()
         edit { $0.bpm = 96 }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in MainActor.assumeIsolated { self?.outage = false } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 120) { [weak self] in MainActor.assumeIsolated { self?.outage = false } }
     }
 }

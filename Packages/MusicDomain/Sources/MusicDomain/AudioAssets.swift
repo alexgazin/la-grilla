@@ -6,7 +6,9 @@ public struct AudioAssetRecord:Codable,Equatable,Identifiable,Sendable {
     /// and portable files leave it out unless the musician includes stems.
     public enum Origin:String,Codable,Sendable{case microphone,syntheticFixture,plugin,stem
         /// 70 · A studio version made by ACE-Step 1.5 on fal.ai (the AI label reads it).
-        case studio}
+        case studio
+        /// 71 · Printed from «Лента», the four-head tape loop (recorded on this phone).
+        case tape}
     public var origin:Origin;public var recordedAt:Date?;public var inputLatencySeconds:Double?;public var tempoBPM:Double?
     public var id:UUID
     public var sha256:String;public var byteCount:Int;public var sampleRate:Double;public var duration:Double

@@ -10,21 +10,21 @@ import XCTest
 /// - #47: A/B before Apply, the changed bars, Apply as one Undo.
 /// - Settings › Claude: each kind of data on or off, withdrawable.
 final class Build66AIUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 180 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     @MainActor private func launch(_ screen: String = "assistant", _ extra: [String] = []) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "--screen", screen,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "--ai-fixture", "--ai-fixture-consent"] + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         if screen == "assistant" { XCTAssertTrue(app.navigationBars["Claude"].waitForExistence(timeout: 30)) }
         if screen == "grid" { XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30)) }
         return app
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -171,23 +171,31 @@ final class Build66AIUITests: XCTestCase {
     @MainActor func testSettingsListEachKindOfDataAndTakeItBack() {
         let app = launch("settings")
         let music = app.switches["ai.consent.scope.1"]
-        for _ in 0..<16 where !(music.exists && music.isHittable) { app.swipeUp() }
+        for _ in 0..<16 { if music.exists && music.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(music.waitForExistence(timeout: 5), "Each kind of data has its own switch")
         XCTAssertEqual(music.value as? String, "0", "Nothing is allowed before it is asked")
         for raw in [2, 4, 8, 16, 32] {
             let kind = app.switches["ai.consent.scope.\(raw)"]
-            for _ in 0..<4 where !kind.exists { app.swipeUp() }
+            for _ in 0..<4 { if kind.exists { break }; app.swipeUp() }
             XCTAssertTrue(kind.exists, "Kind \(raw)")
         }
-        XCTAssertTrue(any(app, "ai.consent.policy").exists && any(app, "ai.consent.anthropic-policy").exists, "Both privacy policies")
-        for _ in 0..<6 where !music.isHittable { app.swipeDown() }
+        // 84: the links stand below the last kind, and the list makes its rows as they come near.
+        for link in ["ai.consent.policy", "ai.consent.anthropic-policy"] {
+            for _ in 0..<4 { if any(app, link).exists { break }; app.swipeUp(velocity: .slow) }
+            XCTAssertTrue(any(app, link).exists, "Both privacy policies: \(link)")
+        }
+        // The way to the links leaves the first kind above the sheet's bar, where it still counts as hittable: a tap there
+        // meets the status bar, and the list goes back to its top.
+        for _ in 0..<6 { if music.exists { break }; app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(app.reach(music, in: app.sheetBand()), "The first kind is clear of the bar")
         switchOn(music)
         let withdraw = any(app, "ai.consent.withdraw")
-        for _ in 0..<8 where !withdraw.exists { app.swipeDown() }
+        for _ in 0..<8 { if withdraw.exists { break }; app.swipeDown() }
         XCTAssertTrue(withdraw.waitForExistence(timeout: 5), "Withdraw appears once something is allowed")
+        app.reach(withdraw, in: app.sheetBand())
         shoot("66-ai-settings-consent")
         withdraw.tap()
-        for _ in 0..<16 where !(music.exists && music.isHittable) { app.swipeUp() }
+        for _ in 0..<16 { if music.exists && music.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(eventually { music.value as? String == "0" }, "Withdrawn: the switch is off again")
     }
 }

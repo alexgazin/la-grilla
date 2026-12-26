@@ -14,9 +14,12 @@ import Foundation
 
     // MARK: Helpers
 
-    static func backing(_ style: String, on project: Project = Project.demo(), form: BackingBrief.Form = .free) throws -> Project {
+    /// `chords`: the instrument an answer picks for them, with no lead.
+    static func backing(_ style: String, on project: Project = Project.demo(), form: BackingBrief.Form = .free, chords: String? = nil) throws -> Project {
         let brief = BackingBrief(style: style, form: form)
-        return try ClaudeBacking.candidate(RulesBackingComposer.plan(brief, project: project), brief: brief, project: project).project
+        var plan = RulesBackingComposer.plan(brief, project: project)
+        if let chords { plan.instruments = .init(chords: chords, bass: plan.instruments?.bass, melody: "", drums: plan.instruments?.drums) }
+        return try ClaudeBacking.candidate(plan, brief: brief, project: project).project
     }
 
     static func plain<T>(_ make: () throws -> T) rethrows -> T { try Texture.$bypassed.withValue(true) { try make() } }
@@ -74,7 +77,8 @@ import Foundation
 
     @Test func eachStyleFamilyHasItsTexture() {
         let british = TextureSpec.preset(words: Self.britishCello)
-        #expect(british.space == .hall && british.voicing == .quartal && british.bed == .strings && british.width >= 0.7)
+        // 84: no held layer under modern jazz unless the words ask for one (a string bed lay under GoGo Penguin).
+        #expect(british.space == .hall && british.voicing == .quartal && british.bed == .none && british.width >= 0.7)
         #expect(TextureSpec.preset(words: "британский джаз с виолончелью") == british && TextureSpec.preset(words: "ECM chamber jazz") == british)
         let jazz = TextureSpec.preset(words: Self.jazzBrass)
         #expect(jazz.space == .room && jazz.voicing == .drop2 && jazz.bed == .none)
@@ -86,7 +90,7 @@ import Foundation
         #expect(TextureSpec.preset(words: "piano ballad").space == .hall && TextureSpec.preset(words: "piano ballad").bed == .strings)
         // Every genre and every style band has one; an unknown text gets the default.
         #expect(BeatPreset.Genre.allCases.allSatisfy { TextureSpec.preset(style: $0.rawValue) != nil })
-        #expect(StyleBand.styles.allSatisfy { TextureSpec.preset(style: $0.band.id) != nil }, "\(StyleBand.styles.map(\.band.id))")
+        #expect(StyleBand.styles.allSatisfy { TextureSpec.preset(style: StyleBand.textureAlias[$0.band.id] ?? $0.band.id) != nil }, "\(StyleBand.styles.map(\.band.id))")
         #expect(TextureSpec.preset(for: nil) == TextureSpec() && TextureSpec.preset(words: "xyzzy") == TextureSpec())
         // Acoustic styles never ask for the synth pad.
         for genre: BeatPreset.Genre in [.jazz, .world, .acoustic, .boomBap, .lofi] { #expect(TextureSpec.preset(for: genre).bed != .pad, "\(genre)") }
@@ -218,8 +222,9 @@ import Foundation
     // MARK: British jazz with cello
 
     @Test func britishJazzWithCelloHoldsQuartalChordsInAHall() async throws {
-        let before = try Self.plain { try Self.backing(Self.britishCello) }
-        let after = try Self.backing(Self.britishCello)
+        // 84: a cello named alone leads over the piano (`aLineInstrumentNamedAloneLeads`); an answer may still give a section of cellos the chords.
+        let before = try Self.plain { try Self.backing("British jazz", chords: "cellos") }
+        let after = try Self.backing("British jazz", chords: "cellos")
         let chords = try #require(after.tracks.first { $0.role == .harmony })
         #expect(chords.studioSound == "cellos")
         #expect(chords.pan < -0.15 && after.masterFX?.space == .hall, "\(after.tracks.map(\.pan))")
@@ -267,7 +272,7 @@ import Foundation
     // MARK: The bed
 
     @Test func aBedHoldsTheChordsUnderTheLead() throws {
-        let song = try Self.backing("modern jazz")
+        let song = try Self.backing("modern jazz with a soft background")   // 84: asked for, no longer added by itself
         let bed = try #require(song.tracks.firstIndex(where: Texture.isBed), "\(song.tracks.map(\.name))")
         let lead = try #require(InstrumentTargets.melodies(song).first)
         #expect(lead < bed && song.tracks[bed].studioSound.flatMap(InstrumentCatalog.entry)?.family == .strings && song.tracks[bed].synth == nil)
@@ -312,10 +317,10 @@ import Foundation
             let pitches = group.map(\.pitch).sorted()
             #expect(pitches[2] - pitches[0] <= 12, "a close section under the top line: \(pitches)")
         }
-        // Funk horns stab.
+        // Funk horns stab; 84: the last chord of the song rings.
         let funk = try Self.backing("funk")
         let horns = try #require(InstrumentTargets.melodies(funk).first)
-        #expect(Compiler.notes(funk).filter { $0.track == horns }.allSatisfy { $0.duration <= barTicks / 8 }, "stabs")
+        #expect(Compiler.notes(funk).filter { $0.track == horns && $0.tick < funk.length - barTicks - 120 }.allSatisfy { $0.duration <= barTicks / 8 }, "stabs")
     }
 
     @Test func aBowedLeadPlaysLongJoinedNotes() throws {

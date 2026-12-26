@@ -39,8 +39,10 @@ private struct LuzPanelItem<Item: Identifiable, Panel: View>: ViewModifier {
         if tablet.layout.isTablet {
             HStack(spacing: 0) {
                 content.frame(maxWidth: .infinity, maxHeight: .infinity)
+                // 85: a panel of its own for each item. The canvas stays in reach beside the column: another chord tapped there kept the first
+                // one's symbol, notes and length in the editor, and Apply wrote them over the second (a synth's patch the same way).
                 if tablet.inspectorIsColumn, let item {
-                    TabletInspector(width: tablet.layout.inspectorWidth, close: { close() }) { panel(item) }
+                    TabletInspector(width: tablet.layout.inspectorWidth, close: { close() }) { panel(item).id(item.id) }
                 }
             }
             .sheet(item: sheetItem, onDismiss: { if !tablet.inspectorIsColumn { onDismiss?() } }, content: panel)
@@ -175,7 +177,7 @@ enum TabletPresentation {
 
     static func kind(_ sheet: Session.Sheet) -> Kind {
         switch sheet {
-        case .studioMix, .dynamics, .stemMix, .roomPanel, .plugins, .sections, .automation, .audioTracks: .panel
+        case .studioMix, .dynamics, .stemMix, .roomPanel, .plugins, .sections, .automation, .audioTracks, .drumTouch: .panel
         case .notes, .voice, .practicePlayer, .stemNotes, .master, .harmony, .vj: .page
         case .export, .projects, .settings, .soundPacks, .newProject, .help, .whatsNew: .form
         case .perform, .karaoke, .backingMode: .fullScreen

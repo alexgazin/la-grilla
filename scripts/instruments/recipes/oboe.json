@@ -51,7 +51,13 @@
   "root": "Woodwinds/Oboe/Vib",
   "include": "\\.wav$",
   "pattern": "_Vib_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "Oboe_Vib_A#3_v3_Main.wav": 0,
+   "Oboe_Vib_D4_v3_Main.wav": -2,
+   "Oboe_Vib_D5_v3_Main.wav": 5,
+   "Oboe_Vib_A#2_v3_Main.wav": -3
+  }
  },
  "core": {
   "step": 3,

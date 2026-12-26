@@ -52,7 +52,10 @@
   "root": "Strings/Viola Section/susvib",
   "include": "\\.wav$",
   "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "ViolaEns_susvib_B4_v1_1.wav": -4
+  }
  },
  "core": {
   "step": 3,

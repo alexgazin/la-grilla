@@ -40,6 +40,13 @@ def pad_key(rid: str, pad: int | str) -> str:
     return f"pad.{rid}.{pad}"   # the step-0 key convention (Instruments.strings header)
 
 
+def search_tags(recipe: dict) -> list[str]:
+    """The recipe's EN and RU words plus its Russian name, so "скрипка" finds the violins in any app language."""
+    tags = recipe.get("tags", {}).get("en", []) + recipe.get("tags", {}).get("ru", [])
+    name = recipe["names"].get("ru", "").lower()
+    return tags if not name or name in tags else tags + [name]
+
+
 def rows() -> list[dict]:
     known = sources.load_sources()
     packs_path = INSTRUMENTS / "packs.json"
@@ -63,7 +70,7 @@ def rows() -> list[dict]:
             "bendPolicy": recipe.get("bendPolicy", "full"), "releaseSeconds": recipe.get("expression", {}).get("releaseSeconds", 0.3),
             "chokeGroups": recipe.get("chokeGroups"), "fallback": recipe.get("fallback", "piano"),
             "titleKey": title_key(rid), "title": recipe["names"]["en"],
-            "tags": recipe.get("tags", {}).get("en", []) + recipe.get("tags", {}).get("ru", []),
+            "tags": search_tags(recipe),
             "genres": recipe.get("genres", []), "claudeVisible": recipe.get("claudeVisible", True),
             "padLabelKeys": {int(p): pad_key(rid, p) for p in recipe.get("padLabels", {})} or None,
             "preview": f"previews/{rid}.m4a",
@@ -99,6 +106,10 @@ def _range(values) -> str:
     return f"{values[0]}...{values[1]}"
 
 
+# Rows of the table in one function.
+PORTION = 8
+
+
 def swift(table: list[dict]) -> str:
     """The step-0 contract: `InstrumentCatalog.generated: [InstrumentEntry]`, each row mapped by
     group C's `InstrumentEntry.generated(...)` (plain raw values; unknown ones never fail). The two
@@ -111,9 +122,17 @@ def swift(table: list[dict]) -> str:
         "",
         "extension InstrumentCatalog {",
         "    /// Every pipeline-built instrument, in catalog order. Ids already in `legacy` are ignored.",
-        "    static let generated: [InstrumentEntry] = [",
+        "    static let generated: [InstrumentEntry] = generatedTable()",
+        "",
+        "    /// Read once: optimizing this one literal took over a minute of every release build. 84: in portions, because one literal took",
+        "    /// 200 KB of the 512 KB of stack a background thread has.",
+        "    @_optimize(none) private static func generatedTable() -> [InstrumentEntry] {",
+        "        " + " + ".join(f"table{number}()" for number in range(0, (len(table) + PORTION - 1) // PORTION)),
+        "    }",
     ]
-    for row in table:
+    for number, row in enumerate(table):
+        if number % PORTION == 0:
+            lines += (["    ] }"] if number else []) + [f"    @_optimize(none) private static func table{number // PORTION}() -> [InstrumentEntry] {{ ["]
         core = row.get("core")
         full = row.get("full")
         src = row["source"]
@@ -144,7 +163,7 @@ def swift(table: list[dict]) -> str:
             f"            source: SourceCredit(collection: {_swift_string(src['collection'])}, url: {_swift_string(src['url'])}, "
             f"version: {_swift_string(src['commit'])}, license: {_swift_string(src['licence'])}, credit: {credit})),",
         ]
-    lines += ["    ]", "}", ""]
+    lines += ["    ] }", "}", ""]
     return "\n".join(lines)
 
 

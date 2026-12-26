@@ -60,7 +60,17 @@
    "collection": "accurate-salamander",
    "root": "48khz24bit",
    "include": "\\.flac$",
-   "pattern": "^(?P<midi>\\d{3})_[A-G]#?\\d+v(?P<layer>\\d+)\\.flac$"
+   "pattern": "^(?P<midi>\\d{3})_[A-G]#?\\d+v(?P<layer>\\d+)\\.flac$",
+   "fileTune": {
+    "108_C8v02.flac": -24,
+    "108_C8v04.flac": -24,
+    "108_C8v06.flac": -24,
+    "108_C8v08.flac": -24,
+    "108_C8v10.flac": -24,
+    "108_C8v12.flac": -24,
+    "108_C8v14.flac": -24,
+    "108_C8v16.flac": -24
+   }
   },
   {
    "type": "folder",
@@ -108,5 +118,5 @@
   ]
  },
  "packOnly": true,
- "notes": "Accurate-Salamander Grand Piano v6.2e (Chisato Yamauchi; remaster of Alexander Holm's Salamander Grand, a Yamaha C5), CC BY 3.0: credit line in the app (Settings, Sound sources). 48 kHz/24-bit stereo (AB pair), 16 velocity layers every minor third A0-C8; each file's own sample rate carries its pitch correction, so ffmpeg resamples it to 48 kHz in tune. Release samples: the string-resonance releases (3 layers, every minor third) at the -21 dB the source program gives them; the chromatic hammer-noise releases and pedal noises are left out (the kernel plays one release sample per note-off). Velocity tops are the source program's own splits (v01 1-26 … v16 120-127; releases 1-30, 31-44, 45-127)."
+ "notes": "Accurate-Salamander Grand Piano v6.2e (Chisato Yamauchi; remaster of Alexander Holm's Salamander Grand, a Yamaha C5), CC BY 3.0: credit line in the app (Settings, Sound sources). 48 kHz/24-bit stereo (AB pair), 16 velocity layers every minor third A0-C8; each file's own sample rate carries its pitch correction, so ffmpeg resamples it to 48 kHz in tune. Release samples: the string-resonance releases (3 layers, every minor third) at the -21 dB the source program gives them; the chromatic hammer-noise releases and pedal noises are left out (the kernel plays one release sample per note-off). Velocity tops are the source program's own splits (v01 1-26 … v16 120-127; releases 1-30, 31-44, 45-127). 84: a grand's octaves are tuned wide by nature and stay so; only C8, 60 cents wide in every take, is brought to the edge of what real pianos do."
 }

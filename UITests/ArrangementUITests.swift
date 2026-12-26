@@ -1,29 +1,46 @@
 import XCTest
 
 final class ArrangementUITests: XCTestCase {
-    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=120}
+    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=240}
 
     @MainActor private func launch(_ screen:String="grid",runtimeTrace:Bool=false)->XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication()
-        app.launchArguments=["--uitesting","--screen",screen,"--arrangement-clips","-AppleLanguages","(en)","-AppleLocale","en_US"]
+        // 84: the audio starts as on a phone, output only. The simulator's own start opens the input too, and on an Intel machine the system's
+        // audio service did not answer that within its ten seconds: the system ended the app on its first screen.
+        app.launchArguments=["--uitesting","--device-output-startup","--screen",screen,"--arrangement-clips","-AppleLanguages","(en)","-AppleLocale","en_US"]
         if runtimeTrace{app.launchArguments.append("--runtime-trace")}
-        app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
+        app.keepLogQuiet(); app.launch();XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
         if screen=="grid"{
             let ready=NSPredicate{_,_ in
                 guard let mode=self.snapshotElement(identifier:"grid.mode.clips",in:app),mode.elementType == .button else{return false}
                 return mode.value as? String=="Clips"
             }
-            XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:ready,object:app)],timeout:6),.completed)
+            XCTAssertEqual(XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:ready,object:app)],timeout:20),.completed)
         }
         return app
     }
     @MainActor private func wait(_ element:XCUIElement,_ predicate:NSPredicate){
         let expectation=XCTNSPredicateExpectation(predicate:predicate,object:element)
-        XCTAssertEqual(XCTWaiter.wait(for:[expectation],timeout:6),.completed)
+        // 84: one look at a clip took five seconds on a busy machine; of six seconds none was left for a second one.
+        XCTAssertEqual(XCTWaiter.wait(for:[expectation],timeout:15),.completed)
+    }
+    /// 84 · Text goes to a field that holds the keyboard. On an Intel machine the first keyboard of a launch took a minute to come, and the
+    /// field had lost it again, why is not known. Another tap, as anyone would do, but never unseen: the results say so and show the screen.
+    @MainActor private func type(_ text:String,into field:XCUIElement){
+        for attempt in 0..<3{
+            if attempt>0{
+                let picture=XCTAttachment(screenshot:XCUIScreen.main.screenshot())
+                picture.name="No keyboard in \(field.identifier) after tap \(attempt)";picture.lifetime = .keepAlways;add(picture)
+            }
+            field.tap()
+            let focused=XCTNSPredicateExpectation(predicate:NSPredicate(format:"hasKeyboardFocus == true"),object:field)
+            if XCTWaiter.wait(for:[focused],timeout:5) == .completed{break}
+        }
+        field.typeText(text)
     }
     @MainActor private func waitForPinchObservation(_ matches: () -> Bool) -> XCTWaiter.Result {
-        let deadline = ProcessInfo.processInfo.systemUptime + 6
+        let deadline = ProcessInfo.processInfo.systemUptime + 6 * Host.pace
         // A native hierarchy snapshot is a synchronous remote query. If it
         // completes with valid geometry, evaluate it even when XCTest's
         // predicate scheduler would have abandoned that query mid-result.
@@ -48,7 +65,11 @@ final class ArrangementUITests: XCTestCase {
         // Give UIKit time to lift the native Transferable before moving, then
         // dwell over the receiver. A 0.6s press with immediate release raced the
         // lift/target registration in the recorded iOS 26 simulator run.
-        source.press(forDuration:liftHold,thenDragTo:destination,withVelocity:.slow,thenHoldForDuration:0.6)
+        // 84: the drag itself begins when the system's drag service has answered the first movement: after 0.2 to 0.5 s on the ARM
+        // machines. On the Intel ones it answered once after a second, when the finger was already up: the longer rest is for that. In the
+        // other lost drags it never answered, and the system laid the clip back after three seconds: no rest helps there, only a service
+        // that runs before the tests (scripts/ci/prepare_simulator_drag_service.py, as in ios.yml).
+        source.press(forDuration:liftHold,thenDragTo:destination,withVelocity:.slow,thenHoldForDuration:0.6*Host.pace)
     }
     @MainActor private func waitForClipPosition(_ clip:XCUIElement,x:CGFloat,length:String,in app:XCUIApplication){
         // Releasing the native gesture precedes asynchronous String item loading
@@ -64,7 +85,7 @@ final class ArrangementUITests: XCTestCase {
             guard [frame.minX,frame.minY,frame.maxX,frame.maxY,frame.width,frame.height].allSatisfy({$0.isFinite}),frame.width>0,frame.height>0 else{return false}
             return abs(frame.minX-x)<=3 && observedClip.value as? String==length
         }
-        let result=XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:settled,object:clip)],timeout:6)
+        let result=XCTWaiter.wait(for:[XCTNSPredicateExpectation(predicate:settled,object:clip)],timeout:15)
         let trace=app.descendants(matching:.any)["grid.drag-diagnostics"].firstMatch
         let traceValue=trace.exists ? trace.value as? String:nil
         let actualFrame=observedClip.map{String(describing:$0.frame)} ?? "Missing snapshot"
@@ -81,8 +102,7 @@ final class ArrangementUITests: XCTestCase {
         app.buttons["sections.add"].tap()
         let name = app.textFields["sections.new-name"]
         XCTAssertTrue(name.waitForExistence(timeout: 5))
-        name.tap()
-        name.typeText("Bridge")
+        type("Bridge", into: name)
         app.buttons["sections.create"].tap()
 
         let cards = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'sections.card.'"))
@@ -100,7 +120,7 @@ final class ArrangementUITests: XCTestCase {
         let moved = NSPredicate { _, _ in
             self.snapshotElement(identifier: bridgeID, in: app)?.value as? String == "Bars 1–4"
         }
-        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: moved, object: app)], timeout: 6), .completed)
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: moved, object: app)], timeout: 15), .completed)
         XCTAssertEqual(verse.value as? String, "Bars 5–8")
         let shot = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")
         shot.name = "SongForm-reordered-sections"
@@ -145,8 +165,8 @@ final class ArrangementUITests: XCTestCase {
         while let node=pending.popLast(){
             switch node.identifier {
             case "grid.timeline" where node.elementType == .scrollView:viewport=node.frame
-            case "grid.bar.2" where node.elementType == .staticText:third=node.frame
-            case "grid.bar.3" where node.elementType == .staticText:fourth=node.frame
+            case "grid.bar.2" where node.elementType == .button:third=node.frame
+            case "grid.bar.3" where node.elementType == .button:fourth=node.frame
             case "grid.zoom-diagnostics" where node.elementType == .staticText:zoom=node.value as? String
             case "perform.transport" where node.elementType == .button:transport=node.value as? String
             default:break
@@ -161,7 +181,7 @@ final class ArrangementUITests: XCTestCase {
         let app=launch(runtimeTrace:true)
         let timeline=app.scrollViews["grid.timeline"]
         let zoomDiagnostics=app.staticTexts["grid.zoom-diagnostics"]
-        let third=app.staticTexts["grid.bar.2"],fourth=app.staticTexts["grid.bar.3"]
+        let third=app.buttons["grid.bar.2"],fourth=app.buttons["grid.bar.3"]
         let clip=app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH 'grid.clip.' AND label == 'Harmony'")).firstMatch
         XCTAssertTrue(timeline.waitForExistence(timeout:5));XCTAssertTrue(clip.waitForExistence(timeout:5))
         XCTAssertTrue(zoomDiagnostics.waitForExistence(timeout:5))
@@ -198,7 +218,7 @@ final class ArrangementUITests: XCTestCase {
             guard observed.hasFiniteGeometry else{return false}
             let a=observed.third,b=observed.fourth,view=observed.viewport
             return a.minX<initialThird.minX-40 && a.minX>=view.minX && b.maxX<=view.maxX+1
-        },object:third)],timeout:6)
+        },object:third)],timeout:15)
         let panReceipt=XCTAttachment(string:"Settle result=\(panSettled)\nInitial ruler03=\(initialThird), ruler04=\(initialFourth), clip=\(initialClip)\nLast coherent observation: \(panObservation?.geometryDescription ?? "Missing snapshot")\nClip=\(clip.frame), hittable=\(clip.isHittable)\n\(panObservation?.transport ?? "Missing runtime trace")")
         panReceipt.name="Anchored-pinch actual ruler pan";panReceipt.lifetime = .keepAlways;add(panReceipt)
         XCTAssertEqual(panSettled,.completed)
@@ -235,7 +255,9 @@ final class ArrangementUITests: XCTestCase {
             let a=observed.third,b=observed.fourth,view=observed.viewport,width=b.minX-a.minX
             guard width>0 else{return false}
             let center=2+(firstAnchorX-a.minX)/width
-            return width>widthBefore*1.2 && abs(center-barsBefore)<=0.04 && a.minX>=view.minX && b.maxX<=view.maxX+1
+            // 84: the leading edges on screen are enough, as the bar width is their distance. XCTest starts its fingers
+            // 6.4 pt apart and iOS 26 counts the pinch from there: 1.1 comes out as 2.4 and bar 4 ends off screen.
+            return width>widthBefore*1.2 && abs(center-barsBefore)<=0.04 && a.minX>=view.minX && b.minX<=view.maxX
         }
         let observedFirstBars=firstObservation.map{2+(firstAnchorX-$0.third.minX)/$0.barWidth}
         let firstReceipt=XCTAttachment(string:"Settle result=\(enlargedSettled)\nBefore viewport=\(viewFrame), ruler03=\(scrolledThird), ruler04=\(scrolledFourth)\nLast coherent observation: \(firstObservation?.geometryDescription ?? "Missing snapshot")\nRaw-input global anchorX=\(firstAnchorX), prior bar width=\(widthBefore), anchor bars=\(barsBefore) → \(observedFirstBars.map{String(describing:$0)} ?? "Missing snapshot")\n\(firstInput)\n\(firstObservation?.transport ?? "Missing runtime trace")")
@@ -249,7 +271,10 @@ final class ArrangementUITests: XCTestCase {
         let secondViewport=enlarged.viewport
         // A second gesture has its own physical anchor, which need not match
         // the first. Freeze that gesture's before-frames before performing it.
-        timeline.pinch(withScale:0.75,velocity:-1)
+        // 84: on the number of bar 3, which is wholly in view here. XCTest starts the fingers in the corners of the element's frame, and
+        // over the lower right corner of the bars float the tools and, with the playhead out of view, Catch playhead: a finger that came
+        // down on those opened Claude, or pinched nothing.
+        third.pinch(withScale:0.75,velocity:-1)
         var secondInput="",secondAnchorX=CGFloat.nan,secondBarsBefore=CGFloat.nan
         var secondObservation:TimelineObservation?
         let reducedSettled=waitForPinchObservation {
@@ -267,7 +292,7 @@ final class ArrangementUITests: XCTestCase {
             let a=observed.third,b=observed.fourth,view=observed.viewport,width=b.minX-a.minX
             guard width>0 else{return false}
             let center=2+(secondAnchorX-a.minX)/width
-            return width<enlargedWidth*0.9 && abs(center-secondBarsBefore)<=0.04 && a.minX>=view.minX && b.maxX<=view.maxX+1
+            return width<enlargedWidth*0.9 && abs(center-secondBarsBefore)<=0.04 && a.minX>=view.minX && b.minX<=view.maxX
         }
         let observedSecondBars=secondObservation.map{2+(secondAnchorX-$0.third.minX)/$0.barWidth}
         // The public hierarchy snapshot truncates long accessibility values
@@ -283,7 +308,7 @@ final class ArrangementUITests: XCTestCase {
         let barsReduced=2+(secondAnchorX-reducedThird.minX)/reducedWidth
         XCTAssertEqual(barsReduced,secondBarsBefore,accuracy:0.04)
         // 65: the narrowest bars are 68 pt, or narrower until the whole timeline fits the view (a long song as a map).
-        let timelineBars=CGFloat(app.staticTexts.matching(NSPredicate(format:"identifier BEGINSWITH 'grid.bar.'")).count)
+        let timelineBars=CGFloat(app.buttons.matching(NSPredicate(format:"identifier BEGINSWITH 'grid.bar.'")).count)
         XCTAssertGreaterThan(timelineBars,0)
         let floor=min(68,(reduced.viewport.width/timelineBars*4).rounded(.down)/4)
         XCTAssertGreaterThanOrEqual(reducedWidth,floor-0.000001);XCTAssertLessThanOrEqual(reducedWidth,640+0.000001)
@@ -398,10 +423,10 @@ final class ArrangementUITests: XCTestCase {
         let initialX=clip.frame.minX,width=clip.frame.width,bar=(width+6)/4
         let handle=clip.coordinate(withNormalizedOffset:CGVector(dx:0.95,dy:0.86))
         handle.press(forDuration:0.1,thenDragTo:handle.withOffset(CGVector(dx:-bar,dy:0)))
-        wait(clip,NSPredicate(format:"value == '3.00 bars'"))
+        waitForClipPosition(clip,x:initialX,length:"3.00 bars",in:app)
         XCTAssertEqual(clip.frame.minX,initialX,accuracy:3)
         XCTAssertEqual(clip.frame.width,width-bar,accuracy:3)
-        app.buttons["Undo"].tap();wait(clip,NSPredicate(format:"value == '4.00 bars'"))
+        app.buttons["Undo"].tap();waitForClipPosition(clip,x:initialX,length:"4.00 bars",in:app)
         XCTAssertEqual(clip.frame.minX,initialX,accuracy:3)
         XCTAssertEqual(clip.frame.width,width,accuracy:3)
     }

@@ -56,6 +56,9 @@ public enum SongStarter: String, CaseIterable, Sendable, Identifiable {
         case .ballad: 72
         }
     }
+    /// 84 · Whose recorded instruments, room and feel it starts with ("Sound for new songs"). All of them are inside the app: the
+    /// first sound anybody hears must not wait for a pack. Until 84 the bass was the synthesized one.
+    public var genre: BeatPreset.Genre { self == .lofi ? .lofi : .pop }
     /// One chord a bar: (semitones above the key, quality).
     public var bars: [(offset: Int, quality: Quality)] {
         switch self {
@@ -150,6 +153,54 @@ public struct StarterProgression: Sendable, Identifiable, Equatable {
     public func apply(to project: inout Project, sectionID: UUID) throws {
         let slots = chords(keyRoot: project.keyRoot).map { BackingEditor.ChordSlot($0, beats: 4) }
         try BackingEditor.writeChords(slots, sectionID: sectionID, fill: true, in: &project)
+    }
+}
+
+/// 84 · Levels worked out in advance for the music the app itself begins with (`AutoLevels.measure` on the recorded instruments inside the
+/// app, at a new song's −6 dB faders and −3 dB master): the first loop anybody hears can neither wait for them nor play some 18 dB quieter
+/// than the next song. Measure them again when one of these recordings or the balance of `AutoMix` changes.
+public struct KnownLevels: Equatable, Sendable {
+    /// What the tracks play, in order, and where their faders go, dB.
+    public var sounds: [String]
+    public var faders: [Double]
+    /// The master's lift, dB, and the song after it.
+    public var gainDB: Double
+    public var measured: MasteringMeasurement
+
+    init(_ sounds: [String], faders: [Double], gainDB: Double, lufs: Double, before: Double, range: Double, correlation: Double) {
+        self.sounds = sounds; self.faders = faders; self.gainDB = gainDB
+        measured = MasteringMeasurement(revision: 0, integratedLUFS: lufs, truePeakDBTP: -1.4, loudnessRange: range, correlation: correlation,
+                                        loudestTick: 0, matchDB: lufs - before)
+    }
+
+    /// Puts the levels on a song that plays those sounds and stands as it was written; false leaves it as it is. `revision`: the one the
+    /// song is saved with.
+    @discardableResult public func apply(to project: inout Project, revision: Int) -> Bool {
+        guard AutoMaster.wants(project), project.tracks.map({ $0.studioSound ?? "" }) == sounds, project.master == AutoLevels.startingMasterDB,
+              project.tracks.allSatisfy({ $0.gain == Track(role: $0.role).gain }) else { return false }
+        for index in project.tracks.indices { project.tracks[index].gain = faders[index] }
+        project.master = AutoLevels.masterCeilingDB
+        var known = measured
+        known.revision = revision
+        project.mastering = Mastering(target: .custom, customLUFS: AutoMaster.targetLUFS, glue: .medium, gainDB: gainDB, measured: known)
+        project.normalizeSchema()
+        return true
+    }
+
+    /// The example song.
+    public static let example = KnownLevels(["piano-v2", "kit-studio", "bass-finger"], faders: [-10.5, -6, 6], gainDB: 18, lufs: -15.2, before: -31.1, range: 2.5, correlation: 0.98)
+}
+
+public extension SongStarter {
+    /// 84 · See `KnownLevels`.
+    var levels: KnownLevels {
+        let pop = ["piano-v2", "kit-studio", "bass-finger"], lofi = ["rhodes", "kit-lofi", "upright-pizz"]
+        switch self {
+        case .popFour: return KnownLevels(pop, faders: [-11.2, -3.9, 6], gainDB: 18, lufs: -15.4, before: -30.7, range: 2.6, correlation: 0.97)
+        case .lofi: return KnownLevels(lofi, faders: [0, 4.1, 6], gainDB: 16.7, lufs: -15.5, before: -29.8, range: 1.5, correlation: 0.91)
+        case .blues12: return KnownLevels(pop, faders: [-14.6, -2.5, 6], gainDB: 17.1, lufs: -15, before: -29.4, range: 2.7, correlation: 0.97)
+        case .ballad: return KnownLevels(pop, faders: [-11.8, 1.9, 6], gainDB: 18, lufs: -16, before: -31.5, range: 6.3, correlation: 0.96)
+        }
     }
 }
 
@@ -268,15 +319,17 @@ public struct NoteCaptureBuffer: Sendable {
         notes.removeAll { now - $0.end > Self.retention }
     }
 
-    /// The notes of the last `seconds` before `now` (held notes end at `now`), laid into a part `length` ticks
+    /// The notes of the last `seconds` up to the last key played (held notes end at `now`), laid into a part `length` ticks
     /// long that starts at song tick `partStart`. Notes played over the running transport keep their place in
     /// the part (a loop pass wraps); a later pass replaces an earlier note of the same pitch on the same tick.
     /// Notes played with the transport stopped start the part and follow at `bpm`. Durations follow `bpm`.
     public func capture(lastSeconds seconds: Double, now: Double, bpm: Double, partStart: Int, length: Int) -> [NoteEvent] {
         guard seconds > 0, bpm.isFinite, bpm > 0, length > 0 else { return [] }
         let ticksPerSecond = bpm * Double(ppq) / 60
-        var recent = notes.filter { now - $0.start <= seconds && $0.start <= now }
-        for open in held.values where now - open.start <= seconds { var closed = open; closed.end = now; recent.append(closed) }
+        // 85: the pass ends with the last key played, not with the tap on the button. After a pause longer than the part the button did nothing.
+        guard let last = (notes.map(\.start) + held.values.map(\.start)).filter({ $0 <= now }).max() else { return [] }
+        var recent = notes.filter { last - $0.start < seconds && $0.start <= now }
+        for open in held.values where last - open.start < seconds { var closed = open; closed.end = now; recent.append(closed) }
         recent.sort { $0.start < $1.start }
         guard !recent.isEmpty else { return [] }
         let firstFree = recent.first { $0.tick == nil }?.start

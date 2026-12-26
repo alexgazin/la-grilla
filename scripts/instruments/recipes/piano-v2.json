@@ -38,7 +38,23 @@
  "parse": {
   "type": "sfz",
   "collection": "meta-open-sound",
-  "program": "systems/instruments/meta-piano/meta-piano.sfz"
+  "program": "systems/instruments/meta-piano/meta-piano.sfz",
+  "fileTune": {
+   "INSPiano_Vel01_D5_01.ogg": 8,
+   "INSPiano_Vel02_D5_01.ogg": 8,
+   "INSPiano_Vel03_D5_01.ogg": 8,
+   "INSPiano_Vel04_D5_01.ogg": 8,
+   "INSPiano_Vel03_B7_01.ogg": -6,
+   "INSPiano_Vel04_B7_01.ogg": -6,
+   "INSPiano_Vel01_C8_01.ogg": -8,
+   "INSPiano_Vel02_C8_01.ogg": -8,
+   "INSPiano_Vel03_C8_01.ogg": -8,
+   "INSPiano_Vel04_C8_01.ogg": -8
+  },
+  "fileGain": {
+   "_Vel01_A3_": 12
+  }
  },
- "packOnly": true
+ "packOnly": true,
+ "notes": "84: the softest A3 was recorded 15 dB weaker than the notes beside it and plays 12 dB louder."
 }

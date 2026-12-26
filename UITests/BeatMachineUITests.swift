@@ -2,13 +2,13 @@ import XCTest
 
 /// Beat machine: a ready beat is chosen, edited, heard with the song and put in with one Undo.
 final class BeatMachineUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 180 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     @MainActor func testReadyBeatIsEditedHeardAndPutInWithOneUndo() {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--screen", "jam", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
         XCTAssertEqual(app.staticTexts["studio.tempo"].label, "120 BPM")
         let entry = app.buttons["jam.beat-machine"]
@@ -49,7 +49,7 @@ final class BeatMachineUITests: XCTestCase {
         let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "BeatMachine-pattern"; shot.lifetime = .keepAlways; add(shot)
 
         let play = app.buttons["beat.play"]
-        for _ in 0..<8 where !play.isHittable { app.swipeUp() }
+        for _ in 0..<8 { if play.isHittable { break }; app.swipeUp() }
         XCTAssertTrue(play.waitForExistence(timeout: 5) && play.isEnabled, "The kit and the 808 are ready")
         // 58-LG: the sheet's rows run on to the bottom edge; a tap in the home-indicator strip is lost.
         // The drags run in the side margin, where no ready-beat card answers a press.
@@ -63,7 +63,7 @@ final class BeatMachineUITests: XCTestCase {
         XCTAssertTrue(app.reach(apply, in: app.sheetBand(), x: 6), "Put the beat in stays clear of the bottom edge")
         apply.tap()
         let closed = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: app.navigationBars["Beat machine"])
-        wait(for: [closed], timeout: 15)
+        wait(for: [closed], timeout: 15 * Host.pace)
         XCTAssertEqual(app.staticTexts["studio.tempo"].label, "145 BPM")
         app.buttons["Undo"].tap()
         XCTAssertEqual(app.staticTexts["studio.tempo"].label, "120 BPM", "One Undo takes the whole beat back")

@@ -146,6 +146,9 @@ public struct Chord: Codable, Equatable, Sendable {
         var result = effectiveIntervals.map { base + $0 }
         for i in 0..<inversion {
             result[i] += 12
+            // The named tone must end up lowest: a tone more than an octave above the root (the ninth of a
+            // 6/9 or add9 chord in its last inversion) needs the tones below it lifted past it, not just one octave.
+            while result[i] < result[inversion] {result[i] += 12}
             // Custom formulas may deliberately include octave doublings.
             while result.enumerated().contains(where:{$0.offset != i && $0.element==result[i]}){result[i] += 12}
         }
@@ -235,7 +238,12 @@ public struct Chord: Codable, Equatable, Sendable {
             "69":.sixNine,"6add9":.sixNine,"m69":.minorSixNine,"m6add9":.minorSixNine,
             "sus":.sus4,"7sus":.sevenSus4,"9sus":.nineSus4,"13sus":.thirteenSus4,
             "major":.major,"maj":.major,"minor":.minor,"min":.minor,"min7":.m7,"min9":.m9,"min11":.m11,"min13":.minor13
-            ,"minmaj7":.minorMajor7,"minmaj9":.minorMajor9,"minmaj11":.minorMajor11,"minmaj13":.minorMajor13
+            ,"minmaj7":.minorMajor7,"minmaj9":.minorMajor9,"minmaj11":.minorMajor11,"minmaj13":.minorMajor13,
+            // 74: a capital M is always major. Without these, the case-insensitive fallback below read "CM7b5" as
+            // Cm7b5, "CM7#5" as Cm7#5 and "CM6" as Cm6.
+            "M7b5":.major7Flat5,"M7#5":.augmentedMajor7,"M6":.sixth,"M69":.sixNine,"M6/9":.sixNine,"Madd9":.add9,"Madd11":.add11,"Madd2":.add2,
+            "min6":.m6,"min7b5":.m7b5,"min69":.minorSixNine,"min6/9":.minorSixNine,"minadd9":.minorAdd9,
+            "∆":.maj7,"∆7":.maj7,"△":.maj7,"△7":.maj7
         ]
         guard let quality=Quality(rawValue:suffix) ?? aliases[suffix] ?? Quality.allCases.first(where:{$0.rawValue.lowercased()==suffix.lowercased()}) ?? aliases[suffix.lowercased()] else{throw MusicError.invalidChord}
         let chord=Chord(root:root,quality:quality,slashBass:bass,rootSpelling:rootWriting,slashBassSpelling:bassWriting);try chord.validate();return chord
@@ -361,6 +369,9 @@ public struct Track: Codable, Equatable, Identifiable, Sendable {
     /// instrument for the track from 65 on (a generator's pick plays with realism through
     /// `levelMatched`); nil in older songs, which sound as before.
     public var instrumentRealism: Bool?
+    /// 84: chords that stay when the band around them changes (a locked track, the parts others are added to) keep the voicing they
+    /// had: over a bass (true) or down to their own low root (false). Nil = as the song's bass has it, as before.
+    public var overBass: Bool?
     public init(role: TrackRole) { self.role = role }
     public func isPadMuted(_ pad: Int) -> Bool { mutedPads?.contains(pad) == true }
 }
@@ -436,12 +447,19 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
     /// 69 · Named minus-one setups for playing live over the song (`BackingPreset`). Nil in older files and in songs
     /// without one (no key is written); an older app ignores the key, so the schema stays.
     public var backingPresets:[BackingPreset]?
+    /// 84 · Fingerprints of what the app wrote (`AppMusic`: melodies, lyrics, chords, beats, the arrangement) and chose (sounds, key, tempo): the next
+    /// song may replace those, never the musician's.
+    /// Nil in older files, whose melodies all count as the musician's; an older app ignores the key.
+    public var appMusic:[Int]?
+    /// 85 · How the drums are played: ghost strokes, swing, the snare's place (`DrumTouch`). Nil = as written, as before; an older app
+    /// ignores the key.
+    public var drumTouch:DrumTouch?
     /// Legacy register for implicit root bass. To change it in an existing project,
     /// use MusicalEditing.setBassRegister: explicit rootBassPitch values are absolute
     /// and must be shifted atomically as well; raw field assignment does not do that.
     public var bassOctave = 0; public var bassGate = 0.9; public var master: Double = -3
     public var length: Int { sections.reduce(0) { total, section in let (sum, overflow) = total.addingReportingOverflow(section.length); return overflow ? Int.max : sum } }
-    public var keyName: String { Chord.roots[keyRoot] + " " + NSLocalizedString(minor ? "minor":"major",comment:"Key mode") }
+    public var keyName: String { MusicalNotation.keyTonic(keyRoot, minor: minor) + " " + NSLocalizedString(minor ? "minor":"major",comment:"Key mode") }
     public init(name: String = "Untitled", bars: Int = 4) {
         self.name = name; let length = bars * barTicks
         let harmony = Pattern(length: length); let drums = Pattern(length: length)
@@ -461,6 +479,19 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
         p.tracks.append(Track(role: .bass)); return p
     }
     public func validate() throws {
+        // 84: one group after the other, for the stack of a background thread: a debug build keeps every step's values until the function ends.
+        try validateSong()
+        try validateParts()
+        try validateTracks()
+        try validateStudio()
+        try validateRecordings()
+        try validateSamples()
+        try validateIdentity()
+        try validatePatterns()
+        try validateClips()
+        try validateDensity()
+    }
+    private func validateSong() throws {
         guard schemaVersion == requiredSchemaVersion else { throw MusicError.unsupportedSchema }
         guard (0...Self.maximumRevision).contains(revision),bpm.isFinite, (40...240).contains(bpm), (0..<12).contains(keyRoot), !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, name.count <= 120,
               (1...maximumSections).contains(sections.count), (barTicks...songTickLimit).contains(length), tracks.count >= 2, tracks.count <= 8,
@@ -474,6 +505,10 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
         for pattern in patterns{for note in pattern.notes ?? [] where note.expression != nil{try note.expression?.validate()}}
         if let notes{guard notes.count<=200,Set(notes.map(\.id)).count==notes.count,notes.allSatisfy({!$0.text.isEmpty && $0.text.count<=1000 && $0.author.count<=60})else{throw MusicError.invalidProject}}
         if let license{guard ["all-rights","cc-by","cc-by-nc"].contains(license)else{throw MusicError.invalidProject}}
+        if let appMusic{guard appMusic.count<=AppMusic.limit else{throw MusicError.limit}}
+    }
+    private func validateParts() throws {
+        try drumTouch?.validate()
         try assignment?.validate()
         try scale?.validate()
         try publishing?.validate()
@@ -481,6 +516,8 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
         try harmonyAssignment?.validate()
         if let markers{guard markers.count<=Marker.limit,Set(markers.map(\.id)).count==markers.count,markers.allSatisfy({$0.tick>=0 && $0.tick<songTickLimit && !$0.text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && $0.text.count<=200})else{throw MusicError.invalidProject}}
         if let trash=recentlyDeleted{guard trash.count<=ProjectTrash.itemLimit,Set(trash.map(\.id)).count==trash.count,trash.allSatisfy({$0.name.count<=200 && $0.deletedAt.timeIntervalSinceReferenceDate.isFinite})else{throw MusicError.invalidProject}}
+    }
+    private func validateTracks() throws {
         for track in tracks{try track.dynamics?.validate();try track.synth?.validate();if track.synth != nil,track.role == .drums{throw MusicError.invalidProject}
             if let color=track.color,!(0..<5).contains(color){throw MusicError.invalidProject}
             if let glide=track.glide,!glide.isFinite || !(0...0.5).contains(glide) || track.role != .melody{throw MusicError.invalidProject}
@@ -489,6 +526,8 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
             if let muted=track.mutedPads,track.role != .drums || Set(muted).count != muted.count || !muted.allSatisfy({(0..<16).contains($0)}){throw MusicError.invalidProject}
             if let own=track.studioKitOwnPads,track.role != .drums || Set(own).count != own.count || !own.allSatisfy({(0..<16).contains($0)}){throw MusicError.invalidProject}
             if track.guideVoice != nil,track.role != .melody{throw MusicError.invalidProject}}
+    }
+    private func validateStudio() throws {
         try PluginInstrumentEditing.validate(self)
         try mastering?.validate()
         // 69 · Backing presets: at most 32, named, unique names.
@@ -498,6 +537,8 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
         try masterEQ?.validate()
         try masterFX?.validate();try performanceTake?.validate()
         if let take=performanceTake{guard (take.source.audioAssets ?? []).allSatisfy({asset in (audioAssets ?? []).contains(asset)})else{throw MusicError.invalidProject}}
+    }
+    private func validateRecordings() throws {
         // 60: a schema-17 song keeps up to 96 recordings (a 15/16 song past 24 is refused by its schema).
         guard (audioAssets ?? []).count<=(usesAudio2 ? AudioTrackEditing.audio2MaximumTakes:AudioTrackEditing.maximumTakes) else{throw MusicError.tooDense}
         try AudioTrackEditing.validate(self)
@@ -509,6 +550,8 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
         for section in sections{try section.backing?.players?.validate()}
         if let plugins=masterPlugins{guard !plugins.isEmpty,plugins.count<=PluginEditing.maximumMasterEffects,plugins.allSatisfy({$0.kind == .effect}) else{throw MusicError.invalidProject};for plugin in plugins{try plugin.validate()}}
         for asset in audioAssets ?? []{try asset.validate()}
+    }
+    private func validateSamples() throws {
         let samples = referencedSamples
         guard samples.count <= 48 else { throw SampleError.limit }
         for asset in samples { try asset.validate() }
@@ -533,14 +576,18 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
                       pads.allSatisfy({ (0..<16).contains($0.key) && $0.value.kind == .oneShot }) else { throw MusicError.invalidProject }
             }
         }
+    }
+    private func validateIdentity() throws {
         var ids=[id];if let take=performanceTake{ids.append(take.id)};ids += (audioAssets ?? []).map(\.id)
-        ids += samples.map(\.id)
+        ids += referencedSamples.map(\.id)
         ids += tracks.map(\.id);ids += patterns.map(\.id);ids += sections.map(\.id)
         ids += tracks.flatMap{$0.clips.map(\.id)}
         for p in patterns {ids += p.chords.map(\.id);ids += p.drums.map(\.id);ids += (p.notes ?? []).map(\.id)}
         guard Set(ids).count == ids.count else { throw MusicError.invalidProject }
         var end = 0
         for s in sections { guard s.start == end, s.length > 0, s.length <= songTickLimit, s.length % barTicks == 0, !s.name.isEmpty, s.name.count <= 120 else { throw MusicError.invalidProject }; end += s.length }
+    }
+    private func validatePatterns() throws {
         for p in patterns {
             if let takes=p.drumTakes{guard takes.count<=64,Set(takes.map(\.id)).count==takes.count,takes.allSatisfy({$0.number>0 && ($0.label?.count ?? 0)<=40})else{throw MusicError.invalidProject}
                 for take in takes {
@@ -561,6 +608,8 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
             }
             for e in p.drums { guard e.tick >= 0, e.tick < p.length, (0..<16).contains(e.pad), (1...127).contains(e.velocity), (1...99).contains(e.probability ?? 50), (2...4).contains(e.ratchet ?? 2), (0..<songTickLimit).contains(e.played ?? 0) else { throw MusicError.invalidProject } }
         }
+    }
+    private func validateClips() throws {
         for t in tracks {
             try t.equalizer?.validate()
             guard (t.name==nil || (!t.name!.isEmpty && t.name!.count<=40)), t.gain.isFinite, (-61...6).contains(t.gain), t.pan.isFinite, (-1...1).contains(t.pan), SoundPalette(rawValue:t.presetVersion) != nil else { throw MusicError.invalidProject }
@@ -574,6 +623,8 @@ public struct Project: Codable, Equatable, Identifiable, Sendable {
                 end = c.start + c.length
             }
         }
+    }
+    private func validateDensity() throws {
         var upperBound = 0
         for t in tracks { for clip in t.clips {
             if let p = patterns.first(where: {$0.id == clip.patternID}) {

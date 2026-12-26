@@ -13,13 +13,13 @@ final class Build61PracticeKaraokeUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "--screen", "grid",
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 15, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -29,27 +29,32 @@ final class Build61PracticeKaraokeUITests: XCTestCase {
 
     @MainActor private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
 
-    @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        let scroll = app.scrollViews.firstMatch
-        for _ in 0..<12 {
-            let viewport = scroll.frame.intersection(app.frame), frame = element.frame
-            if element.exists, element.isHittable, frame.minY >= viewport.minY + 8, frame.maxY <= viewport.maxY - 96 { return }
-            if element.exists, frame.height > 0, frame.minY < viewport.minY + 8 { scroll.swipeDown() } else { scroll.swipeUp() }
-        }
-    }
-
+    /// A control that stands still: on a bar, or on a page that does not scroll. (84: every one of them was looked for with twelve swipes
+    /// over the first scroll view, which under an open sheet is the studio's.)
     @MainActor private func tap(_ app: XCUIApplication, _ identifier: String, timeout: TimeInterval = 10) {
         let element = any(app, identifier)
         XCTAssertTrue(element.waitForExistence(timeout: timeout), "\(identifier) exists")
-        reveal(element, in: app)
         element.tap()
+    }
+
+    /// A row of an open sheet, brought clear above `bar`, the button that floats at the sheet's lower edge.
+    @MainActor private func tap(_ app: XCUIApplication, _ identifier: String, above bar: String) {
+        let element = any(app, identifier)
+        XCTAssertTrue(element.waitForExistence(timeout: 10), "\(identifier) exists")
+        XCTAssertTrue(app.reach(element, above: any(app, bar)), "\(identifier) comes clear of \(bar)")
+        element.tap()
+    }
+
+    @MainActor private func chosen(_ app: XCUIApplication, _ identifier: String) -> Bool {
+        let element = any(app, identifier)
+        return element.exists && element.isSelected
     }
 
     @MainActor private func command(_ text: String, in app: XCUIApplication) {
         app.buttons["commands.open"].tap()
         let field = app.textFields["commands.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText(text + "\n")
+        field.enter(text)
     }
 
     @MainActor private func shoot(_ name: String) {
@@ -59,36 +64,49 @@ final class Build61PracticeKaraokeUITests: XCTestCase {
     /// "Any song" with the fixture stems (design §1.15 test 1), up to the new song in the studio.
     @MainActor private func openStemSong(_ app: XCUIApplication) {
         app.buttons["Projects"].tap()
-        tap(app, "project.from-song")
+        let entry = any(app, "project.from-song")
+        XCTAssertTrue(entry.waitForExistence(timeout: 10), "Projects is open")
+        XCTAssertTrue(app.reach(entry, in: app.sheetBand()), "Projects offers “From a song…”")
+        entry.tap()
+        // 84: “Any song” opens first; the check with the result and Separate comes after its “Choose a song”.
+        tap(app, "stems.import")
         tap(app, "stems.mode.0")
         tap(app, "stems.start")
-        XCTAssertTrue(eventually(60) { any(app, "stems.open-song").exists }, "the fixture separation finishes")
-        tap(app, "stems.open-song")
+        let open = any(app, "stems.open-song")
+        XCTAssertTrue(open.waitForExistence(timeout: 120), "the fixture separation finishes")
+        open.tap()
         XCTAssertTrue(any(app, "grid.audio-track.0").waitForExistence(timeout: 15), "the stems are audio tracks")
+        XCTAssertTrue(open.waitForNonExistence(timeout: 10), "the sheet leaves the new song")
+        // The banner of a new stems song moves the Grid down: what follows looks for its places after that.
+        _ = any(app, "stems.welcome").waitForExistence(timeout: 5)
     }
 
-    /// The stems panel from the vocal stem's label.
+    /// The stems panel from the vocal stem's label, which begins under the Grid's floating chips.
     @MainActor private func openStemsPanel(_ app: XCUIApplication) {
-        tap(app, "grid.audio-track.0")
+        let label = any(app, "grid.audio-track.0")
+        XCTAssertTrue(app.reach(label, in: app.clearStudioBand(), x: 8), "the stem's label comes clear of the Grid's chips")
+        label.tap()
         XCTAssertTrue(any(app, "stem-mix.row.vocals").waitForExistence(timeout: 10), "the label opens the stems panel")
     }
 
     // MARK: 1 · Loop and speed
 
     @MainActor func testPracticeLoopAndSpeed() {
-        let app = launch(["--stems-fixture=ready", "--stems-model=installed"])
+        // 84: a song of sixteen bars. The `ready` song has six, and a loop is never longer than its song.
+        let app = launch(["--stems-fixture=long-16-bars", "--stems-model=installed"])
         openStemSong(app)
         let tempo = any(app, "studio.tempo").label
         openStemsPanel(app)
         tap(app, "stem-mix.practice")
         XCTAssertTrue(app.navigationBars["Practice"].waitForExistence(timeout: 10))
-        tap(app, "practice.loop.8")
-        XCTAssertTrue(eventually(5) { any(app, "practice.loop.label").label.contains("8 bars") }, "the loop label says 8 bars: \(any(app, "practice.loop.label").label)")
-        tap(app, "practice.speed.70")
-        XCTAssertTrue(eventually(5) { (any(app, "practice.speed").value as? String)?.contains("70") == true }, "the speed is 70 %")
+        let loop = any(app, "practice.loop.label"), speed = any(app, "practice.speed"), play = app.buttons["practice.play"]
+        tap(app, "practice.loop.8", above: "practice.play")
+        XCTAssertTrue(eventually(5) { loop.exists && loop.label.contains("8 bars") }, "the loop label says 8 bars: \(loop.label)")
+        tap(app, "practice.speed.70", above: "practice.play")
+        XCTAssertTrue(eventually(5) { speed.exists && (speed.value as? String)?.contains("70") == true }, "the speed is 70 %")
         shoot("61-practice-loop-speed")
         tap(app, "practice.play")
-        XCTAssertTrue(eventually(5) { app.buttons["practice.play"].label.contains("Stop") }, "the loop plays")
+        XCTAssertTrue(eventually(5) { play.exists && play.label.contains("Stop") }, "the loop plays")
         tap(app, "practice.play")
         tap(app, "practice.close")
         XCTAssertTrue(any(app, "studio.tempo").waitForExistence(timeout: 10))
@@ -101,15 +119,23 @@ final class Build61PracticeKaraokeUITests: XCTestCase {
         let app = launch(["--stems-fixture=ready", "--stems-model=installed"])
         openStemSong(app)
         openStemsPanel(app)
-        XCTAssertEqual(any(app, "stem-mix.mute.bass").value as? String, "Off")
+        let bass = any(app, "stem-mix.mute.bass")
+        XCTAssertTrue(bass.waitForExistence(timeout: 10))
+        XCTAssertEqual(bass.value as? String, "Off")
         tap(app, "stem-mix.practice")
-        tap(app, "practice.mine.bass")
-        XCTAssertTrue(eventually(5) { any(app, "practice.mine.bass").isSelected }, "the bass chip is chosen")
-        tap(app, "practice.mine-level.0")
-        XCTAssertTrue(eventually(5) { any(app, "practice.mine-level.0").isSelected }, "the bass is off while practising")
+        XCTAssertTrue(app.navigationBars["Practice"].waitForExistence(timeout: 10))
+        tap(app, "practice.mine.bass", above: "practice.play")
+        XCTAssertTrue(eventually(5) { chosen(app, "practice.mine.bass") }, "the bass chip is chosen")
+        // 84: Off is chosen from the start, so Quiet comes before it.
+        tap(app, "practice.mine-level.1", above: "practice.play")
+        XCTAssertTrue(eventually(5) { chosen(app, "practice.mine-level.1") }, "the bass is quiet while practising")
+        tap(app, "practice.mine-level.0", above: "practice.play")
+        XCTAssertTrue(eventually(5) { chosen(app, "practice.mine-level.0") }, "the bass is off while practising")
         tap(app, "practice.close")
+        XCTAssertTrue(app.navigationBars["Practice"].waitForNonExistence(timeout: 10))
         openStemsPanel(app)
-        XCTAssertEqual(any(app, "stem-mix.mute.bass").value as? String, "Off", "practice muted a copy: after Close the song's bass is as it was")
+        XCTAssertTrue(bass.waitForExistence(timeout: 10))
+        XCTAssertEqual(bass.value as? String, "Off", "practice muted a copy: after Close the song's bass is as it was")
     }
 
     // MARK: 3 · A file without separating
@@ -118,14 +144,16 @@ final class Build61PracticeKaraokeUITests: XCTestCase {
         let app = launch(["--practice-file-fixture"])
         command("Work out a song", in: app)
         XCTAssertTrue(app.navigationBars["Practice"].waitForExistence(timeout: 10))
-        tap(app, "practice.load")
+        tap(app, "practice.load", above: "practice.play")
         XCTAssertTrue(any(app, "practice.separate").waitForExistence(timeout: 10), "a file not separated offers “Separate ›”")
         XCTAssertTrue(any(app, "practice.separate.notice").exists, "the “I'm playing” block is a notice")
         XCTAssertFalse(any(app, "practice.mine.none").exists, "no parts to mute without stems")
         XCTAssertTrue(any(app, "practice.source").label.contains("not separated"))
         shoot("61-practice-file")
+        let play = app.buttons["practice.play"], error = any(app, "practice.error")
         tap(app, "practice.play")
-        XCTAssertTrue(eventually(5) { app.buttons["practice.play"].label.contains("Stop") })
+        XCTAssertTrue(eventually(5) { play.exists && play.label.contains("Stop") }, "the file plays: \(error.exists ? error.label : "no error shown")")
+        XCTAssertFalse(error.exists, "nothing went wrong on the way")
         tap(app, "practice.play")
         tap(app, "practice.close")
     }
@@ -149,10 +177,11 @@ final class Build61PracticeKaraokeUITests: XCTestCase {
         openStemsPanel(app)
         tap(app, "stem-mix.karaoke")
         tap(app, "karaoke.align", timeout: 15)
-        XCTAssertTrue(any(app, "karaoke.aligned").waitForExistence(timeout: 30), "the lines are fitted to the vocal stem")
-        XCTAssertTrue(any(app, "karaoke.aligned").label.contains("syllables"), any(app, "karaoke.aligned").label)
+        let aligned = any(app, "karaoke.aligned")
+        XCTAssertTrue(aligned.waitForExistence(timeout: 30), "the lines are fitted to the vocal stem")
+        XCTAssertTrue(aligned.label.contains("syllables"), aligned.label)
         tap(app, "karaoke.voice.0")
-        XCTAssertTrue(eventually(5) { any(app, "karaoke.voice.0").isSelected }, "“Off” mutes the vocals")
+        XCTAssertTrue(eventually(5) { chosen(app, "karaoke.voice.0") }, "“Off” mutes the vocals")
         shoot("61-karaoke-aligned")
         tap(app, "karaoke.play")
         XCTAssertTrue(any(app, "karaoke.line").waitForExistence(timeout: 5))
@@ -165,13 +194,20 @@ final class Build61PracticeKaraokeUITests: XCTestCase {
     @MainActor func testStemNotesChords() {
         let app = launch(["--stems-fixture=ready", "--stems-model=installed", "--voice-fixture=chords"])
         openStemSong(app)
+        // 84: the header's Undo is always there; what it can take back says whether the chords were one edit.
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 10))
+        XCTAssertFalse(undo.isEnabled, "a new song has nothing to undo")
         openStemsPanel(app)
-        tap(app, "stem-mix.notes")
-        tap(app, "stem-notes.source.other")
+        tap(app, "stem-mix.notes", above: "stem-mix.karaoke")
+        tap(app, "stem-notes.source.other", above: "stem-notes.run")
         tap(app, "stem-notes.run")
         XCTAssertTrue(any(app, "voice.chord.0").waitForExistence(timeout: 30), "a chord strip from the other stem")
         tap(app, "stem-notes.apply")
-        XCTAssertTrue(app.buttons["Undo"].waitForExistence(timeout: 10) || any(app, "studio.undo").waitForExistence(timeout: 5), "the chords are one edit")
+        XCTAssertTrue(any(app, "stem-notes.apply").waitForNonExistence(timeout: 10), "the chords go into the song and the sheet closes")
+        XCTAssertTrue(eventually { undo.exists && undo.isEnabled }, "the song has changed")
+        undo.tap()
+        XCTAssertTrue(eventually { undo.exists && !undo.isEnabled }, "the chords are one edit: one Undo takes them all back")
     }
 
     // MARK: 7 · Karaoke under Reduce Motion
@@ -187,7 +223,8 @@ final class Build61PracticeKaraokeUITests: XCTestCase {
         XCTAssertTrue(line.waitForExistence(timeout: 5))
         let before = line.label
         var changed = false
-        for _ in 0..<6 where !changed {
+        for _ in 0..<6 {
+            if changed { break }
             tap(app, "karaoke.forward")
             // Without motion the new line is there in the very next frame: no cross-fade with the old text.
             RunLoop.current.run(until: Date().addingTimeInterval(0.1))

@@ -53,6 +53,8 @@ public struct TextureSpec: Equatable, Hashable, Sendable {
     public var hornVoices: Int
     /// A bowed lead (cello, violin, strings) plays long, joined notes.
     public var legato: Bool
+    /// 84: the background the words ask for or refuse (`BackgroundWish`); it wins over the style's bed.
+    public var background = BackgroundWish()
 
     public init(space: Space = .room, send: Double = 0.18, width: Double = 0.6, voicing: ChordVoicing = .spread, bed: Bed = .none,
                 chorusDoubling: Bool = true, arc: Arc = .gentle, horns: Horns = .longTones, hornVoices: Int = 3, legato: Bool = true) {
@@ -83,9 +85,16 @@ public extension TextureSpec {
     /// genre's, else the default.
     static func preset(words: String) -> TextureSpec {
         let genre = RulesBackingComposer.genre(for: words)
-        if let family = family(words), let spec = preset(style: family) { return spec }
-        if let band = StyleBand.band(for: words), let spec = preset(style: band.id) { return spec }
-        return preset(for: genre)
+        if let family = family(words), let spec = preset(style: family) { return spec.reading(words) }
+        if let band = StyleBand.band(for: words), let spec = preset(style: band.id) { return spec.reading(words) }
+        return preset(for: genre).reading(words)
+    }
+
+    /// 84: the spec with the background the words ask for or refuse.
+    internal func reading(_ words: String) -> TextureSpec {
+        var spec = self
+        spec.background = BackgroundWish(words)
+        return spec
     }
 
     /// A genre's texture (the default when the genre is not known).
@@ -100,13 +109,15 @@ public extension TextureSpec {
     /// cannot win all of it back (side/mid 3.6 dB narrower on a jazz song). The hall goes where its
     /// long tail matters (modern jazz, minimalism, ballads, film, classical, ambient), with lifted sends.
     static func preset(style id: String) -> TextureSpec? {
-        switch id {
-        // Jazz: drop-2 keys in the classic room; the modern and British sound in fourths in a hall, with a bed.
+        // 74: a band split out of an older one (hard rock, metal, nu-metal, grunge… from punk) is dressed like it.
+        switch StyleBand.textureAlias[id] ?? id {
+        // Jazz: drop-2 keys in the classic room; the modern and British sound in fourths in a hall. 84: no jazz band, no
+        // minimalist, no acoustic or handpan song gets a held layer unless the words ask for one (`BackgroundWish`).
         case "jazz": TextureSpec(space: .room, send: 0.26, width: 0.6, voicing: .drop2, chorusDoubling: false)
         case "jazz-trio": TextureSpec(space: .hall, send: 0.26, width: 0.55, voicing: .drop2, chorusDoubling: false)
         case "big-band": TextureSpec(space: .room, send: 0.26, width: 0.75, voicing: .drop2, arc: .strong)
-        case "modern-jazz": TextureSpec(space: .hall, send: 0.30, width: 0.75, voicing: .quartal, bed: .strings)
-        case "minimalism": TextureSpec(space: .hall, send: 0.30, width: 0.8, voicing: .cluster, bed: .strings)
+        case "modern-jazz": TextureSpec(space: .hall, send: 0.30, width: 0.75, voicing: .quartal)
+        case "minimalism": TextureSpec(space: .hall, send: 0.30, width: 0.8, voicing: .cluster)
         case "bossa": TextureSpec(space: .room, send: 0.20, width: 0.6, voicing: .drop2, bed: .strings, chorusDoubling: false)
         case "latin": TextureSpec(space: .room, send: 0.16, width: 0.7, voicing: .spread, arc: .strong, horns: .stabs)
         case "funk": TextureSpec(space: .room, send: 0.12, width: 0.7, voicing: .drop2, horns: .stabs)
@@ -122,6 +133,8 @@ public extension TextureSpec {
         case "ambient": TextureSpec(space: .hall, send: 0.34, width: 0.85, voicing: .cluster, bed: .pad, chorusDoubling: false)
         case "tango": TextureSpec(space: .room, send: 0.20, width: 0.6, voicing: .spread, arc: .strong)
         case "celtic": TextureSpec(space: .hall, send: 0.22, width: 0.6, voicing: .spread)
+        // 84: two guitars in the desert ring in a long hall, with nothing held under them (they were dressed as a chillout).
+        case "desert-western": TextureSpec(space: .hall, send: 0.30, width: 0.8, voicing: .spread)
         // Guitar bands: the strum keeps its guitar shapes, a tight room.
         case "folk", "country", "flamenco": TextureSpec(space: .room, send: 0.16, width: 0.55, voicing: .spread, chorusDoubling: id != "folk")
         case "indie": TextureSpec(space: .room, send: 0.20, width: 0.65, voicing: .spread)
@@ -141,10 +154,9 @@ public extension TextureSpec {
         case "techno": TextureSpec(space: .dry, send: 0.10, width: 0.7, voicing: .close, chorusDoubling: false, arc: .flat)
         case "chiptune": TextureSpec(space: .dry, send: 0.06, width: 0.5, voicing: .close, chorusDoubling: false, arc: .flat)
         case "dnb", "bass", "reggaeton", "jersey", "electro": TextureSpec(space: .dry, send: 0.10, width: 0.65, voicing: .spread)
-        // A handpan, a kalimba or a guitar rings by itself: a little room (spacious smeared it), with
-        // strings under it for body.
-        case "world": TextureSpec(space: .room, send: 0.18, width: 0.65, voicing: .spread, bed: .strings, chorusDoubling: false)
-        case "acoustic": TextureSpec(space: .room, send: 0.16, width: 0.6, voicing: .spread, bed: .strings, chorusDoubling: false)
+        // A handpan, a kalimba or a guitar rings by itself: a little room (spacious smeared it).
+        case "world": TextureSpec(space: .room, send: 0.18, width: 0.65, voicing: .spread, chorusDoubling: false)
+        case "acoustic": TextureSpec(space: .room, send: 0.16, width: 0.6, voicing: .spread, chorusDoubling: false)
         default: nil
         }
     }
@@ -159,7 +171,7 @@ public extension TextureSpec {
 
     /// The sub-family the words name ("modern-jazz", "minimalism"), or nil.
     static func family(_ text: String) -> String? {
-        let words = RulesBackingComposer.genreWords(text)
+        let words = RulesBackingComposer.positiveGenreWords(text)
         for index in words.indices {
             let tail = Array(words[index...])
             if let match = families.first(where: { entry in entry.keys.contains { StyleBand.starts(tail, key: $0) } }) { return match.id }
@@ -189,6 +201,8 @@ public enum Texture {
         public var mix: Bool
         /// A bed track may be added.
         public var bed: Bool
+        /// 74: accompaniment only (chords, a beat and a quiet bed): the bed is added although no melody plays, and softer.
+        public var accompanimentOnly = false
         /// A sung guide: it stays in the middle and is never doubled or harmonized.
         public var vocal: UUID?
         public init(sections: Set<UUID>? = nil, keptChords: Set<UUID> = [], tracks: Set<UUID>? = nil, mix: Bool = true, bed: Bool = true, vocal: UUID? = nil) {
@@ -205,10 +219,13 @@ public enum Texture {
         // A handpan (or a song kept to a handpan's layout) rings on by itself: the classic room, a
         // little of it, whatever the style says ("ambient with a handpan" included; build 65).
         var spec = spec
-        if rings(project) { spec.space = .room; spec.send = min(spec.send, 0.18) }
+        if rings(project) {
+            spec.space = .room; spec.send = min(spec.send, 0.18)
+            if !scope.accompanimentOnly { spec.bed = .none }   // 84: nothing held under it, unless the words ask for it
+        }
         voice(spec, in: &project, scope: scope)
         shapeLead(spec, in: &project, scope: scope)
-        let bed = scope.bed ? addBed(spec, to: &project) : nil
+        let bed = scope.bed ? addBed(spec, to: &project, standalone: scope.accompanimentOnly) : nil
         swell(spec, in: &project, scope: scope)
         place(spec, in: &project, scope: scope, bed: bed)
         room(spec, in: &project, scope: scope)
@@ -221,11 +238,15 @@ public enum Texture {
     /// guide) adds the bed itself, after the melody, so the bed never takes the lead's place.
     /// 66: `spec`, when given, replaces the words' preset (the style profile's texture).
     public static func arrange(_ project: inout Project, words: String, before: Project, written: [UUID], kept: Set<UUID>,
-                               form: BackingBrief.Form, addsLead: Bool, spec: TextureSpec? = nil) {
+                               form: BackingBrief.Form, addsLead: Bool, accompanimentOnly: Bool = false, spec: TextureSpec? = nil) {
         var tracks = AudibleArrangement.added(project, since: before)
         if let chords = project.tracks.first(where: { $0.role == .harmony }), chords.locked != true { tracks.insert(chords.id) }
-        let scope = Scope(sections: Set(written), keptChords: kept, tracks: tracks, mix: form == .free, bed: addsLead)
-        apply(spec ?? TextureSpec.preset(words: words), to: &project, scope: scope)
+        var scope = Scope(sections: Set(written), keptChords: kept, tracks: tracks, mix: form == .free, bed: addsLead || accompanimentOnly)
+        scope.accompanimentOnly = accompanimentOnly
+        var chosen = spec ?? TextureSpec.preset(words: words)
+        // 74: a quiet background is part of what was asked: a style with no bed still gets a soft one.
+        if accompanimentOnly, chosen.bed == .none { chosen.bed = .pad }
+        apply(chosen, to: &project, scope: scope)
     }
 
     // MARK: Parts
@@ -302,7 +323,9 @@ public enum Texture {
         let track = project.tracks[lead]
         let entry = instrument(track)
         let brass = entry?.family == .brass
-        let horns = brass ? spec.hornVoices : 1
+        // 84: only a section plays in voices; a solo trumpet, a flute or a violin plays one note at a time.
+        let horns = brass && isSection(entry) ? spec.hornVoices : 1
+        let doubles = entry.map { isSection($0) || ![.brass, .woodwinds, .strings].contains($0.family) } ?? true
         let legato = (bowed(track) && spec.legato) || (brass && spec.horns == .longTones)
         let roles = partRoles(project)
         let timeline = ChordTones.timeline(project)
@@ -315,21 +338,27 @@ public enum Texture {
             if legato { notes = joined(notes, end: section.length, merge: bowed(track)) }
             if brass && spec.horns == .stabs { notes = notes.map { var note = $0; note.duration = min(note.duration, eighth - 30); return note } }
             if horns > 1 { notes = hornSection(notes, voices: horns, start: section.start, timeline: timeline, scale: scale, range: range) }
-            if spec.chorusDoubling, roles[index] == .chorus, horns < 3 { notes = doubled(notes, range: range) }
+            if spec.chorusDoubling, doubles, roles[index] == .chorus, horns < 3 { notes = doubled(notes, range: range) }
             notes = arc(notes, spec: spec, role: roles[index], next: roles.indices.contains(index + 1) ? roles[index + 1] : nil, length: section.length)
             MelodyWriting.write(notes, track: lead, bars: bars, in: &project)
         }
     }
 
-    /// Long, joined notes: each note holds until the next one starts when the gap is a beat or less
-    /// (a bow change, or a horn's breath), and a bowed line ties a repeated pitch into one note.
+    /// A recorded section of players, which can sound a chord; every other wind and bowed instrument of the catalog plays one line.
+    static func isSection(_ entry: InstrumentEntry?) -> Bool {
+        guard let entry else { return false }
+        return ["section", "strings-", "violins", "violas", "cellos", "choir"].contains { entry.id.contains($0) }
+    }
+
+    /// Long, joined notes: each note holds until the next one starts when the gap is an eighth or less
+    /// (a bow change; 84: a longer one is a rest the line was given), and a bowed line ties a repeated pitch into one note.
     static func joined(_ notes: [NoteEvent], end: Int, merge: Bool) -> [NoteEvent] {
         var sorted = notes.sorted { $0.tick == $1.tick ? $0.pitch > $1.pitch : $0.tick < $1.tick }
         let onsets = Array(Set(sorted.map(\.tick))).sorted()
         for index in sorted.indices {
             guard let next = onsets.first(where: { $0 > sorted[index].tick }) else { continue }
             let gap = next - (sorted[index].tick + sorted[index].duration)
-            if gap >= 0 && gap <= ppq { sorted[index].duration = next - sorted[index].tick }
+            if gap >= 0 && gap <= eighth { sorted[index].duration = next - sorted[index].tick }
         }
         guard merge else { return sorted }
         var result: [NoteEvent] = []
@@ -476,11 +505,20 @@ public enum Texture {
         return synth ? .pad : .strings
     }
 
+    /// 84: the bed `spec` gets in this song: the one the words name (a synth pad also over a guitar), else the style's; never
+    /// one they refuse ("no synth": strings hold the pad's notes; "no strings": nothing does).
+    static func bed(for spec: TextureSpec, in project: Project) -> TextureSpec.Bed {
+        let wish = spec.background
+        let chosen = wish.named ?? bed(wish.asked && spec.bed == .none ? .pad : spec.bed, in: project)
+        guard wish.refused.contains(chosen) else { return chosen }
+        return chosen == .pad && !wish.refused.contains(.strings) ? .strings : .none
+    }
+
     /// True when the chords already sustain (strings, voices, an organ, an accordion or a pad), or a
-    /// track already plays the bed's instrument: no bed is added on top.
-    static func sustains(_ project: Project, sound: StyleBand.Sound) -> Bool {
+    /// track already plays the bed's instrument: no bed is added on top. 84: one the words ask for (`asked`) is.
+    static func sustains(_ project: Project, sound: StyleBand.Sound, asked: Bool = false) -> Bool {
         if case .instrument(let id) = sound, project.tracks.contains(where: { $0.studioSound == id }) { return true }
-        guard let chords = project.tracks.first(where: { $0.role == .harmony }) else { return false }
+        guard !asked, let chords = project.tracks.first(where: { $0.role == .harmony }) else { return false }
         if let entry = instrument(chords) {
             return entry.family == .strings || entry.family == .voices || entry.id.hasPrefix("organ") || entry.id == "accordion"
         }
@@ -490,11 +528,13 @@ public enum Texture {
     /// A quiet sustained layer on a new melody track after the lead: each chord held in an open
     /// voicing above the bass (three voices, four with its octave in a chorus when the style doubles),
     /// softest in the intro and outro, fuller in the chorus, and swelling into it beat by beat. Only
-    /// with a lead already in place (the bed never becomes the song's melody) and room for a track.
+    /// with a lead already in place (the bed never becomes the song's melody) and room for a track. 84: one the words ask
+    /// for plays without a lead too.
     @discardableResult
-    static func addBed(_ spec: TextureSpec, to project: inout Project) -> UUID? {
-        guard spec.bed != .none, project.tracks.count < 8, !InstrumentTargets.melodies(project).isEmpty,
-              let sound = bedSound(bed(spec.bed, in: project)), !sustains(project, sound: sound) else { return nil }
+    static func addBed(_ spec: TextureSpec, to project: inout Project, standalone: Bool = false) -> UUID? {
+        let asked = spec.background.asked
+        guard project.tracks.count < 8, standalone || asked || !InstrumentTargets.melodies(project).isEmpty,
+              let sound = bedSound(bed(for: spec, in: project)), !sustains(project, sound: sound, asked: asked) else { return nil }
         let timeline = ChordTones.timeline(project)
         guard !timeline.isEmpty, project.sections.allSatisfy({ $0.start % barTicks == 0 && $0.length % barTicks == 0 }) else { return nil }
         let hasBass = InstrumentTargets.track(for: .bass, in: project) != nil
@@ -504,8 +544,12 @@ public enum Texture {
         var grown = project
         guard (try? grown.addMelody(name: bedName(sound))) != nil else { return nil }
         let bed = grown.tracks.count - 1
+        // 84: the octave on top only where the instrument was recorded.
+        var highest = 91
         switch sound {
-        case .instrument(let id): guard (try? grown.setInstrument(id, track: bed)) != nil else { return nil }
+        case .instrument(let id):
+            guard (try? grown.setInstrument(id, track: bed)) != nil else { return nil }
+            highest = min(highest, InstrumentCatalog.entry(id)?.range.upperBound ?? highest)
         case .synth(let preset): grown.tracks[bed].synth = SynthPatch.presets.first { $0.name == preset }?.patch
         }
         for (index, section) in grown.sections.enumerated() {
@@ -521,13 +565,13 @@ public enum Texture {
             let voicings = VoiceLeading.voicings(spans.map(\.chord), style: .spread, register: register, scale: scale)
             let role = roles[index]
             let full = spec.chorusDoubling && role == .chorus
-            let base = 50 + offset(role, arc: spec.arc == .flat ? .gentle : spec.arc) + (full ? 4 : 0)
+            let base = 50 + offset(role, arc: spec.arc == .flat ? .gentle : spec.arc) + (full ? 4 : 0) - (standalone ? 8 : 0)
             let build = spec.arc != .flat && roles.indices.contains(index + 1) && roles[index + 1] == .chorus && role != .chorus
             var notes: [NoteEvent] = []
             for (position, span) in spans.enumerated() {
                 var pitches = (voicings[position] ?? span.chord.notes).sorted()
                 if hasBass, pitches.count >= 4 { pitches.removeFirst() }
-                if full, let top = pitches.last, top + 12 <= 91 { pitches.append(top + 12) }
+                if full, let top = pitches.last, top + 12 <= highest { pitches.append(top + 12) }
                 // Into a chorus the bed is bowed again on each beat of the last bar, louder each time.
                 let lastBar = max(span.start, section.length - barTicks)
                 var cuts = [span.start]
@@ -553,10 +597,17 @@ public enum Texture {
     /// one of the bed sounds. Lists of a band's own parts leave it out.
     public static func isBed(_ track: Track) -> Bool {
         guard track.role == .melody else { return false }
+        if track.studioSound == TanpuraDrone.sound { return true }   // 80
         return [TextureSpec.Bed.strings, .organ, .pad].contains { bed in
             guard let sound = bedSound(bed) else { return false }
             return track.name == bedName(sound) && (track.studioSound != nil || track.synth != nil)
         }
+    }
+
+    /// 84: the note that names a layer the app added by itself («лишний фон»: nobody was told where it came from).
+    static func note(for bed: Track) -> String {
+        String(format: NSLocalizedString("Added a quiet background: %@ (write “no background” to leave it out).", comment: "Backing note"),
+               InstrumentCatalog.entry(bed.studioSound)?.localizedTitle ?? bed.name ?? NSLocalizedString("Warm pad", comment: "Synth preset"))
     }
 
     /// The name of a bed track: its instrument's title, or the synth preset's.

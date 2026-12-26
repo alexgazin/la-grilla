@@ -91,7 +91,9 @@ import Testing
         try project.validate()
         let track = try #require(Self.comp(project), "\(c.words): no comping track")
         let harmony = project.tracks[0]
-        #expect(project.tracks[track].studioSound == harmony.studioSound)
+        // 80: a distorted guitar's riff plays the recorded power chords.
+        #expect(project.tracks[track].studioSound == harmony.studioSound
+                || (DistortedGuitar.sounds.contains(harmony.studioSound ?? "") && DistortedGuitar.riffSounds.contains(project.tracks[track].studioSound ?? "")))
         let entry = try #require(InstrumentCatalog.entry(project.tracks[track].studioSound))
         #expect(entry.family == .guitar)
         var parts = 0
@@ -123,8 +125,9 @@ import Testing
             var sounding = 0, most = 0
             for edge in edges { sounding += edge.1; most = max(most, sounding) }
             #expect(most <= 6, "\(c.words) \(section.name): \(most) at once")
-            // Played, not quantized.
-            #expect(notes.contains { $0.tick % (ppq / 4) != 0 }, "\(c.words) \(section.name)")
+            // Played, not quantized. 73: except a distorted guitar, whose power chords and chugs sit on the
+            // grid and take the feel at playback (`DistortedGuitar`).
+            if !DistortedGuitar.riffSounds.contains(entry.id) { #expect(notes.contains { $0.tick % (ppq / 4) != 0 }, "\(c.words) \(section.name)") }
         }
         #expect(parts == 2)
     }
@@ -154,17 +157,29 @@ import Testing
     }
 
     @Test func aPianoKeepsItsOwnPath() throws {
-        let c = Case(words: "bossa nova", instrument: "piano-v2", key: "D", mode: "major", verse: [("Dmaj7", 4), ("Em7", 4)], chorus: [("Bm7", 8)])
+        // 84: the words name the piano; an answer's own everyday piano gives way to the guitar a bossa nova stands on.
+        let c = Case(words: "bossa nova with a piano", instrument: "piano-v2", key: "D", mode: "major", verse: [("Dmaj7", 4), ("Em7", 4)], chorus: [("Bm7", 8)])
         let result = try Self.perform(c)
         #expect(Self.comp(result.project) == nil)
         let harmony = result.project.tracks[0].id
         #expect(result.project.sections.allSatisfy { !($0.backing?.restingTracks ?? []).contains(harmony) })
     }
 
-    @Test func aStyleGuitarSetDoesNotPlayKeepsItsStrum() throws {
+    /// 73: GuitarSet plays no metal, so a distorted guitar plays power chords and chugs (`DistortedGuitar`) instead of
+    /// the strum of full chords, which turned to mud through the overdrive.
+    @Test func aStyleGuitarSetDoesNotPlayGetsPowerChordsNotAStrum() throws {
         let c = Case(words: "metal", instrument: "electric-overdrive", key: "E", mode: "minor", verse: [("E5", 4), ("G5", 4)], chorus: [("C5", 8)])
         #expect(GuitarPhrases.style(words: "heavy metal") == nil && GuitarPhrases.style(words: "trap") == nil)
-        #expect(Self.comp(try Self.perform(c).project) == nil)
+        let project = try Self.perform(c).project
+        let track = try #require(Self.comp(project), "The riff plays on its own track")
+        for section in project.sections {
+            let notes = Self.notes(project, track: track, section: section)
+            #expect(!notes.isEmpty)
+            for (_, hit) in Dictionary(grouping: notes, by: \.tick) {
+                let low = hit.map(\.pitch).min() ?? 0
+                #expect(Set(hit.map { ($0.pitch - low) % 12 }).isSubset(of: [0, 7]), "Power chords only: \(hit.map(\.pitch))")
+            }
+        }
     }
 
     @Test func lockedTracksAreLeftAlone() throws {

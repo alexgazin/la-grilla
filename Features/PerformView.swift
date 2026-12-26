@@ -70,8 +70,9 @@ struct PerformView:View {
     }
     private var status:some View {HStack(alignment:.top){VStack(alignment:.leading,spacing:6){
         Text(live.activeSectionID.flatMap{id in project.sections.first{$0.id==id}?.name} ?? session.section.name).font(.system(.title,weight:.semibold)).tracking(-0.6)
-        Text(LocalizedStringKey(live.queuedSectionID == nil ? "Launches on the next bar":String(format:NSLocalizedString("Queued · %.1f beats",comment:"Section queue"),live.beatsToLaunch))).font(.caption).foregroundStyle(Color.muted)
-    };Spacer();Text(String(format:"%02d:%02d",Int(live.seconds)/60,Int(live.seconds)%60)).font(.system(.title3,design:.monospaced,weight:.medium)).foregroundStyle(live.recording ? Color.record:Color.mint)}}
+        if live.queuedSectionID == nil{Text("Launches on the next bar").font(.caption).foregroundStyle(Color.muted)}
+        else{LiveReading({live.beatsToLaunch}){beats in Text(verbatim:String(format:NSLocalizedString("Queued · %.1f beats",comment:"Section queue"),beats)).font(.caption).foregroundStyle(Color.muted)}}
+    };Spacer();LiveReading({Int(live.seconds)}){seconds in Text(String(format:"%02d:%02d",seconds/60,seconds%60)).font(.system(.title3,design:.monospaced,weight:.medium))}.foregroundStyle(live.recording ? Color.record:Color.mint)}}
     private func transport(focusEffects:@escaping ()->Void)->some View {VStack(spacing:7){
         Text(LocalizedStringKey(live.recording ? "RECORDING":live.replaying ? "TAKE REPLAY":"YOUR SECTIONS. YOUR SET."))
             .font(.caption2.weight(.semibold)).tracking(1)
@@ -199,7 +200,7 @@ struct PerformView:View {
         Label("Delay wet",systemImage:"circle.dotted.circle").font(.caption.weight(.semibold)).lineLimit(2).frame(minHeight:44,alignment:.leading)
         Text(String(format:"%.0f%%",live.fx.delayWet*100)).font(.system(.title3,design:.monospaced,weight:.medium)).frame(maxWidth:.infinity,minHeight:44,alignment:.leading)
         Spacer(minLength:0)
-        Slider(value:Binding(get:{live.fx.delayWet},set:{live.setEffects(delay:$0)}),in:0...0.5).tint(.mint).frame(minHeight:44).accessibilityLabel("Delay wet")
+        SteadySlider(Binding(get:{live.fx.delayWet},set:{live.setEffects(delay:$0)}),in:0...0.5).tint(.mint).frame(minHeight:44).accessibilityLabel("Delay wet")
         Text("PING-PONG · ⅛").font(.system(.caption2, design: .monospaced)).foregroundStyle(Color.muted).lineLimit(1).frame(minHeight:28,alignment:.bottom).accessibilityLabel("PING-PONG DELAY · ⅛ NOTE")
     }.padding(12).frame(maxWidth:.infinity,minHeight:240,alignment:.top).modifier(StudioSurface()).disabled(!live.contextActive || live.replaying)}
     private func savedTake(_ take:PerformanceTake)->some View {VStack(alignment:.leading,spacing:9){

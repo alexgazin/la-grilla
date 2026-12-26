@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <complex>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -129,6 +130,74 @@ inline Seam seam(const std::vector<float> &zone, long loopStart, long loopEnd) {
 // The contract limits for a seam (architect A9 §6).
 constexpr double MaxSeamBurstDB = 3.0, MaxSeamJump = 1.5, MinSeamDipDB = -3.0;
 inline bool seamClicks(const Seam &s) { return s.burstDB > MaxSeamBurstDB || s.jump > MaxSeamJump || s.dipDB < MinSeamDipDB; }
+
+// 84: which partials of its key a take really holds. The clavisynth's pack played every key two octaves up: its files were
+// named so, the table followed the names, and every check compared names, tables and recipes with one another. So the sound
+// itself is asked: `level` is the first six harmonics of the key against the take's strongest partial (dB), `at` is that
+// partial in semitones from the key, `between` is 1/2, 3/2 and 5/2 of the key, the partials only a sound an octave lower has.
+// Read on 0.7 s after the attack, all channels by energy. The strongest partial is looked for from a third of an octave
+// under the key upwards: what lies lower (rumble, hum, the soundboard of a barely touched key) is not one of the note.
+struct Partials { std::array<double, 6> level{}; std::array<double, 3> between{}; double at = 0, strongestDB = -200; };
+
+inline void fft(std::vector<std::complex<double>> &a) {   // radix 2, in place
+    const size_t n = a.size();
+    for (size_t i = 1, j = 0; i < n; i++) {
+        size_t bit = n >> 1;
+        for (; j & bit; bit >>= 1) j ^= bit;
+        j ^= bit;
+        if (i < j) std::swap(a[i], a[j]);
+    }
+    for (size_t size = 2; size <= n; size <<= 1) {
+        const size_t half = size / 2;
+        std::vector<std::complex<double>> turn(half);
+        for (size_t k = 0; k < half; k++) turn[k] = std::polar(1.0, -2 * Pi * double(k) / double(size));
+        for (size_t i = 0; i < n; i += size) {
+            for (size_t k = 0; k < half; k++) {
+                const auto even = a[i + k], odd = a[i + k + half] * turn[k];
+                a[i + k] = even + odd;
+                a[i + k + half] = even - odd;
+            }
+        }
+    }
+}
+
+constexpr double PartialsFrom = 0.06, PartialsSeconds = 0.7;   // of a take, in seconds
+
+// `x`: the interleaved frames to read (partials' own window of a take); `hertz`: the key's frequency in the recording.
+inline Partials partials(const std::vector<float> &x, int channels, double rate, double hertz) {
+    Partials out;
+    out.level.fill(-200);
+    out.between.fill(-200);
+    const size_t frames = x.size() / size_t(channels);
+    if (frames < 64 || hertz <= 0) return out;
+    size_t size = 1024;
+    while (size < 2 * frames) size <<= 1;
+    std::vector<double> power(size / 2, 0);
+    double window = 0;
+    for (size_t i = 0; i < frames; i++) window += 0.5 - 0.5 * std::cos(2 * Pi * double(i) / double(frames - 1));
+    for (int c = 0; c < channels; c++) {
+        std::vector<std::complex<double>> a(size);
+        for (size_t i = 0; i < frames; i++)
+            a[i] = double(x[i * size_t(channels) + size_t(c)]) * (0.5 - 0.5 * std::cos(2 * Pi * double(i) / double(frames - 1)));
+        fft(a);
+        for (size_t i = 0; i < power.size(); i++) power[i] += std::norm(a[i]);
+    }
+    const double bin = rate / double(size), lowest = hertz * std::pow(2.0, -4.0 / 12);
+    size_t strongest = 0;
+    for (size_t i = std::max<size_t>(1, size_t(lowest / bin)); i < power.size(); i++) if (strongest == 0 || power[i] > power[strongest]) strongest = i;
+    if (strongest == 0 || power[strongest] <= 0) return out;
+    out.at = 12 * std::log2(double(strongest) * bin / hertz);
+    out.strongestDB = 10 * std::log10(power[strongest]) + db(2 / window);
+    const auto at = [&](double centre) {   // the loudest bin within 60 cents, the width of the window's own peak at least
+        const double reach = std::max(centre * (std::pow(2.0, 60.0 / 1200) - 1), 2 * bin);
+        double best = 0;
+        for (size_t i = size_t(std::max(1.0, (centre - reach) / bin)); double(i) * bin <= centre + reach && i < power.size(); i++) best = std::max(best, power[i]);
+        return best > 0 ? std::max(-200.0, 10 * std::log10(best / power[strongest])) : -200.0;
+    };
+    for (size_t k = 0; k < out.level.size(); k++) out.level[k] = at(hertz * double(k + 1));
+    for (size_t k = 0; k < out.between.size(); k++) out.between[k] = at(hertz * (double(k) + 0.5));
+    return out;
+}
 
 struct ZoneKey { int pitch, velocityTop, kind; };
 

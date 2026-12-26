@@ -63,6 +63,9 @@ public struct TrackBrief: Codable, Equatable, Sendable {
     /// (`VocalTopline`, our formant synth on "la" and "loo", not a real singer). Nil (off) leaves the draft as
     /// before. Absent in older recipes.
     public var vocal: Bool?
+    /// 84 · What the musician typed or picked by hand of the chords, the key and the tempo; nil where all three were proposed. It is theirs in
+    /// the song that is made of the brief (`AppMusic`). Absent in older recipes.
+    public var typed: AppMusic.Choices?
     public init() {}
 
     /// 61 · The stand-in notes in the app's language ("No bansuri in the library — the concert flute plays").
@@ -71,7 +74,7 @@ public struct TrackBrief: Codable, Equatable, Sendable {
     /// 61 · Reads the instruments a description names and whether it wants drums.
     mutating func readInstruments(_ prompt: String, styled: Bool) -> Bool {
         // 66: with the profile's substitutions ("cello instead of double bass": the cello on the bass).
-        let wanted = styleProfile.map { $0.instruments(in: prompt) } ?? InstrumentRequest.plan(prompt)
+        let wanted = (styleProfile.map { $0.instruments(in: prompt) } ?? InstrumentRequest.plan(prompt)).map { StyleBand.resolvingBareGuitar($0, words: prompt) }
         if let wanted {
             instruments = wanted
             let ids = Set([wanted.chords, wanted.bass, wanted.melody, wanted.drums].compactMap { $0 })
@@ -86,7 +89,10 @@ public struct TrackBrief: Codable, Equatable, Sendable {
 
     /// 65 · The genre a description that wants no beat and names no groove points to (`beatlessGenre`).
     static func beatlessGenre(_ prompt: String, drums: Bool?, styled: Bool) -> BeatPreset.Genre? {
-        drums == false && !styled ? RulesBackingComposer.genre(for: prompt) : nil
+        guard drums == false, !styled else { return nil }
+        // 84: "A minor, piano" and "handpan and flute" name no style: recorded instruments beside them as well, not a house bass and a synth lead.
+        let quiet = InstrumentRequest.plan(prompt) != nil && InstrumentRequest.synthsWanted(prompt).isEmpty
+        return RulesBackingComposer.genre(for: prompt) ?? (quiet ? .acoustic : nil)
     }
 
     /// 67 · A key for a draft whose words name none: every root, keys guitars and voices like first.
@@ -105,8 +111,23 @@ public struct TrackBrief: Codable, Equatable, Sendable {
 
     /// The builder's groove a description names ("lo-fi": hip-hop), or nil.
     static func groove(in text: String) -> SketchStyle? {
-        let lower = text.lowercased()
-        return grooves.first { $0.words.contains(where: lower.contains) }?.style
+        // 84: a whole word the description doesn't refuse ("not house, jazz with piano", "a warehouse", "my old house" ask for no house).
+        let words = RulesBackingComposer.positiveGenreWords(text)
+        return grooves.first { entry in entry.words.contains { RulesBackingComposer.includes(words, key: $0) } }?.style
+    }
+
+    /// 84 · A groove asked for by that name («Чистый грув», "pure groove, 95 BPM") with no style, instrument or chords beside it: drums and bass.
+    public static func asksOnlyGroove(_ text: String) -> Bool {
+        guard StyleBand.namesGroove(text), StyleBand.exact(RulesBackingComposer.positiveGenreWords(text)) == nil,
+              RulesBackingComposer.styleGenre(text) == nil, groove(in: text) == nil else { return false }
+        return !InstrumentRequest.readings(InstrumentRequest.words(text)).contains { !$0.negated && !$0.entry.isKit && $0.entry.family != .bass } && WrittenChords.lines(text, root: 0, minor: false).isEmpty
+    }
+
+    /// 84 · The composer's genre of a style the builder has no groove of its own for (reggae, funk, trap, drum and bass, techno, rock…).
+    static func composerGenre(_ text: String) -> BeatPreset.Genre? {
+        let words = RulesBackingComposer.positiveGenreWords(text)
+        let genre = StyleBand.exactGenre(words) ?? RulesBackingComposer.styleGenre(text) ?? (asksOnlyGroove(text) ? .funk : nil)
+        return genre == .acoustic && StyleBand.exact(words).map({ $0.band.id == "country" || $0.band.id == "folk" }) != true ? nil : genre
     }
     static let grooves: [(style: SketchStyle, words: [String])] = [(.hipHop,["chillhop","chill-hop","чиллхоп","чилл-хоп","hip-hop","hip hop","хип-хоп","хип хоп","хипхоп","lo-fi","lofi","лофай","лоу-фай","boom bap","boom-bap","бум-бэп","west coast","west-coast","g-funk","вест-кост","джи-фанк","рэпкор","рэп-кор","rapcore","rap-core","рэп-рок","rap rock","rap-rock","ню-метал","nu metal","nu-metal"]),(.jazz,["jazz","джаз","swing","свинг"]),(.house,["house","хаус","four on the floor","прямая бочка"])]
 
@@ -230,15 +251,24 @@ public struct TrackBrief: Codable, Equatable, Sendable {
               text.range(of: #"^\S+\s+(?:(?:a|an|the|new|новый|новую)\s+)*(?:song form|section|chorus|verse|bridge|intro|track named|форму|секци[яию]|припев|куплет|бридж|вступление)\b"#, options: .regularExpression) == nil,
               text.range(of: #"\b(?:beat|groove|song|track|instrumental|hip[ -]?hop|jazz|house|boom[ -]bap|бит|грув|трек|инструментал|хип[ -]?хоп|джаз|хаус|бум[ -]бэп)\b"#, options: .regularExpression) != nil
         else { return nil }
-        do { return try base.suggesting(prompt) }
-        catch TrackBriefError.unknownIdea { return nil }
+        do {
+            // 84: "a reggae song in G" was a house sketch in G, because the key was all this reader knew of it. The composer knows the style.
+            let read = try base.reading(prompt)
+            guard !read.keyOnly, read.styled || (RulesBackingComposer.styleGenre(prompt) == nil && StyleBand.exact(RulesBackingComposer.positiveGenreWords(prompt)) == nil) else { return nil }
+            return read.brief
+        } catch TrackBriefError.unknownIdea { return nil }
     }
 
     /// A local starting point for common RU/EN descriptions, on this iPhone and without a network
     /// (also `TrackBriefTask`'s offline plan).
-    public func suggesting(_ prompt:String) throws -> Self {
-        let text = prompt.lowercased()
-        if SongFormBrief.recognizes(prompt) { return try SongFormBrief.parse(prompt, base: self) }
+    public func suggesting(_ prompt:String) throws -> Self { try reading(prompt).brief }
+
+    /// 84 · `keyOnly`: the key, or a pace, is all that was understood of the words; "in D minor" is a good answer to the builder's own field and no new song.
+    /// `styled`: the words name a style the builder has a groove or an arrangement for.
+    private func reading(_ prompt: String) throws -> (brief: Self, keyOnly: Bool, styled: Bool) {
+        // 84: "C4-E4-G4 / D4-F#4-A4" and «до мажор, ре мажор» are chords.
+        let prompt = WrittenChords.named(prompt), text = prompt.lowercased()
+        if SongFormBrief.recognizes(prompt) { return (try SongFormBrief.parse(prompt, base: self), false, true) }
         var result = self, matched = false
         result.songForm = nil
         func group(_ expression:String, in input:String) -> String? {
@@ -248,11 +278,16 @@ public struct TrackBrief: Codable, Equatable, Sendable {
             return String(input[range])
         }
         var styled = false
-        if let style = Self.groove(in: text) { result.usePreset(style); matched = true; styled = true }
+        if let style = Self.groove(in: prompt) { result.usePreset(style); matched = true; styled = true }
         // 66: how the description wants the style played; a sub-family no groove word names
         // ("modern British jazz") plays its groove (London jazz: the jazz style, straight drums).
         result.styleProfile = MusicStyleProfile.resolve(words: prompt)
         if !styled, let groove = result.styleProfile?.sketchStyle { result.usePreset(groove); matched = true; styled = true }
+        let grooved = styled
+        // 84: a bare style the composer knows ("reggae", «фанк», "drum and bass") plays: its drums and its band are read from the words, its tempo
+        // and chords are its own.
+        let genre = styled ? nil : Self.composerGenre(prompt), family = genre.map { StyleHarmony.family(for: prompt) ?? StyleHarmony.family(for: $0) }
+        if let genre { result.usePreset(QuickTrack.style(for: genre)); matched = true; styled = true }
         // 67: "a light beat" with no groove word plays the hip-hop groove (downtempo), not "try describing a rhythm".
         if !styled, text.range(of: #"(?:^|[^а-яё])бит(?:а|ом|ы|ов|ик)?(?:$|[^а-яё])|\bbeats?\b"#, options: .regularExpression) != nil,
            text.range(of: #"без\s+бит|no\s+beat"#, options: .regularExpression) == nil {
@@ -269,34 +304,42 @@ public struct TrackBrief: Codable, Equatable, Sendable {
             moody = true
             result.minor = mood.minor; result.tempo = mood.tempo; result.chordText = ""; matched = true
         }
-        var tempoGiven = false
-        if let token = group(#"(\d+)\s*(?:bpm|бпм|ударов|уд/мин)"#,in:text) ?? group(#"(?:темп|tempo|bpm|бпм)\s*[:=]?\s*(\d+)"#,in:text) {
+        var tempoGiven = false, paced = false
+        if let token = group(#"(?<![\d.,])(\d+)(?:[.,]\d+)?\s*"# + MusicStyleProfile.perMinute,in:text) ?? group(MusicStyleProfile.minuteFirst,in:text) ?? group(#"(?:темп|tempo|bpm|бпм)\s*[:=]?\s*(\d+)"#,in:text) {
             guard let value=Int(token),(40...240).contains(value) else { throw TrackBriefError.invalidTempo }
             result.tempo=value; matched=true; tempoGiven = true
+        } else if let value = MusicStyleProfile.spelledTempo(prompt), (40...240).contains(value) {
+            // 84: "rock at 100", «темп около 90».
+            result.tempo = value; matched = true; tempoGiven = true
+        } else if !styled || genre != nil, let choice = StyleTempo.choice(prompt, profile: result.styleProfile, variation: Int((result.seed &- 1) % 8)) {
+            // A tempo alone ("a waltz", "a slow song") is no idea this reader has a sketch for.
+            result.tempo = choice.tempo; paced = true; tempoGiven = true
+            if genre != nil { matched = true }
         } else if let range = result.styleProfile?.tempoRange, !range.contains(result.tempo) {
             // 66: the style's tempo range (London jazz 84–118 BPM).
             result.tempo = min(range.upperBound, max(range.lowerBound, result.tempo)); matched = true
         }
-        let lengthText = text.replacingOccurrences(of: Self.introPattern, with: "", options: .regularExpression)
+        // 84: «по 2 такта на аккорд» is no length of two bars.
+        let perChord = SongFormBrief.matches(SongFormBrief.perChordPattern, text).first.flatMap { $0.range.length > 0 ? $0 : nil }
+        let eachBars = perChord.map { SongFormBrief.value($0, in: text as NSString).isEmpty ? 1 : (try? SongFormBrief.duration($0, in: text)) ?? 1 } ?? 1
+        let lengthText = text.replacingOccurrences(of: Self.introPattern, with: "", options: .regularExpression).replacingOccurrences(of: SongFormBrief.perChordPattern, with: "", options: .regularExpression)
         if let token = group(#"(\d+)[\s-]*(?:bars?\b|такт)"#,in:lengthText) {
             guard let value=Int(token),[4,8,16].contains(value) else { throw TrackBriefError.invalidLength }
             result.bars=value; matched=true
         }
-        // 65: a key word in any case: «в до миноре» is C minor (the bare «минор\b» missed it: C major).
-        let keyPattern = #"(?:^|[\s,;:])([a-g](?:[#♯b♭])?|до|ре|ми|фа|соль|ля|си)[\s-]*(?:(?:natural|натуральный)\s+)?(?:minor|major|минор|мажор)(?:е|а|у|ом|ный|ная|ное|ную)?\b"#
-        if let note=group(keyPattern,in:text) {
-            let aliases=["до":"C","ре":"D","ми":"E","фа":"F","соль":"G","ля":"A","си":"B"]
-            result.root=try Chord.parse(aliases[note] ?? note).root
-            result.chordText=""; matched=true; keyed = true
-        }
-        if let mode=group(#"\b(minor|major|минор|мажор)(?:е|а|у|ом|ный|ная|ное|ную)?\b"#,in:text) {
-            result.minor=["minor","минор"].contains(mode);result.chordText="";matched=true; keyed = true
-        }
+        // 65: a key word in any case: «в до миноре» is C minor. 84: a mode without a note ("in minor", "in a minor key") leaves the note to the
+        // chords the words write, and a kind of chord ("with major sevenths") is no mode.
+        let named = NamedKey.first(in: prompt), noted = named != nil
+        if let named { result.root = named.root }
+        if let minor = named?.minor ?? ChordKeyFinder.mode(in: prompt) { result.minor = minor; result.chordText = ""; keyed = true }
         // 67 · Andrey on build 65: every rapcore, chillout or lo-fi draft opened in the same key at the same
         // tempo (the style's preset: C, Cm, Dm), so the old intro was recognisable by the third second.
         // With no key, tempo or chords in the words, they follow the description and the variation number;
         // the chords below are all written in the new key.
-        let writesChords = group(#"(?:аккорды|chords)\s*[:=]\s*([^;\n.!?]+)"#, in: prompt) != nil
+        let labelled = group(#"(?:аккорды|chords)\s*[:=]\s*([^;\n.!?]+)"#, in: prompt) != nil
+        // 84: "bossa nova, Am7 D7 Gmaj7" writes them without the word.
+        let written = labelled ? nil : WrittenChords.lines(prompt, root: result.root, minor: result.minor).first.flatMap { $0.steps.count <= 16 ? $0 : nil }
+        let writesChords = labelled || written != nil
         // Only for a new idea (a style or a mood): "add a sax" keeps the key the musician picked.
         if styled || moody, !writesChords, styled || result.chordText.isEmpty {
             let pick = StyleHarmony.seed(prompt) &+ UInt64(result.seed) &* 0x9E37_79B9
@@ -314,7 +357,9 @@ public struct TrackBrief: Codable, Equatable, Sendable {
         // 65: the style's suggested chords are picked by the description's words, so two different
         // requests in one style don't open on the same four chords (written chords, a key or a mood
         // still clear or replace them below and above).
-        if let harmonyStyle { result.chordText = result.suggestedChords(style: harmonyStyle, pick: StyleHarmony.seed(prompt) &+ UInt64(result.seed)) }
+        if let family {
+            result.chordText = MusicStyleProfile.sketchChords(family: family, root: result.root, minor: result.minor, pick: StyleHarmony.seed(prompt) &+ UInt64(result.seed))
+        } else if let harmonyStyle { result.chordText = result.suggestedChords(style: harmonyStyle, pick: StyleHarmony.seed(prompt) &+ UInt64(result.seed)) }
         // 66: a sub-family with its own harmony plays its vamps (London jazz: modal minor ninths, no
         // ii–V–I), in its usual mode unless the words spell a key or a mode.
         if let profile = result.styleProfile, let family = profile.harmonyFamily {
@@ -324,16 +369,33 @@ public struct TrackBrief: Codable, Equatable, Sendable {
             matched = true
         }
         if let progression=group(#"(?:аккорды|chords)\s*[:=]\s*([^;\n.!?]+)"#,in:prompt) {
-            let symbols=try AssistantEngine.chordTokens(progression)
+            let list = progression.replacingOccurrences(of: SongFormBrief.perChordPattern, with: "", options: [.regularExpression, .caseInsensitive])
+            var symbols=try AssistantEngine.chordTokens(list)
+            // 84: "chords: Am F C G, piano" ends where the words go on.
+            if let end = symbols.indices.dropFirst().first(where: { (try? Chord.parse(symbols[$0])) == nil && symbols[$0].first.map { $0.isLowercase || $0 > "z" } == true }) { symbols = Array(symbols[..<end]) }
             for symbol in symbols where (try? Chord.parse(symbol)) == nil { throw TrackBriefError.invalidChord(symbol) }
+            result.chordText = list.contains(where: { !$0.isWhitespace }) ? symbols.joined(separator: " ") : list; matched = true
+            // 84: «по 2 такта на аккорд»: one chord a bar, so each is written twice.
+            if eachBars > 1, let bars = [4, 8, 16].first(where: { $0 >= symbols.count * eachBars }) {
+                symbols = symbols.flatMap { Array(repeating: $0, count: eachBars) }
+                result.bars = max(result.bars, bars); result.chordText = symbols.joined(separator: " ")
+            }
             guard symbols.count<=result.bars else { throw TrackBriefError.tooManyChords }
-            result.chordText=progression;matched=true
+            // 84: chords without a key are in the key they spell, not in the style's own; in the mode the words name, if they do.
+            if !noted, let key = ChordKeyFinder.key(ofSymbols: symbols, mode: ChordKeyFinder.mode(in: text)) { result.root = key.root; result.minor = key.minor }
+        }
+        if let written {
+            var symbols = written.steps.flatMap { Array(repeating: $0.chord.symbol, count: max(1, $0.beats / 4)) }
+            if symbols.count > 16 { symbols = written.steps.map(\.chord.symbol) }
+            if symbols.count > result.bars, let bars = [4, 8, 16].first(where: { $0 >= symbols.count }) { result.bars = bars }
+            result.chordText = symbols.joined(separator: " "); matched = true
+            if !noted, let key = ChordKeyFinder.key(ofSymbols: symbols, mode: written.minor ?? ChordKeyFinder.mode(in: text)) { result.root = key.root; result.minor = key.minor }
         }
         if result.readInstruments(prompt, styled: styled) { matched = true }
         if result.introBars >= result.bars { result.introBars = 0 }
         let arranged = try result.formSettings(prompt)
-        guard matched || arranged.matched else { throw TrackBriefError.unknownIdea }
-        return arranged.brief
+        guard matched || arranged.matched || keyed || paced else { throw TrackBriefError.unknownIdea }
+        return (arranged.brief, !matched && !arranged.matched, grooved || arranged.matched)
     }
 }
 

@@ -94,7 +94,10 @@
   "worstErrorDB": -31.2,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "c52c5b43c5bf493ef9a6dc1f98986ff5d66e04bc2ff97ccd36c4d6e03c0a3568"
+  }
  },
  "zones": [
   {
@@ -106,11 +109,12 @@
    "frames": 28800,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -9.0,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Balafon/Hard Mallet/EthnicXylo_hardM_C#3_vl3_rr1_Mid.wav",
    "sourceSha256": "725085184a75c0b2c074ee8ccae894ea62aecf7736ef6429614e7421e7a9d362",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 65,
@@ -121,11 +125,12 @@
    "frames": 24337,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -14.0,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Balafon/Hard Mallet/EthnicXylo_hardM_F3_vl3_rr1_Mid.wav",
    "sourceSha256": "8707358fe2af50651c809aa3ca465ca63fadfbd2e16bdf08fbe0162bbbb18f4e",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 72,
@@ -136,11 +141,12 @@
    "frames": 24128,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": 13.0,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Balafon/Hard Mallet/EthnicXylo_hardM_C4_vl3_rr1_Mid.wav",
    "sourceSha256": "f3fc7058cb0de65d33c43d15b73d489c7b61995bc1136f1be06bfe9508463829",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 77,
@@ -151,11 +157,12 @@
    "frames": 23183,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -25.89,
+   "tuneCents": -1.0,
    "gainDB": 0.0,
    "source": "Idiophones/Struck Idiophones/Balafon/Hard Mallet/EthnicXylo_hardM_F4_vl3_rr1_Mid.wav",
    "sourceSha256": "70556f2c2a0e59335ab5e3ffae2ccd20e67bbd2f97e881a3d80f13259d480bce",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 84,

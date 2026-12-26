@@ -133,7 +133,9 @@ import Testing
         #expect(DrumPhrases.styles(words: "rock", genre: .trap) == nil)
         #expect(DrumPhrases.styles(words: "techno", genre: .techno) == nil)
         #expect(DrumPhrases.styles(words: "boom bap", genre: .boomBap)?.first == "hiphop")
-        #expect(DrumPhrases.styles(words: "heavy metal", genre: .rock)?.first == "punk")
+        // 84: metal keeps the rock drummers' backbeat; the punk phrases put its snare between the beats at metal tempos.
+        #expect(DrumPhrases.styles(words: "heavy metal", genre: .rock) == ["rock", "punk"])
+        #expect(DrumPhrases.styles(words: "punk rock", genre: .rock)?.first == "punk")
     }
 
     @Test func lockedDrumsStay() throws {

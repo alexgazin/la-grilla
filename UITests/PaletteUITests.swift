@@ -3,13 +3,13 @@ import XCTest
 /// Build 46: three palettes on the selected section, A/B without editing the
 /// project, and Apply as one Undo.
 final class PaletteUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 240 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 360 }
 
     @MainActor func testPaletteComparisonIsLevelMatchedAppliesOnceAndUndoes() {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--screen", "mixer", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         let open = app.buttons["mixer.palettes"]
         XCTAssertTrue(open.waitForExistence(timeout: 20))
         let undo = app.buttons["Undo"]
@@ -36,6 +36,8 @@ final class PaletteUITests: XCTestCase {
         let apply = app.buttons["palettes.apply"]
         for _ in 0..<5 { if !apply.isHittable { app.scrollViews["palettes.scroll"].swipeUp() } }
         apply.tap()
+        // The mixer is there already while the sheet still slides away, and the sheet has an Undo of its own.
+        XCTAssertTrue(app.navigationBars["Palettes"].waitForNonExistence(timeout: 15), "Apply closes the palettes")
         XCTAssertTrue(open.waitForExistence(timeout: 15))
         XCTAssertTrue(undo.waitForExistence(timeout: 5) && undo.isEnabled)
         let applied = XCTAttachment(data: XCUIScreen.main.screenshot().pngRepresentation, uniformTypeIdentifier: "public.png")

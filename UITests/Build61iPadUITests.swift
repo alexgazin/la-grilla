@@ -16,7 +16,7 @@ final class Build61iPadUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
             + (screen.map { ["--screen", $0] } ?? []) + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30), "the tablet console is up")
         return app
     }
@@ -30,7 +30,7 @@ final class Build61iPadUITests: XCTestCase {
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -58,6 +58,18 @@ final class Build61iPadUITests: XCTestCase {
         XCTAssertTrue(timeline.exists)
         XCTAssertTrue(eventually { !timeline.frame.intersects(inspector.frame) }, "the Grid and the panel do not overlap")
         shoot("ipad-grid-inspector")
+        // 85: the Grid stays in reach: a tap on another chord brings that one into the column. It kept the first one's symbol, and Apply
+        // wrote it over the second.
+        let symbol = any(app, "chord.display-symbol"), first = symbol.label
+        let second = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'grid.chord.'")).element(boundBy: 1)
+        let written = second.label
+        second.tap()
+        XCTAssertTrue(eventually { symbol.exists && symbol.label != first }, "the second chord in the column, not \(first)")
+        app.buttons["chord.apply"].firstMatch.tap()
+        XCTAssertTrue(eventually { !inspector.exists }, "Apply closes the panel")
+        XCTAssertEqual(second.label, written, "and leaves the second chord what it was")
+        chord.tap()
+        XCTAssertTrue(inspector.waitForExistence(timeout: 10), "the editor opens again")
         let close = app.buttons["ipad.inspector.close"]
         XCTAssertTrue(close.isHittable)
         close.tap()
@@ -123,10 +135,13 @@ final class Build61iPadUITests: XCTestCase {
         app.typeKey("1", modifierFlags: .command)
         XCTAssertTrue(eventually { app.buttons["Grid"].firstMatch.isSelected }, "⌘1 opens Grid")
         XCTAssertTrue(firstChord(app).waitForExistence(timeout: 10))
-        app.typeKey("i", modifierFlags: .command)
-        XCTAssertTrue(any(app, "ipad.inspector").waitForExistence(timeout: 10), "⌘I opens the inspector")
-        app.typeKey("i", modifierFlags: .command)
-        XCTAssertTrue(eventually { !self.any(app, "ipad.inspector").exists }, "and closes it")
+        let opened = app.pressOnce("i", .command)
+        XCTAssertEqual(opened.ran, 1, "one ⌘I is one command: \(app.commandLog)")
+        XCTAssertTrue(any(app, "ipad.inspector").exists, "⌘I opens the inspector, and it stays: \(app.commandLog)")
+        let closed = app.pressOnce("i", .command)
+        XCTAssertEqual(closed.ran, 1, "one more ⌘I, one more command: \(app.commandLog)")
+        XCTAssertTrue(eventually { !self.any(app, "ipad.inspector").exists }, "and closes it: \(app.commandLog)")
+        XCTContext.runActivity(named: "KEYREPEAT in use ⌘I held=\(opened.held), \(closed.held) | \(app.commandLog)") { _ in }
     }
 
     // 6
@@ -134,14 +149,21 @@ final class Build61iPadUITests: XCTestCase {
     @MainActor func testFloatingBarsDoNotCover() throws {
         for orientation in [UIDeviceOrientation.portrait, .landscapeLeft] {
             let app = try launch("notes-mixer", orientation: orientation)
-            // 66: the console is up before the launch fixture has switched to the Mixer; ⌘1 waits for it, or a ⌘1
-            // that lands first changes nothing and the fixture then leaves the Mixer on screen.
             XCTAssertTrue(app.buttons["mixer.mute.0"].waitForExistence(timeout: 10), "the fixture opens the Mixer")
+            app.wakeShortcuts()
+            app.typeKey("3", modifierFlags: .command)
+            XCTAssertTrue(eventually { app.buttons["Mixer"].firstMatch.isSelected }, "⌘3 opens the Mixer")
             app.typeKey("1", modifierFlags: .command)
-            XCTAssertTrue(eventually { app.buttons["Grid"].firstMatch.isSelected })
+            XCTAssertTrue(eventually { app.buttons["Grid"].firstMatch.isSelected }, "⌘1 opens the Grid from the Mixer: \(app.commandLog)")
             let timeline = any(app, "grid.timeline")
             XCTAssertTrue(timeline.waitForExistence(timeout: 10))
-            for _ in 0..<6 { timeline.swipeUp(velocity: .slow) }
+            // A finger on the grid itself: on an 11-inch iPad on its side the lower 200 pt belong to the tool rail and the console, whose
+            // buttons keep the swipe.
+            let area = timeline.frame, floor = app.windows.firstMatch.frame.height * 0.55, home = app.coordinate(withNormalizedOffset: .zero)
+            for _ in 0..<6 {
+                home.withOffset(CGVector(dx: area.midX, dy: floor))
+                    .press(forDuration: 0.05, thenDragTo: home.withOffset(CGVector(dx: area.midX, dy: area.minY + 20)), withVelocity: .slow, thenHoldForDuration: 0.1)
+            }
             let lastMute = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'grid.mute.'")).allElementsBoundByIndex.last
             let last = try XCTUnwrap(lastMute, "the last track's switches")
             XCTAssertTrue(eventually { last.isHittable }, "the last track can be tapped")
@@ -166,7 +188,7 @@ final class Build61iPadUITests: XCTestCase {
         XCTAssertTrue(any(app, "ipad.inspector").waitForExistence(timeout: 10))
         shoot("ipad-17-grid-inspector")
         app.buttons["ipad.inspector.close"].tap()
-        app.typeKey("2", modifierFlags: .command)
+        app.wakeShortcuts()
         XCTAssertTrue(any(app, "jam.pad.0").waitForExistence(timeout: 10))
         shoot("ipad-17-jam")
         app.typeKey("3", modifierFlags: .command)

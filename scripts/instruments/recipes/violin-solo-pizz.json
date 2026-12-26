@@ -49,6 +49,52 @@
   "layers": {
    "p": 0,
    "f": 1
+  },
+  "exclude": "LLVln_Pizz_A3_p_RR2",
+  "fileTune": {
+   "LLVln_Pizz_G3_p_RR1.wav": 12,
+   "LLVln_Pizz_G3_f_RR1.wav": 12,
+   "LLVln_Pizz_G3_f_RR2.wav": 11,
+   "LLVln_Pizz_A3_f_RR1.wav": 6,
+   "LLVln_Pizz_A3_f_RR2.wav": 6,
+   "LLVln_Pizz_C4_p_RR1.wav": 15,
+   "LLVln_Pizz_C4_p_RR2.wav": 15,
+   "LLVln_Pizz_C4_f_RR1.wav": 21,
+   "LLVln_Pizz_C4_f_RR2.wav": 18,
+   "LLVln_Pizz_E4_p_RR1.wav": 14,
+   "LLVln_Pizz_E4_p_RR2.wav": 12,
+   "LLVln_Pizz_E4_f_RR1.wav": 16,
+   "LLVln_Pizz_E4_f_RR2.wav": 14,
+   "LLVln_Pizz_G4_p_RR1.wav": 16,
+   "LLVln_Pizz_G4_p_RR2.wav": 19,
+   "LLVln_Pizz_G4_f_RR1.wav": 14,
+   "LLVln_Pizz_G4_f_RR2.wav": 12,
+   "LLVln_Pizz_A4_p_RR1.wav": 4,
+   "LLVln_Pizz_A4_p_RR2.wav": 7,
+   "LLVln_Pizz_A4_f_RR1.wav": 4,
+   "LLVln_Pizz_A4_f_RR2.wav": 5,
+   "LLVln_Pizz_C5_p_RR1.wav": 15,
+   "LLVln_Pizz_C5_p_RR2.wav": 7,
+   "LLVln_Pizz_C5_f_RR1.wav": 6,
+   "LLVln_Pizz_E5_p_RR2.wav": -4,
+   "LLVln_Pizz_E5_f_RR1.wav": -5,
+   "LLVln_Pizz_E5_f_RR2.wav": -6,
+   "LLVln_Pizz_G5_f_RR1.wav": 3,
+   "LLVln_Pizz_A5_p_RR1.wav": 18,
+   "LLVln_Pizz_A5_p_RR2.wav": 16,
+   "LLVln_Pizz_A5_f_RR1.wav": 19,
+   "LLVln_Pizz_A5_f_RR2.wav": 20,
+   "LLVln_Pizz_E6_f_RR1.wav": 2,
+   "LLVln_Pizz_E6_f_RR2.wav": 8,
+   "LLVln_Pizz_A6_f_RR1.wav": 12,
+   "LLVln_Pizz_A6_f_RR2.wav": 9,
+   "LLVln_Pizz_C5_f_RR2.wav": 6
+  },
+  "fileGain": {
+   "_Pizz_A4_p_RR1": 11,
+   "_Pizz_A4_p_RR2": 12,
+   "_Pizz_E6_f_RR1": 11,
+   "_Pizz_E6_f_RR2": 9
   }
  },
  "core": {
@@ -60,5 +106,9 @@
    0.6
   ]
  },
- "maxGap": 4
+ "layerFillDB": {
+  "88": -11
+ },
+ "maxGap": 4,
+ "notes": "84: one soft take of A3 is left out: it is 11 dB under the softest of its neighbours and all but silent. The soft A4 and the hard E6 were recorded 12 to 18 dB weaker than the notes beside them and play 9 to 12 dB louder. There is no soft E6 or A6: a soft note there is the hard one 11 dB quieter."
 }

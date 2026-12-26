@@ -7,7 +7,7 @@ final class DesignPresentationTests: XCTestCase {
     override func setUp() {
         super.setUp()
         continueAfterFailure = false
-        executionTimeAllowance = 120
+        executionTimeAllowance = 240
     }
 
     @MainActor func testNightSurfacesRemainReachableWithoutEditingMusic() throws {
@@ -28,7 +28,7 @@ final class DesignPresentationTests: XCTestCase {
             "--project-store-id", UUID().uuidString, "--appearance", appearance,
             "--screen", "notes", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"
         ]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         defer { app.terminate() }
 
         // These are the app's existing, real QA note events, not a test overlay.
@@ -161,7 +161,7 @@ final class DesignPresentationTests: XCTestCase {
     }
 
     @MainActor private func keepScreen(_ app: XCUIApplication, name: String, light: Bool) throws {
-        let deadline = Date().addingTimeInterval(6)
+        let deadline = Date().addingTimeInterval(6 * Host.pace)
         var consecutive = 0
         var last: XCUIScreenshot?
         var lastLuminance: Double?

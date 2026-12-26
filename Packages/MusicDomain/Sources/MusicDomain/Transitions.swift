@@ -142,7 +142,9 @@ public enum TransitionRender {
             }
             // Notes in this part move with its key change later, so the steps aim at the next part's key.
             let shift = (project.sections[index + 1].transpose ?? 0) - (section.transpose ?? 0)
-            for (step, offset) in [-2, -1].enumerated() {
+            // 84: from above where the bass has no string below.
+            let steps: [Int] = target + shift - 2 < (Compiler.bassFloor(project.tracks[bass]) ?? 0) ? [2, 1] : [-2, -1]
+            for (step, offset) in steps.enumerated() {
                 result.append(CompiledNote(tick: pickupStart + step * beat / 2, duration: beat / 2 - 20, pitch: min(127, max(0, target + shift + offset)),
                                            velocity: 84 + 8 * step, track: bass, instrument: 2))
             }

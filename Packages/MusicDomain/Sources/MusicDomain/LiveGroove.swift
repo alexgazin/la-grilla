@@ -19,7 +19,7 @@ public enum LiveGroove {
 
     /// The drummers' style for a draft: the band the words name, else its genre; nil keeps the grid.
     public static func style(words: String, genre: BeatPreset.Genre) -> String? {
-        if let band = StyleBand.band(for: words)?.id {
+        if let band = StyleBand.band(for: words).map({ StyleBand.drumAlias[$0.id] ?? $0.id }) {
             switch band {
             case "reggae": return "reggae"
             case "country", "folk", "celtic": return "country"

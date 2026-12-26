@@ -10,18 +10,18 @@ import XCTest
 final class Build60PlayersLoopsUITests: XCTestCase {
     override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
-    @MainActor private func launch(_ extra: [String] = []) -> XCUIApplication {
+    @MainActor private func launch(_ extra: [String] = [], screen: String = "grid") -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--ai-fixture", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
-                               "--screen", "grid"] + extra
-        app.launch()
+                               "--screen", screen] + extra
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -60,7 +60,7 @@ final class Build60PlayersLoopsUITests: XCTestCase {
     }
 
     @MainActor private func sheetReveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<12 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<12 { if element.exists && element.isHittable { break }; app.swipeUp() }
         app.reach(element, in: app.sheetBand())
     }
 
@@ -86,7 +86,9 @@ final class Build60PlayersLoopsUITests: XCTestCase {
         let knob = any(app, "player.drums.complexity")
         XCTAssertTrue(knob.waitForExistence(timeout: 10), "The drummer's card sits on top of the Rhythm page")
         XCTAssertEqual(knob.value as? String, "as before")
-        knob.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: knob.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.1)))
+        // 84: five detents over 100 pt of drag. A share of the element's height, which holds the caption too, was 37.9 pt and turned two.
+        let middle = knob.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -25)), withVelocity: .slow, thenHoldForDuration: 0.2)
         XCTAssertTrue(eventually { (knob.value as? String) == "4 of 5" }, "One detent up: \(knob.value as? String ?? "")")
         shoot("60-player-drums")
         let undo = app.buttons["backing.undo"]
@@ -113,12 +115,17 @@ final class Build60PlayersLoopsUITests: XCTestCase {
         XCTAssertTrue(room.waitForExistence(timeout: 10))
         XCTAssertFalse(room.isEnabled, "Nothing to make room for without a voice or a melody")
         app.terminate()
-        app = launch(["--audio-fixture=take"])
+        // 84: the take comes with the audio tracks' screen, which opens over the Grid; with the Grid's own there was none.
+        app = launch(["--audio-fixture=take"], screen: "audio-tracks")
+        XCTAssertTrue(any(app, "audio.clip.0.0").waitForExistence(timeout: 20), "The take is on its track")
+        let close = app.sheetClose("audio")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 10), "The audio tracks close")
         openBacking(app, page: 3)
         let withVoice = app.switches["player.bass.room"]
         sheetReveal(withVoice, in: app)
         XCTAssertTrue(withVoice.waitForExistence(timeout: 10))
-        XCTAssertTrue(withVoice.isEnabled, "A take on an audio track is a voice to make room for")
+        XCTAssertTrue(eventually { withVoice.isEnabled }, "A take on an audio track is a voice to make room for")
     }
 
     @MainActor func testGridPlayerShortcut() {
@@ -136,7 +143,7 @@ final class Build60PlayersLoopsUITests: XCTestCase {
     // MARK: Loops
 
     @MainActor func testLoopDrop() {
-        let app = launch(["--loops-fixture=small"])
+        let app = launch(["--loops-fixture=small", "--notices-stay"])
         openLoops(app, role: 3)
         let row = app.buttons["loops.row.fx.chords.2"]
         XCTAssertTrue(row.waitForExistence(timeout: 10), "The fixture's pop chord loop is listed under Chords")
@@ -211,6 +218,11 @@ final class Build60PlayersLoopsUITests: XCTestCase {
         if clash.waitForExistence(timeout: 5) {
             let fit = app.buttons["loops.fit-chords"]
             XCTAssertTrue(fit.waitForExistence(timeout: 5))
+            // 84: a chosen loop brings the floating bar (With the song, Drop), and under the picture of the first visit the button lies
+            // behind it, where a tap goes to the bar.
+            let drop = any(app, "loops.add"), sheet = app.sheetBand()
+            let bar = drop.exists ? drop.frame.minY - 4 : sheet.upperBound
+            app.reach(fit, in: sheet.lowerBound...max(sheet.lowerBound + 1, min(sheet.upperBound, bar)))
             fit.tap()
             XCTAssertTrue(any(app, "loops.toast").waitForExistence(timeout: 10), "Fitted to your chords and dropped")
         } else {

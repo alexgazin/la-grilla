@@ -153,7 +153,9 @@ struct VocalGraph: View {
     @Binding var start: Double
     @Binding var bars: Double
     let secondsPerBar: Double
-    let playhead: Double?
+    /// Where the song plays, in seconds of the take. 84: asked for by the line itself (`VocalPlayhead`), so the notes are not drawn anew
+    /// thirty times a second. Nil: no line.
+    let playhead: (@MainActor () -> Double?)?
     let selected: UUID?
     let height: CGFloat
     let name: (Int) -> String
@@ -242,6 +244,7 @@ struct VocalGraph: View {
                     onTapEmpty(geometry.time(tap.location.x), geometry.pitch(tap.location.y))
                 })
                 .accessibilityHidden(true)
+            if let playhead { VocalPlayhead(read: playhead, geometry: geometry) }
             ForEach(visible(data.lead)) { blob in blobView(blob, geometry: geometry, interactive: leadInteractive) }
             ForEach(visible(harmonies)) { blob in blobView(blob, geometry: geometry, interactive: true) }
         }
@@ -293,10 +296,6 @@ struct VocalGraph: View {
         context.fill(Path(CGRect(x: geometry.keys - 1, y: 0, width: 1, height: geometry.size.height)), with: .color(Color.outline))
         stroke(&context, data.source, geometry: geometry, color: Color.keyboardIvory.opacity(0.5), width: 1)
         stroke(&context, data.corrected, geometry: geometry, color: Color.keyboardIvory, width: 1.5)
-        if let playhead, playhead >= start, playhead <= start + visibleSeconds {
-            let x = geometry.x(playhead)
-            context.fill(Path(CGRect(x: x - 0.75, y: 0, width: 1.5, height: geometry.size.height)), with: .color(Color.keyboardIvory))
-        }
     }
 
     private func stroke(_ context: inout GraphicsContext, _ points: [VocalCurvePoint], geometry: GraphGeometry, color: Color, width: CGFloat) {
@@ -333,6 +332,19 @@ struct GraphGeometry {
     func pitch(_ y: CGFloat) -> Int { Int((Double((size.height - y) / rowHeight) - 0.5 + Double(low)).rounded()) }
 }
 
+/// The line where the song plays, asked for by itself: only it is drawn with every read of the engine.
+private struct VocalPlayhead: View {
+    let read: @MainActor () -> Double?
+    let geometry: GraphGeometry
+    var body: some View {
+        if let second = read(), second >= geometry.start, second <= geometry.start + geometry.seconds {
+            Rectangle().fill(Color.keyboardIvory).frame(width: 1.5, height: geometry.size.height)
+                .offset(x: geometry.x(second) - 0.75)
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+}
+
 /// A note blob: drag up or down by semitones (hold half a second first for cents), double-tap for
 /// "in key" ↔ "as sung", the selected one shows handles that move its start and end.
 struct VocalBlobView: View {
@@ -366,9 +378,11 @@ struct VocalBlobView: View {
             .contentShape(Rectangle())
             .overlay { if selected && interactive { handles } }
             .position(x: geometry.x(blob.start) + startMove + width / 2, y: geometry.y(blob.target) + shownLift)
-            .simultaneousGesture(drag, including: interactive ? .all : .subviews)
+            // 84 · The taps are the inner gestures and the drag runs beside them. The other way round the drag, which begins
+            // with the touch, kept every tap: a note could not be chosen, nor switched between "in key" and "as sung".
             .onTapGesture(count: 2) { if interactive { onToggle(blob) } }
             .onTapGesture { if interactive { onSelect(blob) } }
+            .simultaneousGesture(drag, including: interactive ? .all : .subviews)
             .accessibilityElement()
             .accessibilityLabel(Text(verbatim: label))
             .accessibilityValue(Text(verbatim: value))

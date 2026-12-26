@@ -93,6 +93,11 @@ enum TakeStore {
         guard let free = freeBytes() else { return nil }
         return max(0, Double(free - reserveBytes)) / bytesPerSecond(rate: rate, channels: channels)
     }
+    /// 84: what to free so that a minute can be recorded (0 when it can, or when the free space is unknown).
+    static func missingBytes(channels: Int) -> Int64 {
+        guard let free = freeBytes() else { return 0 }
+        return max(0, Int64(reserveBytes) + Int64(60 * bytesPerSecond(channels: channels)) - Int64(free))
+    }
 
     // MARK: Levels for "Suggest the steadiest phrases"
 

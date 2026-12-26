@@ -3,14 +3,14 @@ import XCTest
 /// Build 45: an edit of the open project in plain words, reviewed on screen
 /// before applying, auditioned A/B from one place and undone in one step.
 final class SongEditUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 180 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 300 }
 
     @MainActor private func launch(_ language: String) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--screen", "assistant-song-edit",
                                "-AppleLanguages", "(\(language))", "-AppleLocale", language == "ru" ? "ru_RU" : "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.navigationBars.firstMatch.waitForExistence(timeout: 20))
         return app
     }
@@ -61,7 +61,7 @@ final class SongEditUITests: XCTestCase {
         let state = app.staticTexts["assistant.preview-state"]
         let proposal = app.buttons["assistant.b"]; reveal(proposal, in: app); proposal.tap()
         expectation(for: NSPredicate(format: "value == 'Preview' OR value == 'Прослушать'"), evaluatedWith: state)
-        waitForExpectations(timeout: 8)
+        waitForExpectations(timeout: 8 * Host.pace)
         app.buttons["assistant.a"].tap()
         XCTAssertTrue(app.staticTexts["assistant.edit.window"].exists)
         let apply = app.buttons["assistant.apply"]; reveal(apply, in: app); apply.tap()

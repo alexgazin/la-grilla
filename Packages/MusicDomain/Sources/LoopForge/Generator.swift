@@ -156,10 +156,14 @@ enum Generator {
         (1, 0.5, false), (0.5, 1, false), (0, 0.5, false), (0.5, 0, false), (0.75, 0.25, false), (0, 0.5, true), (1, 0.25, true),
     ]
 
+    /// 82 · The beats the loops are made of: a loop plays on any kit, and the tabla cycles only make sense on the tabla
+    /// (84: so do the darbuka's on the frame-drum kit). 84: the drums of film music are written for a whole song.
+    static let loopBeats = BeatPreset.library.filter { !$0.playsOwnKit && !$0.id.hasPrefix("film-") }
+
     static func drums() -> [Draft] {
         var drafts: [Draft] = []
         for setting in drumSettings {
-            for preset in BeatPreset.library {
+            for preset in loopBeats {
                 let draft = BeatDraft(preset, recordedKits: false)
                 let barsOwn = max(1, preset.steps / 16)
                 let bars = setting.fill ? 4 : barsOwn
@@ -216,7 +220,7 @@ enum Generator {
     static func bass() -> [Draft] {
         var drafts: [Draft] = []
         // The beats' own bass lines first: each genre's idiom.
-        for preset in BeatPreset.library {
+        for preset in loopBeats {
             let draft = BeatDraft(preset, recordedKits: false)
             guard !draft.bassNotes.isEmpty else { continue }
             let bars = max(1, preset.steps / 16)

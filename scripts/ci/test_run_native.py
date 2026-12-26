@@ -238,6 +238,15 @@ sys.exit(code)
                 self.assertEqual(result.returncode, 0 if outcome == "passed" else 1)
                 self.assertEqual(state["requiredTestOutcomes"]["ActualCase/testRequested"], outcome)
 
+    def test_a_test_that_ran_again_is_named_in_the_receipt_and_the_log(self):
+        case="Test Case '-[FixtureModule.ActualCase testRequested]' "
+        text="\n".join(case+word for word in ("started.","failed (1.000 seconds).","started (Iteration 2 of 2).","passed (1.000 seconds)."))
+        result,state=self.invoke(f"print({text!r})",extra=("--require-test","ActualCase/testRequested"))
+        self.assertEqual((result.returncode,state["scopeStatus"]),(0,"focused-pass"))
+        self.assertEqual(state["requiredTestOutcomes"],{"ActualCase/testRequested":"passed"})
+        self.assertEqual(state["retriedTests"],{"ActualCase/testRequested":["failed","passed"]})
+        self.assertIn("Needed more than one attempt: ActualCase/testRequested (failed, passed)",self.log.read_text())
+
     def test_actual_case_timeout_then_late_pass_rejects_zero_exit_acceptance(self):
         # Real a61 XCTest protocol excerpt replayed by a host-only subprocess.
         # A successful fixture process must not turn its explicit case timeout
@@ -268,6 +277,24 @@ sys.exit(code)
         self.assertEqual(state["subprocessExitCode"],0)
         self.assertFalse(state["functionalInventoryVerified"])
         self.assertEqual(state["scopeStatus"],"not-accepted")
+
+    def test_a_part_requires_only_its_own_tests_and_never_claims_the_whole_suite(self):
+        for name in ("First", "Second"):
+            (self.root/f"{name}.swift").write_text(f"final class {name}Case:XCTestCase {{func testRequested(){{}}}}")
+        line="Test Case '-[Fixture.FirstCase testRequested]' passed (1.000 seconds)."
+        extra=("--scope","part","--functional-inventory",str(self.root),"--inventory-part")
+        result,state=self.invoke(f"print({line!r})",extra=(*extra,"1/2"))
+        self.assertEqual(result.returncode,0)
+        self.assertEqual((state["scopeStatus"],state["functionalInventoryVerified"],state["inventoryPart"]),("part-pass",False,"1/2"))
+        self.assertEqual(state["expectedFunctionalTests"],["FirstCase/testRequested"])
+        result,state=self.invoke(f"print({line!r})",extra=(*extra,"2/2"))
+        self.assertEqual(result.returncode,1)
+        self.assertEqual((state["scopeStatus"],state["requiredTestOutcomes"]),("not-accepted",{"SecondCase/testRequested":"not-observed"}))
+
+    def test_a_part_without_its_number_or_a_number_without_the_part_scope_is_refused(self):
+        for extra in (("--scope","part","--functional-inventory",str(self.root)),("--scope","full","--functional-inventory",str(self.root),"--inventory-part","1/2")):
+            with self.subTest(extra=extra):
+                self.assertEqual(subprocess.run(self.command("print()",extra=extra),capture_output=True,timeout=8).returncode,2)
 
     def assert_process_not_running(self, pid):
         # Linux container PID1 can leave a dead descendant briefly as a zombie;

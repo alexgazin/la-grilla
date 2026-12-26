@@ -1,0 +1,6 @@
+Processed by scripts/instruments/derive.py (tabla) from:
+
+Tabla strokes dataset
+Subodh Deolekar
+doi:10.5281/zenodo.4327350
+Licence of the Zenodo record 4327350: cc-by-4.0

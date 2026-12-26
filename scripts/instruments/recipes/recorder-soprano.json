@@ -44,9 +44,16 @@
   "root": "Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder/Sustain",
   "include": "\\.wav$",
   "pattern": "_Sus_(?P<note>[A-G]#?-?\\d)_rr(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "SopRecorder_Sus_E4_rr1_Main.wav": -5,
+   "SopRecorder_Sus_F#4_rr1_Main.wav": -6,
+   "SopRecorder_Sus_A#5_rr1_Main.wav": -6,
+   "SopRecorder_Sus_C6_rr1_Main.wav": -5
+  }
  },
  "packOnly": true,
  "minLoop": 0.35,
- "attack": 0.25
+ "attack": 0.25,
+ "notes": "84: four notes are blown sharp and settle: E5, F♯5, A♯6 and C7 start 8 to 12 cents high and reach the note after 1.5 to 3 seconds. fileTune takes off half of it: a short note is within about 6 cents, a long one settles about 5 cents flat."
 }

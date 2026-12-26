@@ -285,7 +285,7 @@ struct InsertChainView: View {
     private func sendSlider(_ title: String, value: Double, id: String, set: @escaping (Double) -> Void) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack { Text(verbatim: title); Spacer(); Text(verbatim: VocalCopy.percent(value)).font(.body.monospacedDigit()).foregroundStyle(Color.muted) }
-            Slider(value: Binding(get: { value }, set: { newValue in set(newValue) }), in: 0...1, onEditingChanged: { editing in if !editing { session.mixerGesture = false } })
+            SteadySlider(value: value, in: 0...1, starts: { session.mixerGesture = false }, moves: set, settles: { last in set(last); session.mixerGesture = false })
                 .accessibilityLabel(Text(verbatim: title)).accessibilityValue(Text(verbatim: VocalCopy.percent(value))).accessibilityIdentifier(id)
         }
     }
@@ -333,6 +333,8 @@ struct InsertChainView: View {
     private func solo(_ project: Project, _ index: Int) -> Project {
         var candidate = project
         for t in candidate.audioTracks!.indices { candidate.audioTracks![t].solo = t == index; candidate.audioTracks![t].mute = false }
+        // 84: the dry side of a plain recorded track is the first to have a chain. Refused, "A · Dry" played nothing and no level was matched.
+        candidate.normalizeSchema()
         return candidate
     }
 

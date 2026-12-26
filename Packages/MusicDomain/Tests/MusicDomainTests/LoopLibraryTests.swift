@@ -149,7 +149,9 @@ import Foundation
     @Test func theGeneratorWritesTheSameBytes() throws {
         let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         let candidates = [".build/debug/LoopForge", ".build/x86_64-unknown-linux-gnu/debug/LoopForge", ".build/aarch64-unknown-linux-gnu/debug/LoopForge", ".build/arm64-apple-macosx/debug/LoopForge"]
-        guard let binary = candidates.map({ package.appendingPathComponent($0) }).first(where: { FileManager.default.isExecutableFile(atPath: $0.path) }) else { return }
+        // Beside the test bundle too, for a build with its own --scratch-path.
+        let beside = CommandLine.arguments.prefix(1).map { URL(fileURLWithPath: $0).deletingLastPathComponent().appendingPathComponent("LoopForge") }
+        guard let binary = (candidates.map { package.appendingPathComponent($0) } + beside).first(where: { FileManager.default.isExecutableFile(atPath: $0.path) }) else { return }
         let process = Process()
         process.executableURL = binary
         process.arguments = ["verify", Self.folder.appendingPathComponent(LoopLibrary.fileName).path]

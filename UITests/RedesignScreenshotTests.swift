@@ -21,7 +21,7 @@ final class RedesignScreenshotTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--ai-fixture", "--project-store-id", UUID().uuidString, "--appearance", appearance,
                                "-AppleLanguages", "(ru)", "-AppleLocale", "ru_RU"] + args
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         guard app.buttons["perform.transport"].waitForExistence(timeout: 30) else {
             XCTFail("The app did not open for \(name)"); return
         }

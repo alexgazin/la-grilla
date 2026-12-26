@@ -13,6 +13,9 @@ import StemsDSP
 //
 // The resampler and the CAF writer are ours rather than `lg_resampler_*`/`lg_caf_*`: a resumed job must reopen a
 // half-written CAF and continue its resampler mid-stream, which needs state we can save and restore.
+//
+// 84: the loops over samples are `while` loops. In a debug build (every interface test) stepping through a `for … in` range
+// took four fifths of the separation's time: 12 s for a chunk of the fixture on an Intel machine.
 
 /// The song as the engine reads it: interleaved stereo at 44.1 kHz, random access by frame.
 public protocol StemSourceReading: AnyObject {
@@ -50,13 +53,15 @@ public final class ProceduralStemSource: StemSourceReading {
         guard count > 0, start >= 0, start < frames else { return 0 }
         let available = Int(min(Int64(count), frames - start))
         let rate = Double(StemSeparation.modelRate), beat = 60 / bpm
-        for index in 0..<available {
+        var index = 0
+        while index < available {
             let time = Double(start + Int64(index)) / rate
             let phase = time.truncatingRemainder(dividingBy: beat)
             let click = phase < 0.03 ? Float(0.5 * (1 - phase / 0.03)) * Float(sin(2 * Double.pi * 1_000 * time)) : 0
             let pad = Float(0.12 * sin(2 * Double.pi * 220 * time) + 0.08 * sin(2 * Double.pi * 277.18 * time))
             buffer[index * 2] = pad + click
             buffer[index * 2 + 1] = pad * 0.9 + click
+            index += 1
         }
         return available
     }
@@ -199,7 +204,8 @@ public final class FixtureStemEngine: StemEngine, @unchecked Sendable {
         let count = Int(min(Int64(capacity), max(0, end - first)))
         for stem in 0..<4 {
             let block = output + stem * capacity * 2, weight = weights[stem]
-            for sample in 0..<(count * 2) { block[sample] = input[sample] * weight }
+            var sample = 0
+            while sample < count * 2 { block[sample] = input[sample] * weight; sample += 1 }
         }
         next = index + 1
         lastSegmentSeconds = max(secondsPerSegment, Date().timeIntervalSince(started))
@@ -322,13 +328,15 @@ public struct StemResampler: Sendable {
                     var left: Float = 0, right: Float = 0
                     let base = phase * taps
                     let firstInput = q - (half - 1)
-                    for tap in 0..<taps {
+                    // Frames before the song's start are silence.
+                    var tap = Int(max(0, -firstInput))
+                    while tap < taps {
                         let index = firstInput + Int64(tap)
-                        guard index >= 0 else { continue }
                         let offset = Int(index - historyStart) * 2
                         let weight = table[base + tap]
                         left += history[offset] * weight
                         right += history[offset + 1] * weight
+                        tap += 1
                     }
                     output.append(left); output.append(right)
                     n += 1
@@ -407,11 +415,13 @@ public final class StemCAFWriter {
         guard count > 0 else { return }
         var samples = [Int16](repeating: 0, count: count * 2)
         let start = UInt64(frames) * 2
-        for index in 0..<(count * 2) {
+        var index = 0
+        while index < count * 2 {
             let position = start + UInt64(index)
             let dither = Self.noise(seed, position * 2) - Self.noise(seed, position * 2 + 1)
             let scaled = max(-1, min(1, interleaved[index])) * 32_767 + dither
             samples[index] = Int16(clamping: Int(scaled.rounded())).littleEndian
+            index += 1
         }
         try samples.withUnsafeBytes { bytes in try handle.write(contentsOf: Data(bytes)) }
         frames += Int64(count)
@@ -683,10 +693,13 @@ public final class StemRunner: @unchecked Sendable {
         func block(_ index: Int) -> Int { index * capacity * 2 }
         switch kind {
         case .backing:
-            for sample in 0..<count { scratch[sample] = output[block(0) + sample] + output[block(1) + sample] + output[block(2) + sample] }
+            let first = block(0), second = block(1), third = block(2)
+            var sample = 0
+            while sample < count { scratch[sample] = output[first + sample] + output[second + sample] + output[third + sample]; sample += 1 }
         case .drums, .bass, .other, .vocals:
             let start = block(StemKind.modelOrder.firstIndex(of: kind) ?? 0)
-            for sample in 0..<count { scratch[sample] = output[start + sample] }
+            var sample = 0
+            while sample < count { scratch[sample] = output[start + sample]; sample += 1 }
         }
     }
 }

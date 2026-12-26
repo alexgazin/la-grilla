@@ -22,7 +22,8 @@ struct JamView: View {
     private var stepMode: StepEditMode { StepEditMode(rawValue: stepModeRaw) ?? .onOff }
     @State private var pressed: Set<Int> = []
     /// U37: pads that just sounded from the song (or a hit) light up for a moment.
-    @State private var flashing: Set<Int> = []
+    /// 84: in an object of its own, so the screen with its menus is not drawn anew at every hit of the song.
+    @State private var lights = PadLights()
     /// Luz: the last hit's velocity per pad scales its light.
     @State private var padVelocity: [Int: Int] = [:]
     @AppStorage("jam.haptics") private var padHaptics = false
@@ -40,13 +41,11 @@ struct JamView: View {
             .onChange(of:drumPattern?.length){_,length in stepBar=min(stepBar,max(0,(length ?? barTicks)/barTicks-1))}
             .onChange(of:scenePhase){_,phase in if phase != .active{pressed=[]}}
             .onChange(of:session.performance.replaying){_,replaying in if replaying{pressed=[]}}
-            .onDisappear{pressed=[];flashing=[]}
+            .onDisappear{pressed=[];lights.clear()}
             // U37: a pad lights while the song plays it (counts read from the kernel with the meters).
-            .onChange(of:session.audio.padHits){old,new in
+            .onEngineChange(of:{session.audio.padHits}){old,new in
                 let lit=Set(new.indices.filter{$0<old.count && new[$0] != old[$0]})
-                guard !lit.isEmpty else{return}
-                flashing.formUnion(lit)
-                DispatchQueue.main.asyncAfter(deadline:.now()+EcoMode.padGlow(lowPower:Luz.ecoMode)){flashing.subtract(lit)}
+                if !lit.isEmpty{lights.flash(lit,seconds:EcoMode.padGlow(lowPower:Luz.ecoMode))}
             }
             .onAppear{_ = session.ensureAudio()}
     }
@@ -69,6 +68,7 @@ struct JamView: View {
             if !steps && !(scaleMap && hasScaleMap){HStack{Text("Touch to play · grid shapes the recording").font(.caption2).foregroundStyle(Color.muted);Spacer(minLength:4);RouteBadge(session:session)}.frame(maxWidth:.infinity,alignment:.leading)}
             recordingGuide
             BeatMachineEntry{session.presentEditor(.beatMachine)}.disabled(session.performance.contextActive || session.recording || session.armed)
+            if hasBeat{GrooveEntry(session:session)}
             CoachTipBanner(tips:steps ? [.stepHold,.stepSize]:[.beatMachine])
             // U12: an empty beat suggests how to start instead of showing nothing.
             if (drumPattern?.drums.isEmpty ?? true) && !session.recording && !session.armed {
@@ -85,6 +85,8 @@ struct JamView: View {
             Spacer(minLength:0)
         }.padding(.horizontal,18).padding(.bottom,16)
     }
+    /// 85: there are strokes for the groove (ghost notes, swing, the snare's place) to play.
+    private var hasBeat:Bool{drumPattern?.drums.isEmpty == false || session.project.drumTouch != nil}
     @ViewBuilder private var jamHeading:some View {
         if dynamicType.isAccessibilitySize{
             VStack(alignment:.leading,spacing:12){Text("Pocket kit").font(.title2.weight(.semibold));editorMode}
@@ -129,7 +131,7 @@ struct JamView: View {
     }
     /// 57: Pads · Steps · Scale as one choice.
     private var surface:Binding<Int>{Binding(get:{steps ? 1:(scaleMap ? 2:0)},set:{value in steps = value == 1;scaleMap = value == 2})}
-    private var recordingStatus:some View{HStack(spacing:9){Image(systemName:session.armed ? "record.circle":"record.circle.fill").font(.caption);Text(LocalizedStringKey(session.armed ? "Count-in · get ready":"Recording drums · tap Record to finish")).font(.caption.weight(.medium));Spacer(minLength:0);if session.recording{Button{session.undoPass()}label:{Label("Undo pass",systemImage:"arrow.uturn.backward").font(.caption.weight(.semibold)).frame(minHeight:44)}.disabled(!session.canUndoPass).accessibilityIdentifier("jam.undo-pass")}}.foregroundStyle(Color.record).padding(10).background(Color.record.opacity(0.08),in:RoundedRectangle(cornerRadius:Luz.Radius.cell,style:.continuous))}
+    private var recordingStatus:some View{HStack(spacing:9){Image(systemName:session.armed ? "record.circle":"record.circle.fill").font(.caption);Text(LocalizedStringKey(session.armed ? "Count-in · get ready":"Recording drums · tap Record to finish")).font(.caption.weight(.medium));Spacer(minLength:0);if session.recording{JamUndoPassButton(session:session)}}.foregroundStyle(Color.record).padding(10).background(Color.record.opacity(0.08),in:RoundedRectangle(cornerRadius:Luz.Radius.cell,style:.continuous))}
     private var recordingGuide:some View {VStack(alignment:.leading,spacing:0){
         Button{withAnimation(Luz.Motion.morph){showGuide.toggle()}}label:{HStack(spacing:10){Image(systemName:session.overdub ? "square.stack.3d.up":"arrow.triangle.2.circlepath").font(.system(size:16,weight:.medium)).foregroundStyle(Color.drums).frame(width:28);SmallHeading(text:"RECORD MODE");Spacer(minLength:4);Text(LocalizedStringKey(session.overdub ? "Overdub":"Replace")).font(.caption.weight(.semibold)).foregroundStyle(Color.studioText);Image(systemName:showGuide ? "chevron.up":"chevron.down").font(.system(.caption2, weight: .semibold)).foregroundStyle(Color.muted)}.frame(minHeight:52)}.buttonStyle(StudioQuietButtonStyle()).accessibilityLabel("Recording guide").accessibilityValue(LocalizedStringKey(showGuide ? "Expanded":"Collapsed")).accessibilityIdentifier("jam.recording-guide")
         if showGuide{VStack(alignment:.leading,spacing:8){
@@ -155,6 +157,7 @@ struct JamView: View {
                 Toggle("Count-in",isOn:$session.countIn);Toggle("Overdub",isOn:$session.overdub)
                 Toggle("Metronome",isOn:Binding(get:{session.metronome},set:{session.metronome=$0;session.audio.metronome($0)}))
                 Picker("Loop length",selection:Binding(get:{session.loopBars},set:{session.setLoop(bars:$0,enabled:true)})){ForEach(session.loopLengthOptions,id:\.self){bars in Text("\(bars) bars").tag(bars)}}.disabled(session.performance.contextActive)
+                if hasBeat{Button("Groove…",systemImage:"waveform.path"){session.presentEditor(.drumTouch)}.disabled(session.grooveLocked).accessibilityIdentifier("jam.groove.menu")}
         }label:{Image(systemName:"slider.horizontal.3").foregroundStyle(Color.muted).frame(width:44,height:44).background(Color.raised.opacity(0.45),in:RoundedRectangle(cornerRadius:StudioMetrics.controlRadius,style:.continuous))}.accessibilityLabel("Drum recording options")
     }
     @ViewBuilder private var soundControl:some View{
@@ -167,7 +170,7 @@ struct JamView: View {
     }
     private var accessiblePads:some View {ScrollView{
         LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:10){ForEach(0..<16,id:\.self){pad in
-            Button{session.hit(pad)}label:{HStack(spacing:10){Text(String(format:"%02d",pad+1)).font(.caption.monospaced()).foregroundStyle(Color.drums).accessibilityHidden(true);Text(LocalizedStringKey(Compiler.padNames[pad])).font(.headline);Spacer(minLength:0)}.frame(maxWidth:.infinity,minHeight:72).padding(12).background(Color.panel,in:RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous)).overlay{RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous).strokeBorder(Color.drums.opacity(0.3),lineWidth:0.8)}}.buttonStyle(StudioQuietButtonStyle()).foregroundStyle(Color.studioText)
+            Button{session.hit(pad)}label:{HStack(spacing:10){Text(String(format:"%02d",pad+1)).font(.caption.monospaced()).foregroundStyle(Color.drums).accessibilityHidden(true);Text(LocalizedStringKey(Compiler.padNames[pad])).font(.headline);Spacer(minLength:0)}.frame(maxWidth:.infinity,minHeight:72).padding(12).background(Color.panel,in:RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous)).overlay{RoundedRectangle(cornerRadius:Luz.Radius.card,style:.continuous).strokeBorder(Color.drums.opacity(0.3),lineWidth:0.8)}}.buttonStyle(StudioQuietButtonStyle()).foregroundStyle(Color.studioText).accessibilityIdentifier("jam.pad.\(pad)")
         }}
     }.frame(minHeight:240).disabled(session.performance.replaying)}
     /// I25 · I27: set a lit step's chance or ratchet (one Undo).
@@ -186,8 +189,7 @@ struct JamView: View {
         GeometryReader{geo in
             let side=max(44,min((geo.size.width-24)/4,(geo.size.height-24)/4))
             LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:8),count:4),spacing:8){ForEach(0..<16,id:\.self){pad in
-                JamPadFace(pad:pad,isDown:pressed.contains(pad) || flashing.contains(pad),compact:height<280,intensity:Double(padVelocity[pad] ?? 100)/127)
-                    .equatable()
+                JamPad(pad:pad,pressed:pressed.contains(pad),compact:height<280,intensity:Double(padVelocity[pad] ?? 100)/127,lights:lights)
                     .frame(maxWidth:.infinity,alignment:.leading).frame(height:side).contentShape(Rectangle())
                     .accessibilityHidden(true)
             }}.frame(maxHeight:.infinity,alignment:.center)
@@ -211,7 +213,7 @@ struct JamView: View {
             Picker("Step view",selection:$lanes){Text("Lanes").tag(true);Text("One pad").tag(false)}.pickerStyle(.segmented).accessibilityIdentifier("jam.step-view")
             stepModePicker
             if lanes{DrumLanesView(pattern:drumPattern,bar:stepBar,selectedPad:$selectedPad,audio:session.audio,origin:drumClipStart,mutedPads:Set(session.displayProject.tracks.first{$0.role == .drums}?.mutedPads ?? []),toggle:{pad,tick in toggleStep(tick,pad:pad)},adjust:{pad,tick,change in adjustStep(pad:pad,tick:tick,change:change)},mode:stepMode,edit:{pad,tick,change in editStep(pad:pad,tick:tick,change:change)},defaultVelocity:Int(velocity),division:stepDivision,padLabels:KitPads.labels(for:session.displayProject.tracks.first{$0.role == .drums}),ownPads:KitPads.own(for:session.displayProject.tracks.first{$0.role == .drums})).transition(Luz.Transition.replace(reduceMotion))}else{singlePadSteps.transition(Luz.Transition.replace(reduceMotion))}
-            VStack(alignment:.leading,spacing:8){HStack{SmallHeading(text:"VELOCITY");Spacer();Text(String(Int(velocity))).font(.system(.caption, design: .monospaced)).foregroundStyle(Color.drums).monospacedDigit()};Slider(value:$velocity,in:1...127,step:1).tint(.drums);Button("Apply velocity to this bar"){guard let id=drumPattern?.id else{return};session.edit{p in if let i=p.patterns.firstIndex(where:{$0.id==id}){for n in p.patterns[i].drums.indices where p.patterns[i].drums[n].pad==selectedPad && p.patterns[i].drums[n].tick/barTicks==stepBar{p.patterns[i].drums[n].velocity=Int(velocity)}}}}.font(.caption).frame(minHeight:44)}
+            VStack(alignment:.leading,spacing:8){HStack{SmallHeading(text:"VELOCITY");Spacer();Text(String(Int(velocity))).font(.system(.caption, design: .monospaced)).foregroundStyle(Color.drums).monospacedDigit()};SteadySlider($velocity,in:1...127,step:1).tint(.drums);Button("Apply velocity to this bar"){guard let id=drumPattern?.id else{return};session.edit{p in if let i=p.patterns.firstIndex(where:{$0.id==id}){for n in p.patterns[i].drums.indices where p.patterns[i].drums[n].pad==selectedPad && p.patterns[i].drums[n].tick/barTicks==stepBar{p.patterns[i].drums[n].velocity=Int(velocity)}}}}.font(.caption).frame(minHeight:44)}
         }.animation(reduceMotion ? .easeOut(duration:0.15):Luz.Motion.morph,value:lanes).padding(14).modifier(StudioSurface())
     }
     private var singlePadSteps:some View {
@@ -329,6 +331,7 @@ extension JamView {
     @ViewBuilder private var tabletExtras:some View {
         recordingGuide
         BeatMachineEntry{session.presentEditor(.beatMachine)}.disabled(session.performance.contextActive || session.recording || session.armed)
+        if hasBeat{GrooveEntry(session:session)}
         CoachTipBanner(tips:steps ? [.stepHold,.stepSize]:[.beatMachine])
         if (drumPattern?.drums.isEmpty ?? true) && !session.recording && !session.armed {
             EmptyStateCard(screen:"jam",symbol:"square.grid.2x2",message:"No beat yet. Record it on the pads or place hits on the steps.",actions:[
@@ -344,6 +347,26 @@ extension JamView {
             DrumLessonPanel(lesson:lesson,played:drumPattern?.drums ?? [],bars:min(4,max(1,(drumPattern?.length ?? barTicks)/barTicks))){lessonID=""}
         }
     }
+}
+
+/// U37 · The pads that just sounded from the song (or a hit): they light up for a moment.
+@MainActor @Observable private final class PadLights {
+    private(set) var lit:Set<Int>=[]
+    func flash(_ pads:Set<Int>,seconds:Double){
+        lit.formUnion(pads)
+        Task{try? await Task.sleep(for:.seconds(seconds));lit.subtract(pads)}
+    }
+    func clear(){lit=[]}
+}
+
+/// One pad with its light: only the pads are drawn again when the song hits one.
+private struct JamPad:View {
+    let pad:Int
+    let pressed:Bool
+    let compact:Bool
+    let intensity:Double
+    let lights:PadLights
+    var body:some View {JamPadFace(pad:pad,isDown:pressed || lights.lit.contains(pad),compact:compact,intensity:intensity).equatable()}
 }
 
 /// Pure presentation: the shared native surface owns note onset and held contacts.
@@ -440,6 +463,11 @@ private struct StepPlayhead:View {
 }
 
 /// Reads the transport tick in isolation from the rest of Jam.
+/// 84: follows every recorded hit on its own; Jam with its menus is not drawn again for it.
+private struct JamUndoPassButton:View {
+    let session:Session
+    var body:some View{Button{session.undoPass()}label:{Label("Undo pass",systemImage:"arrow.uturn.backward").font(.caption.weight(.semibold)).frame(minHeight:44)}.disabled(!session.canUndoPass).accessibilityIdentifier("jam.undo-pass")}
+}
 private struct JamBeatIndicator:View {
     @Bindable var session:Session
     var body:some View{

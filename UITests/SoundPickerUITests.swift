@@ -1,14 +1,14 @@
 import XCTest
 
 final class SoundPickerUITests:XCTestCase {
-    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=120}
+    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=240}
 
     @MainActor private func launch(appearance: String? = nil)->XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--runtime-trace","--device-output-startup","--screen","jam","--project-store-id",UUID().uuidString,"-AppleLanguages","(en)","-AppleLocale","en_US"]
         if let appearance { app.launchArguments += ["--appearance", appearance] }
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
         return app
     }
@@ -22,7 +22,7 @@ final class SoundPickerUITests:XCTestCase {
         report.split(separator:" ").first(where:{$0.hasPrefix(key+"=")}).map{String($0.dropFirst(key.count+1))}
     }
     @MainActor private func wait(_ app:XCUIApplication,preview:Bool=false,condition:@escaping(String)->Bool){
-        let deadline=Date().addingTimeInterval(10)
+        let deadline=Date().addingTimeInterval(10 * Host.pace)
         while Date()<deadline {
             if condition(report(app,preview:preview)){return}
             Thread.sleep(forTimeInterval:0.1)
@@ -76,7 +76,7 @@ final class SoundPickerUITests:XCTestCase {
         let saved=app.descendants(matching:.any).matching(NSPredicate(format:"label == 'Saved on this iPhone'")).firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout:8))
         let appliedRevision=try XCTUnwrap(field("revision",in:report(app)))
-        app.terminate();app.launch()
+        app.terminate();app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout:15))
         XCTAssertEqual(entry(app).value as? String,"Bright kit")
         XCTAssertEqual(field("revision",in:report(app)),appliedRevision)
@@ -147,7 +147,7 @@ final class SoundPickerUITests:XCTestCase {
         XCTAssertEqual(entry(app).value as? String, "Custom kit")
         let saved = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Saved on this iPhone'")).firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 8))
-        app.terminate(); app.launch()
+        app.terminate(); app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
         XCTAssertEqual(entry(app).value as? String, "Custom kit")
         entry(app).tap(); app.buttons["sound.samples"].tap()
@@ -238,7 +238,7 @@ final class SoundPickerUITests:XCTestCase {
         let saved = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Saved on this iPhone'")).firstMatch
         XCTAssertTrue(saved.waitForExistence(timeout: 12))
         app.terminate()
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 15))
         openPadSounds(app)
         openKick()

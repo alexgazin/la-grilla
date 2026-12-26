@@ -52,7 +52,21 @@
   "root": "Idiophones/Struck Idiophones/Balafon/Hard Mallet",
   "include": "\\.wav$",
   "pattern": "_hardM_(?P<note>[A-G]#?-?\\d)_vl(?P<layer>\\d)_rr(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "EthnicXylo_hardM_C#3_vl1_rr1_Mid.wav": -11,
+   "EthnicXylo_hardM_C#3_vl2_rr1_Mid.wav": -10,
+   "EthnicXylo_hardM_C#3_vl3_rr1_Mid.wav": -9,
+   "EthnicXylo_hardM_F3_vl1_rr1_Mid.wav": -17,
+   "EthnicXylo_hardM_F3_vl2_rr1_Mid.wav": -15,
+   "EthnicXylo_hardM_F3_vl3_rr1_Mid.wav": -14,
+   "EthnicXylo_hardM_C4_vl2_rr1_Mid.wav": 4,
+   "EthnicXylo_hardM_C4_vl3_rr1_Mid.wav": 13,
+   "EthnicXylo_hardM_F4_vl3_rr1_Mid.wav": -1,
+   "EthnicXylo_hardM_F5_vl1_rr1_Mid.wav": 14,
+   "EthnicXylo_hardM_F5_vl2_rr1_Mid.wav": 14,
+   "EthnicXylo_hardM_F5_vl3_rr1_Mid.wav": 14
+  }
  },
  "core": {
   "step": 3,

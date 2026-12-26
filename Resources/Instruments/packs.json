@@ -8,28 +8,28 @@
   {
    "id": "steinway-full",
    "code": "P01",
-   "version": 2,
+   "version": 3,
    "title": {
     "en": "Concert grand",
     "ru": "Концертный рояль"
    },
-   "file": "steinway-full-v2.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/steinway-full-v2.tar",
+   "file": "steinway-full-v3.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/steinway-full-v3.tar",
    "bytes": 51179520,
-   "sha256": "d63399548f5d99c5e67c88270d1b5fc33b33911f0100ba651313c3fc94611c99",
-   "manifestSha256": "b1754f4d3c44ae269e2c394b0f32859c60199a0d689e599843a0517d228073b8",
-   "installBytes": 309720184,
+   "sha256": "f91a75f31c7efd8e8d598a2da8ca22ad0efa2c4e05cf45660e6a2bff77926318",
+   "manifestSha256": "e6bf391837650af84cf3899a2dfe355b2b95a96c077682c8decfd3a93cfe30c2",
+   "installBytes": 309717016,
    "minAppBuild": 59,
    "instruments": [
     {
      "id": "grand-steinway",
      "layers": 3,
      "roundRobin": 1,
-     "zones": 193,
-     "releaseZones": 67,
+     "zones": 184,
+     "releaseZones": 58,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 309720184
+     "installBytes": 309717016
     }
    ],
    "licences": [
@@ -42,17 +42,17 @@
   {
    "id": "pianos-full",
    "code": "P02",
-   "version": 2,
+   "version": 4,
    "title": {
     "en": "Pianos",
     "ru": "Пианино"
    },
-   "file": "pianos-full-v2.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/pianos-full-v2.tar",
-   "bytes": 183255040,
-   "sha256": "2f74637532fc7ade33777222344e5e9845318afcfbfc79703c6354228aa80083",
-   "manifestSha256": "8da43ae7a4e782bb32eff4537f797bed5e14817c72e143d9e30d3b3426d6c4a4",
-   "installBytes": 1088014620,
+   "file": "pianos-full-v4.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/pianos-full-v4.tar",
+   "bytes": 183244800,
+   "sha256": "68b4ff20c92e96f445db3580bcad2eec2d17125ff6637b4fcbeddb3868c7c510",
+   "manifestSha256": "d030360819b1e912884bddd2f7d945da4dbe88b36586b17ce2feed59ebae353f",
+   "installBytes": 1082261780,
    "minAppBuild": 59,
    "instruments": [
     {
@@ -89,21 +89,21 @@
      "id": "grand-kawai",
      "layers": 4,
      "roundRobin": 1,
-     "zones": 227,
-     "releaseZones": 83,
+     "zones": 211,
+     "releaseZones": 76,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 329374528
+     "installBytes": 326399504
     },
     {
      "id": "upright-yamaha",
      "layers": 3,
-     "roundRobin": 3,
-     "zones": 76,
-     "releaseZones": 5,
+     "roundRobin": 2,
+     "zones": 71,
+     "releaseZones": 4,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 120370096
+     "installBytes": 117592280
     }
    ],
    "licences": [
@@ -118,28 +118,28 @@
   {
    "id": "keys-full",
    "code": "P03",
-   "version": 2,
+   "version": 4,
    "title": {
     "en": "Harpsichord, organs and reeds",
     "ru": "Клавесин, органы и язычковые"
    },
-   "file": "keys-full-v2.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/keys-full-v2.tar",
+   "file": "keys-full-v4.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/keys-full-v4.tar",
    "bytes": 67194880,
-   "sha256": "15c9ba3910e02bdb2dac7d8b39676de9e466ce21517f776ad465c2e33626799f",
-   "manifestSha256": "294fd5571c7ddc50a69e1e8752e1afbec732047c012f864ed395ea26105bebce",
-   "installBytes": 364059772,
+   "sha256": "cfd76ab4532e4401952165adbef04d222cc5659bf3767efb2c2cbf7113e167fb",
+   "manifestSha256": "a317769eb75d0a1e1164d390f10a950801fdae2a010dd47d3418a3c81d6bea64",
+   "installBytes": 364059388,
    "minAppBuild": 59,
    "instruments": [
     {
      "id": "harpsichord",
      "layers": 1,
      "roundRobin": 2,
-     "zones": 58,
-     "releaseZones": 28,
+     "zones": 57,
+     "releaseZones": 27,
      "channels": 2,
      "rate": 48000,
-     "installBytes": 58611796
+     "installBytes": 58611412
     },
     {
      "id": "organ-church",
@@ -254,38 +254,38 @@
   {
    "id": "acoustic-guitars-full",
    "code": "P04",
-   "version": 1,
+   "version": 3,
    "title": {
     "en": "Acoustic guitars",
     "ru": "Акустические гитары"
    },
-   "file": "acoustic-guitars-full-v1.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/acoustic-guitars-full-v1.tar",
-   "bytes": 148162560,
-   "sha256": "254717e64da3c9b483714ecf02a9a980f1f57cc9461dbdc2233f52af78fd262f",
-   "manifestSha256": "bf400b35f8a3d3f1cd59a6e97b2387dbd50383ee6c7da204ca290fbcedb0f87a",
-   "installBytes": 869909156,
+   "file": "acoustic-guitars-full-v3.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/acoustic-guitars-full-v3.tar",
+   "bytes": 148111360,
+   "sha256": "f4cc7ef743b9992682fb87d132433a4c61fdd95dce70b1d7517a6bb6c3907faf",
+   "manifestSha256": "2ee8b8b60f13a835c682cc015b3d79cee62649cb693e9506181e371933af3c8a",
+   "installBytes": 791274632,
    "minAppBuild": 59,
    "instruments": [
     {
      "id": "steel-guitar",
      "layers": 3,
      "roundRobin": 6,
-     "zones": 513,
+     "zones": 508,
      "releaseZones": 0,
      "channels": 1,
      "rate": 48000,
-     "installBytes": 378943970
+     "installBytes": 377055778
     },
     {
      "id": "nylon-guitar-v2",
      "layers": 4,
-     "roundRobin": 16,
-     "zones": 958,
+     "roundRobin": 12,
+     "zones": 800,
      "releaseZones": 0,
      "channels": 1,
      "rate": 48000,
-     "installBytes": 490965186
+     "installBytes": 414218854
     }
    ],
    "licences": [
@@ -298,28 +298,28 @@
   {
    "id": "electric-guitars-full",
    "code": "P05",
-   "version": 2,
+   "version": 6,
    "title": {
     "en": "Electric guitars",
     "ru": "Электрогитары"
    },
-   "file": "electric-guitars-full-v2.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/electric-guitars-full-v2.tar",
-   "bytes": 159160320,
-   "sha256": "4af76a4d10ecf18cde575dbfc5b812d9ddd21f2b5eb3596a6ffd629a4ae752cd",
-   "manifestSha256": "35dd178228d1b8c0abd64b3b0e3951d09b5361a557c2c26579762f6e126acf16",
-   "installBytes": 917156158,
+   "file": "electric-guitars-full-v6.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/electric-guitars-full-v6.tar",
+   "bytes": 159180800,
+   "sha256": "34e657c9838c68458b38381fdef14b9d29c4dbd7b6bfae95cbdfce604455eeb8",
+   "manifestSha256": "6b2ab7567fc6ee73f9152cadbd895c6a0faaa84f18196c3520484375bd7c6aad",
+   "installBytes": 917091614,
    "minAppBuild": 59,
    "instruments": [
     {
      "id": "electric-clean",
      "layers": 4,
-     "roundRobin": 5,
-     "zones": 221,
+     "roundRobin": 3,
+     "zones": 216,
      "releaseZones": 0,
      "channels": 1,
      "rate": 44100,
-     "installBytes": 75472614
+     "installBytes": 75408774
     },
     {
      "id": "electric-muted",
@@ -355,11 +355,11 @@
      "id": "hollowbody-guitar",
      "layers": 3,
      "roundRobin": 4,
-     "zones": 692,
+     "zones": 688,
      "releaseZones": 188,
      "channels": 1,
      "rate": 44100,
-     "installBytes": 218942246
+     "installBytes": 218941542
     },
     {
      "id": "electric-di",
@@ -386,16 +386,16 @@
   {
    "id": "basses-full",
    "code": "P06",
-   "version": 2,
+   "version": 7,
    "title": {
     "en": "Basses",
     "ru": "Басы"
    },
-   "file": "basses-full-v2.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/basses-full-v2.tar",
-   "bytes": 80936960,
-   "sha256": "3a0aecc465f0e73071dc0e7821aadd37b3b4977bfbe2eac6d71054fb2d906a43",
-   "manifestSha256": "709e12594692fb454868a97178571981c637ad0c273232c5f0d394f43c13c3b1",
+   "file": "basses-full-v7.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/basses-full-v7.tar",
+   "bytes": 80957440,
+   "sha256": "710275ce4c9339fa6ea03a13fb3a6210abda45e6a22de250b52e82e48d921238",
+   "manifestSha256": "f85897dae7cdf3f2b503722e38fb941c79a419bd06fdd2ab0d965655b2d2064b",
    "installBytes": 423000442,
    "minAppBuild": 59,
    "instruments": [
@@ -463,17 +463,17 @@
   {
    "id": "strings-full",
    "code": "P07",
-   "version": 2,
+   "version": 4,
    "title": {
     "en": "Strings",
     "ru": "Струнные"
    },
-   "file": "strings-full-v2.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/strings-full-v2.tar",
-   "bytes": 72263680,
-   "sha256": "381ea2a1e37a02636fe107b4718c1245224edce49981526dc4d21af04a3a4114",
-   "manifestSha256": "f58c550ceb166433ca01c9a40926997280bdeb4165b36eec23e54795d4bcba1f",
-   "installBytes": 386928590,
+   "file": "strings-full-v4.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/strings-full-v4.tar",
+   "bytes": 72273920,
+   "sha256": "c732f36e4cad0e013f05da75aea8f0331329cf74842af2bd3a2b3c92cd771d7c",
+   "manifestSha256": "936fab8181a649e7803bd0bebb75601641aa29d039607d8eafb6a3fecb3de5ff",
+   "installBytes": 385562102,
    "minAppBuild": 59,
    "instruments": [
     {
@@ -540,11 +540,11 @@
      "id": "strings-tremolo",
      "layers": 2,
      "roundRobin": 1,
-     "zones": 29,
+     "zones": 28,
      "releaseZones": 0,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 41704648
+     "installBytes": 39947112
     },
     {
      "id": "strings-spiccato",
@@ -570,11 +570,11 @@
      "id": "violin-solo-pizz",
      "layers": 2,
      "roundRobin": 2,
-     "zones": 43,
+     "zones": 45,
      "releaseZones": 0,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 11516816
+     "installBytes": 11907864
     },
     {
      "id": "cello-solo",
@@ -598,17 +598,17 @@
   {
    "id": "brass-full",
    "code": "P08",
-   "version": 1,
+   "version": 3,
    "title": {
     "en": "Brass",
     "ru": "Медные"
    },
-   "file": "brass-full-v1.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/brass-full-v1.tar",
+   "file": "brass-full-v3.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/brass-full-v3.tar",
    "bytes": 38830080,
-   "sha256": "dd0c29c2b9673cc8cbbe87156fcb4f57c7ddf06eb81e44482dfbcb538576aef6",
-   "manifestSha256": "2063523445158ecb63a3c9017c7a586672116b4c9c39ae60728d5e967cf5094b",
-   "installBytes": 222365224,
+   "sha256": "e21361f811de84a3196c0c61bdd3f516aaf8d998162be9864810f65b6e35a478",
+   "manifestSha256": "8150cccc230c86fb12c9687e2a237d419d0b49f4a2a17bf12804ff7a8ab60e08",
+   "installBytes": 218781160,
    "minAppBuild": 59,
    "instruments": [
     {
@@ -655,11 +655,11 @@
      "id": "french-horn",
      "layers": 4,
      "roundRobin": 1,
-     "zones": 29,
+     "zones": 26,
      "releaseZones": 0,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 40617148
+     "installBytes": 37033084
     },
     {
      "id": "brass-section",
@@ -693,17 +693,17 @@
   {
    "id": "woodwinds-full",
    "code": "P09",
-   "version": 2,
+   "version": 4,
    "title": {
     "en": "Woodwinds and saxophones",
     "ru": "Деревянные и саксофоны"
    },
-   "file": "woodwinds-full-v2.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/woodwinds-full-v2.tar",
+   "file": "woodwinds-full-v4.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/woodwinds-full-v4.tar",
    "bytes": 76400640,
-   "sha256": "91f1b3304b2171500bbcf704f886113c22cf208948bb2c33bd5a853ca95daf6f",
-   "manifestSha256": "9baf66df0c60820b95d68f4d9082a5e29fd1913914b285cbb7610497e4a371c5",
-   "installBytes": 332349406,
+   "sha256": "cdad9cad0df3a5e72b85ebfd0e55dec97dd01eef6a5d47b0b82e92dcd2b343cc",
+   "manifestSha256": "86ad0c76ee5edfb1f40f939f83fc1ca216756a106f7d8890e1f29297da67c686",
+   "installBytes": 330228410,
    "minAppBuild": 59,
    "instruments": [
     {
@@ -730,11 +730,11 @@
      "id": "clarinet",
      "layers": 3,
      "roundRobin": 1,
-     "zones": 33,
+     "zones": 32,
      "releaseZones": 0,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 51001324
+     "installBytes": 49327708
     },
     {
      "id": "oboe",
@@ -754,7 +754,7 @@
      "releaseZones": 0,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 30367492
+     "installBytes": 29920112
     },
     {
      "id": "sax-alto",
@@ -860,28 +860,28 @@
   {
    "id": "mallets-full",
    "code": "P10",
-   "version": 1,
+   "version": 3,
    "title": {
     "en": "Mallets and bells",
     "ru": "Маримбы и колокола"
    },
-   "file": "mallets-full-v1.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/mallets-full-v1.tar",
-   "bytes": 23848960,
-   "sha256": "85e861114aec5a18c85f77d53e5f59f6f74f9e1af1939c851463d979e74cb6e5",
-   "manifestSha256": "6df08a1297dc933358433222b1d9fcff10f2ecb41d51b8e259b4edfb4d6dbd2d",
-   "installBytes": 141154176,
+   "file": "mallets-full-v3.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/mallets-full-v3.tar",
+   "bytes": 23859200,
+   "sha256": "6cc3bc278db413e130386cf56e2b50bf7545e5387475ac8e95962c67a8642bef",
+   "manifestSha256": "0e84cc261e3dac277c11050fb1e90a2dfa5324010785fb897453605267e2d6e4",
+   "installBytes": 143704508,
    "minAppBuild": 59,
    "instruments": [
     {
      "id": "concert-marimba",
      "layers": 3,
      "roundRobin": 1,
-     "zones": 28,
+     "zones": 30,
      "releaseZones": 0,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 13202248
+     "installBytes": 15752580
     },
     {
      "id": "vibes",
@@ -954,17 +954,17 @@
   {
    "id": "world-full",
    "code": "P11",
-   "version": 2,
+   "version": 5,
    "title": {
     "en": "Harps and world",
     "ru": "Арфы и мир"
    },
-   "file": "world-full-v2.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/world-full-v2.tar",
+   "file": "world-full-v5.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/world-full-v5.tar",
    "bytes": 53647360,
-   "sha256": "385a1c33c3e31605dd3cfeac11da74730002b17d5a4bc2d37ec3d67a5c1734d4",
-   "manifestSha256": "dff30bb202639573fae87e98bca7275150ecebba10fc75e22b67d6e1b4639084",
-   "installBytes": 311826400,
+   "sha256": "f36b6d58f8a51d681c2a8d27ee95671c890f36c146dce00c0743acffa1a44897",
+   "manifestSha256": "9c8587cccbfb78188b8f89d09527a835575e22473ef8d4c83e9039fd5ffff0cf",
+   "installBytes": 311761344,
    "minAppBuild": 59,
    "instruments": [
     {
@@ -1050,7 +1050,7 @@
     {
      "id": "didgeridoo",
      "layers": 1,
-     "roundRobin": 1,
+     "roundRobin": 3,
      "zones": 3,
      "releaseZones": 0,
      "channels": 2,
@@ -1071,11 +1071,11 @@
      "id": "banjo",
      "layers": 1,
      "roundRobin": 11,
-     "zones": 58,
+     "zones": 57,
      "releaseZones": 0,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 8393528
+     "installBytes": 8328472
     },
     {
      "id": "kalimba-tanzania",
@@ -1121,28 +1121,28 @@
   {
    "id": "orchestral-percussion-full",
    "code": "P12",
-   "version": 1,
+   "version": 2,
    "title": {
     "en": "Timpani and orchestral percussion",
     "ru": "Литавры и оркестровая перкуссия"
    },
-   "file": "orchestral-percussion-full-v1.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/orchestral-percussion-full-v1.tar",
-   "bytes": 12554240,
-   "sha256": "ce04bf4211c8d3106e0922c6adde9eeb224778ceab18b556275f173daf86bf35",
-   "manifestSha256": "d5767598f0106313b7bb0230cd3ec5b45a64e0f772ed9f1f2ed421062012a2c7",
-   "installBytes": 72189816,
+   "file": "orchestral-percussion-full-v2.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/orchestral-percussion-full-v2.tar",
+   "bytes": 12544000,
+   "sha256": "5ab02678a6e3d47348446a190b50a7ca69ab6ce24405a657371fa2067f3f7662",
+   "manifestSha256": "1168fe64bd4d317dfd7788bd4ed93fdd9c17dbc5933eb24942b03090ee6d1a9f",
+   "installBytes": 59497644,
    "minAppBuild": 59,
    "instruments": [
     {
      "id": "timpani",
      "layers": 3,
-     "roundRobin": 5,
-     "zones": 62,
+     "roundRobin": 4,
+     "zones": 40,
      "releaseZones": 0,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 37690304
+     "installBytes": 24998132
     },
     {
      "id": "kit-orchestral",
@@ -1328,28 +1328,28 @@
   {
    "id": "kit-brushes-full",
    "code": "P16",
-   "version": 1,
+   "version": 2,
    "title": {
     "en": "Jazz brushes",
     "ru": "Джазовые щётки"
    },
-   "file": "kit-brushes-full-v1.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/kit-brushes-full-v1.tar",
-   "bytes": 35952640,
-   "sha256": "d551684f4d48f79c3da3442f6674685387b51ff8398333f9b6d1b71ecfff13bb",
-   "manifestSha256": "420531f979ce783a34358ede43ed26cab91a7c39a4e9af89d78b4e27e15801be",
-   "installBytes": 227251920,
+   "file": "kit-brushes-full-v2.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/kit-brushes-full-v2.tar",
+   "bytes": 35932160,
+   "sha256": "6a96a1514da05773a2f49e171bfb7dc71bfdb6ac093fc5d010565e7c7dab8b93",
+   "manifestSha256": "2ff4dd47730354e093ac1974fa7b4d9015b8cbb8904effffbb5012030b875570",
+   "installBytes": 221827272,
    "minAppBuild": 59,
    "instruments": [
     {
      "id": "kit-brushes",
      "layers": 8,
-     "roundRobin": 16,
-     "zones": 592,
+     "roundRobin": 12,
+     "zones": 552,
      "releaseZones": 0,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 227251920
+     "installBytes": 221827272
     }
    ],
    "licences": [
@@ -1430,17 +1430,17 @@
   {
    "id": "textures-full",
    "code": "P19",
-   "version": 1,
+   "version": 2,
    "title": {
     "en": "Textures",
     "ru": "Текстуры"
    },
-   "file": "textures-full-v1.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/textures-full-v1.tar",
+   "file": "textures-full-v2.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/textures-full-v2.tar",
    "bytes": 5550080,
-   "sha256": "04dc79052498ddfdd67a273184516c30b767f62c49d1af3984b234b1f55e81e1",
-   "manifestSha256": "0cc37fa4e45780f7c7078a4bbd5bab27bec9e4d1d03cea526fb8312e4a859e37",
-   "installBytes": 32115864,
+   "sha256": "021af2c8f8cb5b76cc586cbf8240a09027899f735c7a6f7e91d87c28e09a1720",
+   "manifestSha256": "6fa3fcaf8c06de94ff98896a55e5cde7a6dfa6e85e35abc3810d1103cc4f7cc5",
+   "installBytes": 30392752,
    "minAppBuild": 59,
    "instruments": [
     {
@@ -1467,11 +1467,11 @@
      "id": "tex-bowed-vibes",
      "layers": 1,
      "roundRobin": 1,
-     "zones": 6,
+     "zones": 5,
      "releaseZones": 0,
      "channels": 2,
      "rate": 44100,
-     "installBytes": 10268964
+     "installBytes": 8545852
     },
     {
      "id": "tex-nepalese-bells",
@@ -1505,16 +1505,16 @@
   {
    "id": "rhodes-full",
    "code": "P20",
-   "version": 1,
+   "version": 2,
    "title": {
     "en": "Rhodes electric piano",
     "ru": "Электропиано Rhodes"
    },
-   "file": "rhodes-full-v1.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/rhodes-full-v1.tar",
-   "bytes": 26337280,
-   "sha256": "c4e85451747ecef47efa432e0bc64e519367a2ed2be8bcc38e9277af6714cd6d",
-   "manifestSha256": "fd8eab5d24a416bafd1b9661c39652cf866ce3ae88b7981ad5b1708d0b4739b1",
+   "file": "rhodes-full-v2.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/rhodes-full-v2.tar",
+   "bytes": 26347520,
+   "sha256": "5f0a135784eada78e0e017ef67c3390f65939f2653c56a6c19675b5c768e080c",
+   "manifestSha256": "02b4d360d3b83456974b294ace8ad21e57b50d08e9abf4a7465735ae43bdefc7",
    "installBytes": 158305440,
    "minAppBuild": 59,
    "instruments": [
@@ -1539,16 +1539,16 @@
   {
    "id": "salamander-grand-full",
    "code": "P21",
-   "version": 1,
+   "version": 2,
    "title": {
     "en": "Salamander grand (lossless)",
     "ru": "Рояль Salamander (без потерь)"
    },
-   "file": "salamander-grand-full-v1.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/salamander-grand-full-v1.tar",
+   "file": "salamander-grand-full-v2.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/salamander-grand-full-v2.tar",
    "bytes": 57333760,
-   "sha256": "e6b504a142a5284d1d0af6ea2fc80f649ab1804832e0fda30ae103c0735c64e3",
-   "manifestSha256": "87fd840b054579220ef318875298de185a5d64aaacbc147bb67ddfa9bcb2a0e2",
+   "sha256": "ee785931c0aec6c414f7abcb92f7b3234262b39040bbf6ff19a39dd84d6d9789",
+   "manifestSha256": "1a4d9439dd43b8c03f4079c68a4f2ff564f324e43932140ee20a89e2ab696d40",
    "installBytes": 420300712,
    "minAppBuild": 65,
    "instruments": [
@@ -1573,16 +1573,16 @@
   {
    "id": "black-and-blue-basses-full",
    "code": "P22",
-   "version": 1,
+   "version": 2,
    "title": {
     "en": "Five-string basses (lossless)",
     "ru": "Пятиструнные басы (без потерь)"
    },
-   "file": "black-and-blue-basses-full-v1.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/black-and-blue-basses-full-v1.tar",
-   "bytes": 74362880,
-   "sha256": "0f4efbcf97e1041c0e3f2a198f2892bc0e956b48f7e351d8fcda8803d32efaf3",
-   "manifestSha256": "2eace521e6f094c61b033f041bfae8cad0fcbfd83736d19152793ce477eb4e3b",
+   "file": "black-and-blue-basses-full-v2.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/black-and-blue-basses-full-v2.tar",
+   "bytes": 74383360,
+   "sha256": "799b63d7374683d98fb15915f21e3cc1dd9513482a6e4baff1854e55f6358b82",
+   "manifestSha256": "810578d2a1b3838ea7715d2c12bdcf6de4eb3a1fef1a1297bd32bf15b0029caa",
    "installBytes": 524040860,
    "minAppBuild": 65,
    "instruments": [
@@ -1617,16 +1617,16 @@
   {
    "id": "clean-amp-guitar-full",
    "code": "P23",
-   "version": 1,
+   "version": 2,
    "title": {
     "en": "Clean amp guitar (lossless)",
     "ru": "Чистая гитара (без потерь)"
    },
-   "file": "clean-amp-guitar-full-v1.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/clean-amp-guitar-full-v1.tar",
+   "file": "clean-amp-guitar-full-v2.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/clean-amp-guitar-full-v2.tar",
    "bytes": 31272960,
-   "sha256": "440242cf6949336d7ef083e6af49c67a22f798e8120b3e146af2864d1271f7df",
-   "manifestSha256": "55b8aa6cdeb87f6defae45943324dcda74ee9b62bcd419104fc973bf414438bc",
+   "sha256": "9a4f530bd401b33813792a2535feb01215b1472254609f901af46c1e5f3f7283",
+   "manifestSha256": "8368f750db8d5413166e8819da1f8549d8cfdef0f88f849054c1c1852f1efbc7",
    "installBytes": 219728396,
    "minAppBuild": 65,
    "instruments": [
@@ -1651,16 +1651,16 @@
   {
    "id": "steel-pan-full",
    "code": "P24",
-   "version": 1,
+   "version": 2,
    "title": {
     "en": "Steel pan (lossless)",
     "ru": "Стил-пэн (без потерь)"
    },
-   "file": "steel-pan-full-v1.tar",
-   "url": "https://packs-production-6306167c.up.railway.app/v1/steel-pan-full-v1.tar",
+   "file": "steel-pan-full-v2.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/steel-pan-full-v2.tar",
    "bytes": 22640640,
-   "sha256": "a49c9d2ce931a6f08b0619532137296cdd7e663aab3b42d0e798017d959bb4fc",
-   "manifestSha256": "c17fb95ae5b4d2787e884f6a51980d070e7324958c05730515eba8a2f96ca9d2",
+   "sha256": "4074a4a3020632652d055f3e4d0d5fad55fbe75a3fc16ed840ae44219ff4b4ff",
+   "manifestSha256": "31c95c045e92d4f98ad871258547f3d07e9fe216f801acce0bf3680628ae92d3",
    "installBytes": 121685144,
    "minAppBuild": 65,
    "instruments": [
@@ -1681,11 +1681,223 @@
    "credits": [
     "jSteelDrum by Jeff Learman, Unlicense (public domain)"
    ]
+  },
+  {
+   "id": "power-guitar-full",
+   "code": "P25",
+   "version": 3,
+   "title": {
+    "en": "Power-chord guitar (distorted)",
+    "ru": "Гитара с квинтами (дисторшн)"
+   },
+   "file": "power-guitar-full-v3.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/power-guitar-full-v3.tar",
+   "bytes": 2703360,
+   "sha256": "2ae831044423ddd878a95c08f55f06b639e9a2b97ebe77643ecd0ca1419f0ffe",
+   "manifestSha256": "980fa9cbfbfa89b5240c1f0984ca4d9d797821e857c047917c8585d720f1d4ee",
+   "installBytes": 15838416,
+   "minAppBuild": 74,
+   "instruments": [
+    {
+     "id": "electric-power-open",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 21,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 48000,
+     "installBytes": 12096000
+    },
+    {
+     "id": "electric-power-palm",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 21,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 48000,
+     "installBytes": 3742416
+    }
+   ],
+   "licences": [
+    "CC-BY-4.0"
+   ],
+   "credits": [
+    "Power chords: Seven String Guitar by Carbonthief (CC0), through a cabinet measured from the EG-IPT Dataset (Electric Guitar Instrumental Playing Techniques) by Marco Fiorini, Nicolas Brochec, Joakim Borg and Riccardo Pasini — https://zenodo.org/records/15205644 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Amplified and edited."
+   ]
+  },
+  {
+   "id": "frame-drums-full",
+   "code": "P26",
+   "version": 1,
+   "title": {
+    "en": "Middle Eastern percussion",
+    "ru": "Ближневосточная перкуссия"
+   },
+   "file": "frame-drums-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/frame-drums-full-v1.tar",
+   "bytes": 2529280,
+   "sha256": "a2360cdd850247c6a52547265d9ba21c5f6f93a0a1a3235c8a1309f71b851a2b",
+   "manifestSha256": "f9c11fbeb9666d1cd4dfa2e8358b8ca59a3c8c6cc4f654d89830d801c0f3084c",
+   "installBytes": 15434532,
+   "minAppBuild": 79,
+   "instruments": [
+    {
+     "id": "kit-frame-drums",
+     "layers": 3,
+     "roundRobin": 6,
+     "zones": 52,
+     "releaseZones": 0,
+     "channels": 2,
+     "rate": 48000,
+     "installBytes": 15434532
+    }
+   ],
+   "licences": [
+    "CC0-1.0"
+   ],
+   "credits": [
+    "Versilian Community Sample Library, CC0 1.0"
+   ]
+  },
+  {
+   "id": "crunch-guitar-full",
+   "code": "P27",
+   "version": 3,
+   "title": {
+    "en": "Distorted guitar (SG, V30 cabinet)",
+    "ru": "Гитара с перегрузом (SG, кабинет V30)"
+   },
+   "file": "crunch-guitar-full-v3.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/crunch-guitar-full-v3.tar",
+   "bytes": 10065920,
+   "sha256": "b7b3b78d73e96d0d73aa528f05166c23242a21fdd74e67bfa847b25664065aec",
+   "manifestSha256": "0e5354da94bd16583fe39fb837501e76786d3217abcf9c846ffd9fb10502ebb9",
+   "installBytes": 59961990,
+   "minAppBuild": 81,
+   "instruments": [
+    {
+     "id": "electric-overdrive",
+     "layers": 1,
+     "roundRobin": 2,
+     "zones": 82,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 48000,
+     "installBytes": 44123574
+    },
+    {
+     "id": "electric-crunch-open",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 21,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 48000,
+     "installBytes": 12096000
+    },
+    {
+     "id": "electric-crunch-palm",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 21,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 48000,
+     "installBytes": 3742416
+    }
+   ],
+   "licences": [
+    "CC-BY-4.0"
+   ],
+   "credits": [
+    "Overdriven guitar: EG-IPT Dataset (Electric Guitar Instrumental Playing Techniques) by Marco Fiorini, Nicolas Brochec, Joakim Borg and Riccardo Pasini — https://zenodo.org/records/15205644 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). The direct signal was tuned and played through our amplifier and a cabinet measured from the same recordings.",
+    "Power chords: Seven String Guitar by Carbonthief (CC0), through a cabinet measured from the EG-IPT Dataset (Electric Guitar Instrumental Playing Techniques) by Marco Fiorini, Nicolas Brochec, Joakim Borg and Riccardo Pasini — https://zenodo.org/records/15205644 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Amplified and edited."
+   ]
+  },
+  {
+   "id": "indian-full",
+   "code": "P28",
+   "version": 2,
+   "title": {
+    "en": "Tabla and tanpura",
+    "ru": "Табла и танпура"
+   },
+   "file": "indian-full-v2.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/indian-full-v2.tar",
+   "bytes": 4618240,
+   "sha256": "7cd5ab60102b409b9ba045480ea03cc818af75647e49b1301289dc9e4f862117",
+   "manifestSha256": "38429a36d0dfe48ab2dcb060ea9dd6d86c722b78369c7e3303516de6ac8306db",
+   "installBytes": 26540544,
+   "minAppBuild": 81,
+   "instruments": [
+    {
+     "id": "kit-tabla",
+     "layers": 1,
+     "roundRobin": 6,
+     "zones": 96,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 48000,
+     "installBytes": 3500544
+    },
+    {
+     "id": "tanpura",
+     "layers": 1,
+     "roundRobin": 1,
+     "zones": 12,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 48000,
+     "installBytes": 23040000
+    }
+   ],
+   "licences": [
+    "CC-BY-4.0"
+   ],
+   "credits": [
+    "Tabla: Tabla strokes dataset by Subodh Deolekar — https://zenodo.org/records/4327350 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Strokes were selected and levelled; the glides are made from open strokes.",
+    "Tanpura: Indian Tanpura Audio & Features Dataset by Krishna Rao Venkata Maddela — https://zenodo.org/records/20627166 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Excerpts were tuned and levelled."
+   ]
+  },
+  {
+   "id": "guitar-body-full",
+   "code": "P29",
+   "version": 1,
+   "title": {
+    "en": "Acoustic guitar percussion",
+    "ru": "Удары по акустической гитаре"
+   },
+   "file": "guitar-body-full-v1.tar",
+   "url": "https://packs-production-6306167c.up.railway.app/v1/guitar-body-full-v1.tar",
+   "bytes": 2344960,
+   "sha256": "51f0ffd368857795de6cd550cde393cc5bcb6ee8302632b68c438714415402be",
+   "manifestSha256": "00b0c367e52e69129103f236d527fd8b0701eb5bb77b7a205d47b113898a425a",
+   "installBytes": 12923696,
+   "minAppBuild": 81,
+   "instruments": [
+    {
+     "id": "kit-guitar-body",
+     "layers": 3,
+     "roundRobin": 6,
+     "zones": 228,
+     "releaseZones": 0,
+     "channels": 1,
+     "rate": 48000,
+     "installBytes": 12923696
+    }
+   ],
+   "licences": [
+    "CC-BY-4.0"
+   ],
+   "credits": [
+    "Acoustic guitar percussion: AG-PT-set, Acoustic Guitar Playing Technique dataset by Domenico Stefani, Luca Turchet and the CIMIL lab — https://zenodo.org/records/10159492 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Single hits were cut out and edited."
+   ]
   }
  ],
  "totals": {
-  "packs": 24,
-  "bytes": 1294796800,
-  "installBytes": 7575302124
+  "packs": 29,
+  "bytes": 1317058560,
+  "installBytes": 7597119638
  }
 }

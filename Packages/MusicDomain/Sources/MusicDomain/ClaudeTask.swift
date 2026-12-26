@@ -226,7 +226,9 @@ public enum ClaudePrimer {
         the drum track's recorded kit), setComplexity (value drums|bass|keys|all, amount 0…1: how busy that session player \
         plays the part; part 0 = every part), setIntensity (value drums|bass|keys|all, amount 0…1: how hard it plays), setFills \
         (value none|few|some|many, amount 0…1: how complex the fills are), setVocalSpace (value off|gentle|strong), \
-        setVocalChain (value clean|pop|rap|warm|radio|lofi: the processing of the song's recorded vocal). Unused fields: \
+        setVocalChain (value clean|pop|rap|warm|radio|lofi: the processing of the song's recorded vocal), \
+        setDrumTouch (how the whole song's drums are played: value ghosts, amount 0…1 quiet strokes between the main ones; value \
+        swing, amount 0.5 straight…0.75; value snare, amount −30 ahead…30 behind the beat in ms). Unused fields: \
         part 0, bars 0, value "", amount 0.
 
         PART ROLES: intro, verse, prechorus, chorus, bridge, solo, outro. The chorus carries the hook and is the densest \

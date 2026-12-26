@@ -116,17 +116,6 @@
     "seamDipDB": 0.0
    },
    {
-    "peakDB": -1.74,
-    "lufs": -22.15,
-    "f0": 0.0,
-    "measuredCents": null,
-    "seam": -1.0,
-    "errorDB": -27.6,
-    "seamBurstDB": 0.0,
-    "seamJump": 0.0,
-    "seamDipDB": 0.0
-   },
-   {
     "peakDB": -1.13,
     "lufs": -24.57,
     "f0": 0.0,
@@ -347,17 +336,6 @@
     "seamDipDB": 0.0
    },
    {
-    "peakDB": -91.35,
-    "lufs": -122.35,
-    "f0": 0.0,
-    "measuredCents": null,
-    "seam": -1.0,
-    "errorDB": -40.8,
-    "seamBurstDB": 0.0,
-    "seamJump": 0.0,
-    "seamDipDB": 0.0
-   },
-   {
     "peakDB": -47.7,
     "lufs": -65.53,
     "f0": 0.0,
@@ -430,17 +408,6 @@
     "measuredCents": null,
     "seam": -1.0,
     "errorDB": -26.9,
-    "seamBurstDB": 0.0,
-    "seamJump": 0.0,
-    "seamDipDB": 0.0
-   },
-   {
-    "peakDB": -47.99,
-    "lufs": -65.68,
-    "f0": 0.0,
-    "measuredCents": null,
-    "seam": -1.0,
-    "errorDB": -20.2,
     "seamBurstDB": 0.0,
     "seamJump": 0.0,
     "seamDipDB": 0.0
@@ -1164,7 +1131,10 @@
   "worstErrorDB": -15.0,
   "medianSemitoneOffset": null,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "f2f85a25305bb7739e53d545fb5a26209377243c62b28f701ba6778779387121"
+  }
  },
  "zones": [
   {
@@ -1276,21 +1246,6 @@
    "pitch": 0,
    "velocityTop": 127,
    "variant": 1,
-   "kind": 0,
-   "offset": 227953,
-   "frames": 23798,
-   "loopStart": 0,
-   "loopEnd": 0,
-   "tuneCents": 0.0,
-   "gainDB": 1.11,
-   "source": "Samples/kick_buzz/buzz_kick_with_snare_buzz_vl11_rr1.wav",
-   "sourceSha256": "acc615e6cf0113ba305ec0f5c5ff509fde6f78306de3cf36b6ba9c52a9a7badf",
-   "collection": "karoryfer-swirly-drums"
-  },
-  {
-   "pitch": 0,
-   "velocityTop": 127,
-   "variant": 2,
    "kind": 0,
    "offset": 253799,
    "frames": 27494,
@@ -1592,21 +1547,6 @@
    "velocityTop": 60,
    "variant": 1,
    "kind": 0,
-   "offset": 746666,
-   "frames": 64,
-   "loopStart": 0,
-   "loopEnd": 0,
-   "tuneCents": 0.0,
-   "gainDB": 1.11,
-   "source": "Samples/hat_closed/hh_closed_vl1_rr2.wav",
-   "sourceSha256": "fd106d19886a9ca6849c9eb1586f0c67f199ebcc008e145f466ec8a12b13703f",
-   "collection": "karoryfer-swirly-drums"
-  },
-  {
-   "pitch": 3,
-   "velocityTop": 60,
-   "variant": 2,
-   "kind": 0,
    "offset": 748778,
    "frames": 36867,
    "loopStart": 0,
@@ -1712,21 +1652,6 @@
    "velocityTop": 60,
    "variant": 0,
    "kind": 0,
-   "offset": 1000659,
-   "frames": 19200,
-   "loopStart": 0,
-   "loopEnd": 0,
-   "tuneCents": 0.0,
-   "gainDB": 1.11,
-   "source": "Samples/snare_edge/snare_edge_vl1_rr1_btm.wav",
-   "sourceSha256": "35aff11d3d5818712902e4ff7ffd89d1c58f3b9837b9ab0dd3161a82ed26c68e",
-   "collection": "karoryfer-swirly-drums"
-  },
-  {
-   "pitch": 5,
-   "velocityTop": 60,
-   "variant": 1,
-   "kind": 0,
    "offset": 1021907,
    "frames": 19200,
    "loopStart": 0,
@@ -1740,7 +1665,7 @@
   {
    "pitch": 5,
    "velocityTop": 60,
-   "variant": 2,
+   "variant": 1,
    "kind": 0,
    "offset": 1043155,
    "frames": 19200,

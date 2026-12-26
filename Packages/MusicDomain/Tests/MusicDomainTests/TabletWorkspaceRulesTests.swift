@@ -43,6 +43,15 @@ struct TabletWorkspaceRulesTests {
         #expect(TabletShortcut.Action.grid.degree == nil)
     }
 
+    /// 84: what turns something on and off, writes a chord or opens a screen runs once per press, however long the key is held.
+    @Test func onlyStepsRepeatWhileAKeyIsHeld() {
+        let repeating = TabletShortcuts.all.map(\.action).filter(\.repeatsWhileHeld)
+        #expect(Set(repeating) == [.undo, .redo, .barBack, .barForward, .zoomIn, .zoomOut])
+        for toggle in [TabletShortcut.Action.playStop, .drumTake, .loop, .inspector, .sidebar, .keyboard, .focusSection, .muteSelected, .soloSelected, .degree5, .pasteBars, .deleteClip] {
+            #expect(!toggle.repeatsWhileHeld, "\(toggle) once per press")
+        }
+    }
+
     @Test func degreeKeysStartAtTheBarUnderThePlayhead() throws {
         let verse = Section(name: "Verse", start: 0, length: 8 * barTicks)
         let chorus = Section(name: "Chorus", start: 8 * barTicks, length: 4 * barTicks)

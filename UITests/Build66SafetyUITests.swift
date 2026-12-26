@@ -14,6 +14,7 @@ final class Build66SafetyUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--device-output-startup", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
                                "--screen", "grid"] + extra
+        app.keepLogQuiet()
         app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
@@ -22,7 +23,7 @@ final class Build66SafetyUITests: XCTestCase {
     @MainActor private func any(_ app: XCUIApplication, _ identifier: String) -> XCUIElement { app.descendants(matching: .any)[identifier].firstMatch }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -34,11 +35,11 @@ final class Build66SafetyUITests: XCTestCase {
         app.buttons["commands.open"].tap()
         let field = app.textFields["commands.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText(text + "\n")
+        field.enter(text)
     }
 
     @MainActor private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<12 where !(element.exists && element.isHittable) { app.swipeUp() }
+        for _ in 0..<12 { if element.exists && element.isHittable { break }; app.swipeUp() }
     }
 
     /// A menu item by its identifier, or by its title where the system menu drops identifiers.
@@ -103,13 +104,16 @@ final class Build66SafetyUITests: XCTestCase {
         XCTAssertTrue(alert.waitForExistence(timeout: 20))
         XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "You blocked Ana")).firstMatch.exists)
         XCTAssertTrue(alert.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Settings › Shared songs and rooms")).firstMatch.exists)
-        alert.buttons["OK"].tap()
+        alert.buttons["OK"].firstMatch.tap()
 
         // Settings › Shared songs and rooms: Ana is listed; Unblock empties the list.
         command("settings", in: app)
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
         let row = any(app, "safety.blocked.0")
         reveal(row, in: app)
+        // 84: Settings are a form that holds only the rows on the screen. With this row at the very bottom the one under it would be
+        // missing, and Unblock would be tapped in the strip of the home indicator, where no tap arrives.
+        app.reach(row, in: app.sheetBand())
         XCTAssertTrue(row.exists && row.staticTexts["Ana"].exists, "Ana is on the list")
         XCTAssertTrue(any(app, "safety.report").exists, "a report is one tap away")
         shoot("66-settings-blocked")
@@ -133,7 +137,8 @@ final class Build66SafetyUITests: XCTestCase {
         for reason in ["Offensive or hateful", "Harassment or threats", "Sexual content", "Someone else's work without permission", "Something else"] {
             XCTAssertTrue(app.buttons[reason].exists || app.staticTexts[reason].exists, "\(reason) is a reason")
         }
-        app.buttons["Harassment or threats"].firstMatch.tap()
+        let harassment = app.buttons["Harassment or threats"].firstMatch
+        (harassment.exists ? harassment : app.staticTexts["Harassment or threats"].firstMatch).tap()
         let contact = any(app, "report.contact")
         reveal(contact, in: app)
         XCTAssertTrue(contact.exists, "the published contact")
@@ -154,7 +159,7 @@ final class Build66SafetyUITests: XCTestCase {
     /// The host blocks a guest: the guest leaves the room, and the name is on the list in Settings.
     @MainActor func testTheHostBlocksAGuest() {
         let app = launch(["--room-transport=loopback", "--room-fixture=peer-bot-join"])
-        app.buttons["studio.projects"].firstMatch.tap()
+        app.buttons["Projects"].firstMatch.tap()
         let open = any(app, "room.open")
         XCTAssertTrue(open.waitForExistence(timeout: 15))
         app.reach(open, in: app.sheetBand()); open.tap()
@@ -164,14 +169,14 @@ final class Build66SafetyUITests: XCTestCase {
         let name = app.alerts.firstMatch
         if name.waitForExistence(timeout: 5) {
             name.textFields.firstMatch.typeText("Tester")
-            name.buttons["Continue"].tap()
+            name.buttons["Continue"].firstMatch.tap()
         }
         let host = any(app, "room.host")
         XCTAssertTrue(host.waitForExistence(timeout: 15))
         app.reach(host, in: app.sheetBand()); host.tap()
         let admit = app.alerts.firstMatch
         XCTAssertTrue(admit.waitForExistence(timeout: 10), "Bot wants to join · code")
-        admit.buttons["Let in"].tap()
+        admit.buttons["Let in"].firstMatch.tap()
         let guest = any(app, "room.participant.1")
         XCTAssertTrue(guest.waitForExistence(timeout: 10))
         let menu = any(app, "room.participant.1.menu")
@@ -183,8 +188,8 @@ final class Build66SafetyUITests: XCTestCase {
         XCTAssertTrue(block.exists)
         block.tap()
         XCTAssertTrue(eventually(15) { !guest.exists }, "Bot is out of the room")
-        let done = any(app, "room-panel.done")
-        if done.exists { done.tap() }
+        let close = any(app, "room-panel.close")   // 84: it asked for "room-panel.done", which no screen has, and typed under the sheet
+        XCTAssertTrue(close.waitForExistence(timeout: 5)); close.tap()
         command("settings", in: app)
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
         let row = any(app, "safety.blocked.0")

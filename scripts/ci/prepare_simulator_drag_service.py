@@ -141,14 +141,16 @@ def prepare(arguments):
     if receipt.exists():
         raise NotReady("Refusing to overwrite an existing readiness receipt.")
     started = time.monotonic()
-    overall_deadline = started + 90
+    # 84: on two Intel machines the ninety seconds ran out while the runtime was still being read, and the service was never started.
+    slowness = max(1, int(getattr(arguments, "slowness", 1)))
+    overall_deadline = started + 90 * slowness
     # Reserve the existing <=1.5-second owned-stream cleanup inside the total.
     deadline = overall_deadline - 1.5
     state = dict(schemaVersion=1, diagnosticOnly=True, ready=False, status="starting", startedAtUTC=now(),
                  repository=os.environ.get("GITHUB_REPOSITORY"), sourceSHA=os.environ.get("GITHUB_SHA"),
                  runID=os.environ.get("GITHUB_RUN_ID"), runAttempt=os.environ.get("GITHUB_RUN_ATTEMPT"),
-                 deviceID=arguments.device, deadlineSeconds=90, overallDeadlineSeconds=90,
-                 metadataQueryLimitSeconds=30, serviceDeadlineSeconds=30, phase="runtime-inventory",
+                 deviceID=arguments.device, deadlineSeconds=90 * slowness, overallDeadlineSeconds=90 * slowness,
+                 metadataQueryLimitSeconds=30 * slowness, serviceDeadlineSeconds=30 * slowness, slowness=slowness, phase="runtime-inventory",
                  normalSystemAppLaunchAuthorized=arguments.start_confirmed_system_app,
                  normalDaemonStartAuthorized=bool(getattr(arguments, "start_confirmed_daemon", False)),
                  commands={}, mutations=[], acceptance="No native, physical-device or release acceptance claimed")
@@ -162,7 +164,7 @@ def prepare(arguments):
         result = dict(command=argv, startedAtUTC=now())
         raw = b""
         try:
-            completed = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=min(limit, remaining))
+            completed = subprocess.run(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=min(limit * slowness, remaining))
             raw = completed.stdout
             result["exitCode"] = completed.returncode
         except subprocess.TimeoutExpired as error:
@@ -286,7 +288,7 @@ def prepare(arguments):
         # A live observer is only a launch prerequisite, never readiness proof.
         # Only the actual listener and matching contained PID below can pass.
         service_started = time.monotonic()
-        deadline = min(service_started + 30, overall_deadline - 1.5)
+        deadline = min(service_started + 30 * slowness, overall_deadline - 1.5)
         state.update(phase="service-readiness", serviceStartedAtUTC=now(),
                      effectiveServiceBudgetSeconds=max(0, deadline - service_started))
         if deadline <= service_started:
@@ -351,6 +353,7 @@ def main():
     parser.add_argument("--output-dir", default="GestureDiagnostics/drag-readiness")
     parser.add_argument("--start-confirmed-system-app", action="store_true")
     parser.add_argument("--start-confirmed-daemon", action="store_true")
+    parser.add_argument("--slowness", type=int, default=1, help="every time limit is this many times longer (Intel machines)")
     arguments = parser.parse_args()
     if not re.fullmatch(r"[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}", arguments.device):
         parser.error("the actual selected Simulator UUID is required")

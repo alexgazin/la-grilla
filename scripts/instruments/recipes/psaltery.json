@@ -53,7 +53,14 @@
   "root": "Chordophones/Zithers/Psaltery, Bowed and Plucked/Pluck",
   "include": "\\.wav$",
   "pattern": "Psaltery_(?P<note>[A-G]#?-?\\d)_Main_Pluck_rr(?P<rr>\\d)",
-  "octaveOffset": 1
+  "octaveOffset": 1,
+  "fileTune": {
+   "BowedPsaltery_A#3_Main_Pluck_rr1.wav": -1,
+   "BowedPsaltery_D4_Main_Pluck_rr1.wav": 0,
+   "BowedPsaltery_F#4_Main_Pluck_rr1.wav": 0,
+   "BowedPsaltery_D5_Main_Pluck_rr1.wav": 0,
+   "BowedPsaltery_E5_Main_Pluck_rr1.wav": 0
+  }
  },
  "core": {
   "step": 3,

@@ -38,6 +38,8 @@ public struct MusicCompilationCache:Sendable {
         let feelTempo:Double?
         /// 65: the derived bass's lowest note follows the bass track's instrument (`Compiler.bassFloor`).
         let bassFloor:Int?
+        /// 85: the drums' touch and what it reads beside the notes (`DrumTouch.Reading`); nil without one.
+        let touch:DrumTouch.Reading?
 
         static func bassFloor(_ project:Project)->Int? {
             project.tracks.first{$0.role == .bass}.flatMap(Compiler.bassFloor)
@@ -57,13 +59,14 @@ public struct MusicCompilationCache:Sendable {
             instrument=project.instrumentPitches
             feel=project.feel;feelTempo=Self.feelTempo(project)
             bassFloor=Self.bassFloor(project)
+            touch=DrumTouch.Reading(project)
         }
         func matches(_ project:Project,range:Range<Int>)->Bool {
             guard self.range==range,length==project.length,
                   bassOctave==project.bassOctave,bassGate==project.bassGate,sections.count==project.sections.count,
                   patterns==project.patterns,tracks.count==project.tracks.count,
                   instrument==project.instrumentPitches else{return false}
-            guard feel==project.feel,feelTempo==Self.feelTempo(project),bassFloor==Self.bassFloor(project) else{return false}
+            guard feel==project.feel,feelTempo==Self.feelTempo(project),bassFloor==Self.bassFloor(project),touch==DrumTouch.Reading(project) else{return false}
             // Do not build a temporary [TrackInput] on every fader move. Exact
             // array equality keeps COW's fast path while detecting in-place
             // musical edits even when project UUID/revision did not change.
@@ -107,21 +110,23 @@ public struct MusicCompilationCache:Sendable {
     /// identities seed the feel, so they are part of its signature.
     /// 65: then each realism track's articulation (`PartArticulation`), also on the grid; the
     /// articulation of every track and the tempo are part of the signature.
-    public mutating func performedNotes(_ project:Project,loopStart:Int=0)->[CompiledNote] {
-        let compiled=notes(project)
+    public mutating func performedNotes(_ project:Project,loopStart:Int=0,loopEnd:Int = .max)->[CompiledNote] {
+        // 85: a stroke moved ahead of the loop's first beat plays on it; the one ahead of the beat after the loop is not heard in it.
+        let compiled=DrumTouchPlayer.hold(notes(project),from:loopStart,until:loopEnd)
         let kinds=PartArticulation.kinds(project),articulated=kinds.contains{$0 != nil}
         guard project.playsWithFeel || articulated else{performed=nil;return compiled}
         let identities=project.tracks.map(\.id),tempo=articulated ? project.bpm:0
-        if let performed,performed.compilation==compileCount,performed.loopStart==loopStart,performed.tracks==identities,
+        if let performed,performed.compilation==compileCount,performed.loopStart==loopStart,performed.loopEnd==loopEnd,performed.tracks==identities,
            performed.kinds==kinds,performed.tempo==tempo{return performed.notes}
-        let felt=PlaybackFeel.apply(compiled,project:project,floor:loopStart,end:project.length)
+        let felt=PhraseDynamics.apply(PlaybackFeel.apply(compiled,project:project,floor:loopStart,end:project.length),project:project)
         let result=articulated ? PartArticulation.apply(felt,project:project):felt
-        performed=Performed(compilation:compileCount,loopStart:loopStart,tracks:identities,kinds:kinds,tempo:tempo,notes:result)
+        performed=Performed(compilation:compileCount,loopStart:loopStart,loopEnd:loopEnd,tracks:identities,kinds:kinds,tempo:tempo,notes:result)
         return result
     }
     private struct Performed:Sendable {
         let compilation:Int
         let loopStart:Int
+        let loopEnd:Int
         let tracks:[UUID]
         let kinds:[PartArticulation.Kind?]
         let tempo:Double

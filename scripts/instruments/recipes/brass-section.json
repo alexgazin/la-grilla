@@ -57,7 +57,10 @@
    "pattern": "_sus_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)",
    "octaveOffset": 1,
    "minPitch": 0,
-   "maxPitch": 52
+   "maxPitch": 52,
+   "fileGain": {
+    "^tenortbn_": 12
+   }
   },
   {
    "type": "folder",
@@ -67,7 +70,14 @@
    "pattern": "_sus_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)",
    "octaveOffset": 1,
    "minPitch": 53,
-   "maxPitch": 62
+   "maxPitch": 62,
+   "fileTune": {
+    "MOHorn_sus_F2_v1_1.wav": 2,
+    "MOHorn_sus_F2_v3_1.wav": 1,
+    "MOHorn_sus_A2_v1_1.wav": 6.5,
+    "MOHorn_sus_A2_v3_1.wav": 1,
+    "MOHorn_sus_C3_v4_1.wav": 3
+   }
   },
   {
    "type": "folder",
@@ -77,7 +87,17 @@
    "pattern": "_sus_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
    "octaveOffset": 1,
    "minPitch": 63,
-   "maxPitch": 127
+   "maxPitch": 127,
+   "fileTune": {
+    "Sum_SHTrumpet_sus_D#3_v1_rr1.wav": -1,
+    "Sum_SHTrumpet_sus_G3_v1_rr1.wav": -6.7,
+    "Sum_SHTrumpet_sus_G3_v3_rr1.wav": -3,
+    "Sum_SHTrumpet_sus_A#3_v1_rr1.wav": 0,
+    "Sum_SHTrumpet_sus_D4_v3_rr1.wav": -2,
+    "Sum_SHTrumpet_sus_F4_v1_rr1.wav": 0,
+    "Sum_SHTrumpet_sus_A4_v1_rr1.wav": -0.3,
+    "Sum_SHTrumpet_sus_A4_v3_rr1.wav": -2
+   }
   }
  ],
  "core": {
@@ -86,5 +106,6 @@
   "seconds": 1.5
  },
  "minLoop": 0.35,
- "attack": 0.25
+ "attack": 0.25,
+ "notes": "84: the trombone, which plays up to D♯3, was 16 to 18 dB weaker than the horn that goes on from E3 (7 dB at full force), and a bass line of the section all but vanished. parse.fileGain lifts it by 12 dB, the most the player takes."
 }

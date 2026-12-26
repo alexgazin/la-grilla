@@ -20,13 +20,13 @@
   "sha256": "081964972bb82056a02d2c670a8c1a2db83285ab75d8a767729dd7f926f810d8"
  },
  "totals": {
-  "instruments": 66,
-  "kits": 8,
+  "instruments": 71,
+  "kits": 11,
   "textures": 10,
   "packOnly": 22,
-  "coreBytes": 42082935,
-  "previewBytes": 3379363,
-  "ramBytes": 202408232
+  "coreBytes": 46892480,
+  "previewBytes": 3652987,
+  "ramBytes": 223826946
  },
  "instruments": {
   "accordion": {
@@ -34,8 +34,8 @@
    "zones": "core/accordion.json",
    "bytes": 182077,
    "sha256": "6b9343fa31181f5073288262607c1825724e77fb7e8a8a709bceae7d03c98874",
-   "zonesBytes": 7300,
-   "zonesSha256": "2fdb671401b01a130102235d260e10c92a83969c04c6254d5cd1dbf5227d978b",
+   "zonesBytes": 7639,
+   "zonesSha256": "6dd19230c0aa06552ceb134024df32ad44009e3fa5529c7406cf7ddd0fd1082d",
    "pcmSha256": "5527bf99692628978f8e70c17efdf6a04510907e6ae4881ef82f348e728dc721",
    "ramBytes": 907386,
    "rate": 32000,
@@ -62,7 +62,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "49080de7f299ae8b971ee475c1a7097cfc91aba17e5956d576e786a77d51afd3",
+   "recipeSha256": "813048b1c12dab8f8f64aa686c9c57bfa0f711c4ae09da21389814911022a564",
    "source": {
     "collection": "freepats-accordion",
     "url": "https://github.com/freepats/button-accordion-HN",
@@ -133,8 +133,8 @@
    ],
    "preview": {
     "file": "previews/accordion.m4a",
-    "bytes": 33707,
-    "sha256": "c2dc1351d595fe1b3c73f0c14e647787a59c7f380d44693c19174069543006a1"
+    "bytes": 33739,
+    "sha256": "5cd23da7a8f43776360d12379c81e878eb56d2c7b2a3f42f7ed28f419fb3b4d6"
    }
   },
   "archtop-guitar": {
@@ -142,8 +142,8 @@
    "zones": "core/archtop-guitar.json",
    "bytes": 1072057,
    "sha256": "988a6a52dd90e900f2f29c0f260f2ce61b9e438c1b2f503709a55b155462c99c",
-   "zonesBytes": 28636,
-   "zonesSha256": "9383dbd4a501e20491c42ffa0ab1134f7c4ad39d7ebc2bc10d212b47ce8bfd9f",
+   "zonesBytes": 29344,
+   "zonesSha256": "7664d398e5498e9710918735e53f17b833c207e621255cf1006845e409923556",
    "pcmSha256": "8b6cf88d69d6cc6942b03c76cbc0e18284a204e2fe10bbc2683a4ede21ec8340",
    "ramBytes": 5208830,
    "rate": 32000,
@@ -170,7 +170,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "bd474f045896c15a2d5f24e9c748ac7a3c91e068a889e90f31d3ff701d128c21",
+   "recipeSha256": "77cb5ceed1e4ed75e2049412ff62445a22569dcc1ac420c0491d76d4f4fe7384",
    "source": {
     "collection": "karoryfer-shinyguitar",
     "url": "https://github.com/sfzinstruments/karoryfer.shinyguitar",
@@ -426,8 +426,8 @@
    ],
    "preview": {
     "file": "previews/archtop-guitar.m4a",
-    "bytes": 32417,
-    "sha256": "2b9e7d93bc46f61f5f636295eacd350f074c23aa9dc51ed490c8a1d4be62e299"
+    "bytes": 32489,
+    "sha256": "99b6b6f7bf73b0dea2184753279e353bc1eace2b5592bcac1a06fc62004234ca"
    }
   },
   "balafon": {
@@ -435,8 +435,8 @@
    "zones": "core/balafon.json",
    "bytes": 49306,
    "sha256": "a60059bd58777c18329b1bcaaf505aadd5b1902625ad7579ece4045748e92ac4",
-   "zonesBytes": 3937,
-   "zonesSha256": "cfb6f1248225161edfcf6453ec9ca403469a798c1afb6433812bb7bec5011176",
+   "zonesBytes": 4141,
+   "zonesSha256": "624f6ffc2aba1bd147e59e3fe8ac9e38cbaf2354b9e48d7e316b938ff7adc685",
    "pcmSha256": "4e1d35909f5e0bde08053ef8e8f21c84c17429213bc7de1d0104840917001bf3",
    "ramBytes": 241668,
    "rate": 32000,
@@ -463,7 +463,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "34a0ab1380cd7ad6a2d0d5770af67e973f38f0fcba10e750bbc16c7ef9669a77",
+   "recipeSha256": "c52c5b43c5bf493ef9a6dc1f98986ff5d66e04bc2ff97ccd36c4d6e03c0a3568",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -504,8 +504,8 @@
    ],
    "preview": {
     "file": "previews/balafon.m4a",
-    "bytes": 22805,
-    "sha256": "057f00c7505fb711a8acb18ff8f4a9d7c10fc3c9081beb93784359304684e128"
+    "bytes": 22997,
+    "sha256": "1b3091f81cf564029b525b5fc7febe38a8f37c52d7993bcee35f56f7935f34de"
    }
   },
   "banjo": {
@@ -513,8 +513,8 @@
    "zones": "core/banjo.json",
    "bytes": 139980,
    "sha256": "638b974802b7368aeccdefe671a5af6f8a6cebde829adcfb57e6a47c7e3da969",
-   "zonesBytes": 8116,
-   "zonesSha256": "97b71c2dbf53b607ef8687a29353588293ca942e62c5709933d5ffd46f0bb2a4",
+   "zonesBytes": 8523,
+   "zonesSha256": "435ceddf798f9becd67883c97d640549e2ffdf29db7d7e69049babe3e6c8725a",
    "pcmSha256": "39fb3851a0beff6557f996b0f51c53860de9b3ba00f67513d2add34c52bb68c9",
    "ramBytes": 722640,
    "rate": 32000,
@@ -541,7 +541,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "b7ee00e47e9c8595219c473f276e0e7a4477dc710571dfa978afe6429e94aa14",
+   "recipeSha256": "7ac69cb33e5642635e5b8871af48e4e74f86f43a9fbd3dbe3141a517968bc94b",
    "source": {
     "collection": "ganjo",
     "url": "https://github.com/sfzinstruments/ganjo",
@@ -622,8 +622,8 @@
    ],
    "preview": {
     "file": "previews/banjo.m4a",
-    "bytes": 26188,
-    "sha256": "3fe5ace6d7264b2e780400cac9da56a9063b088a8bf0c75fce0db14523b5d3c7"
+    "bytes": 26481,
+    "sha256": "ca66ba5b424bd6aa53bebfc3d4032813dd7563c222d39ba051a394b086408d17"
    }
   },
   "bass-finger": {
@@ -631,8 +631,8 @@
    "zones": "core/bass-finger.json",
    "bytes": 690792,
    "sha256": "e80dbee8eba4eba435959b668653362d622139128b78a2b6482ed0045708ff5c",
-   "zonesBytes": 19595,
-   "zonesSha256": "3ea413a177847061676301e2d42c2c06a1f2f8998b7275f64e8cecb86e35ebf8",
+   "zonesBytes": 20257,
+   "zonesSha256": "def508d63f895d452fec9286cb744721d426fed6d99ee217e660972f162ae128",
    "pcmSha256": "be39ccda00455eb3c2032ed2af92ae8eeeb57337632d62386bac23e07a719cfa",
    "ramBytes": 3394174,
    "rate": 32000,
@@ -655,11 +655,11 @@
     "offsetDB": 0.0,
     "levelTop": 104,
     "levelZones": [
-     40
+     28
     ],
     "window": 1.0
    },
-   "recipeSha256": "52d500e46392eabba295237d6b6a53c8bea418ee04057d5307363dfabdac7029",
+   "recipeSha256": "ee7954999b36e96597cebf62dac83f295f896a8de6ed32430c7bbd6902b7dc7a",
    "source": {
     "collection": "karoryfer-growlybass",
     "url": "https://github.com/sfzinstruments/karoryfer.growlybass",
@@ -840,8 +840,8 @@
    ],
    "preview": {
     "file": "previews/bass-finger.m4a",
-    "bytes": 33805,
-    "sha256": "665a8298ae832c10fdf5874a0a7faa37b9a11bee975534d52ac78eda9a191aea"
+    "bytes": 33732,
+    "sha256": "a0028ace07b6c854acf0cd6cac8a8164e0331a4cba0dde3eb92e5b0347ae7b1d"
    }
   },
   "bass-flatwound": {
@@ -849,8 +849,8 @@
    "zones": "core/bass-flatwound.json",
    "bytes": 919858,
    "sha256": "21c54aab1114b226ed6a547f64aac48314f12f19438d43e09225836fa851022d",
-   "zonesBytes": 26139,
-   "zonesSha256": "0edd1cc86ac17984a1cd801551add9ceb85558892055ccf40e06a0852f33d8c2",
+   "zonesBytes": 27076,
+   "zonesSha256": "be04d9afa454115cbd484e75292c172d709a3ed8b0081d81134bd30b66e7dfe3",
    "pcmSha256": "be3225b39cb41680b7a11621db6f0eb83192477aad43559927c8dd8ae19d0134",
    "ramBytes": 4646080,
    "rate": 32000,
@@ -877,7 +877,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "57e4fe909133de2ed812898b012da93cc7a15d3d811deaf00be5230f9c3f77fc",
+   "recipeSha256": "3b0ffd3168acb7f908eed33455249435642e991997bf533f1981fc4ae3841ab6",
    "source": {
     "collection": "karoryfer-swagbass",
     "url": "https://github.com/sfzinstruments/karoryfer.swagbass",
@@ -1118,8 +1118,8 @@
    ],
    "preview": {
     "file": "previews/bass-flatwound.m4a",
-    "bytes": 33761,
-    "sha256": "1b18da89cd48029281cd981b39350dfb5ed25a63ec33eb0b6ca8809ea01251a9"
+    "bytes": 33697,
+    "sha256": "3a93b3472a79371fce5d200ece258839a12efb010dc5b58ccd450234eebd2033"
    }
   },
   "bass-vintage": {
@@ -1127,8 +1127,8 @@
    "zones": "core/bass-vintage.json",
    "bytes": 874359,
    "sha256": "c5da1b202e63ce2e3c0e233f5666acc618bc23331b284ae2eb5095e808c4b19b",
-   "zonesBytes": 26254,
-   "zonesSha256": "3f0be6f7bf532740fba1281e1070e7659774e4c8b3fb3e7859b6f52856622b13",
+   "zonesBytes": 27011,
+   "zonesSha256": "8a1fb77a4130485fad8f46acb736cc03f36c750eeb8cb1132004690f76c61271",
    "pcmSha256": "f4c5931269b24eaf9bf3b9835ce66aff60ce3315d6c4f164544d98df423fe02e",
    "ramBytes": 4596480,
    "rate": 32000,
@@ -1155,7 +1155,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "43c0b53371e59d57000fab52767fac33e0f49dbdfc68048b746ec2d21dbba959",
+   "recipeSha256": "c9837215ac4f9c34d45305ede8dbfc90f3c78efa578cdf0641e93bbb4af42689",
    "source": {
     "collection": "karoryfer-fashionbass",
     "url": "https://github.com/sfzinstruments/karoryfer.fashionbass",
@@ -1396,8 +1396,8 @@
    ],
    "preview": {
     "file": "previews/bass-vintage.m4a",
-    "bytes": 33700,
-    "sha256": "e51bf01e9ac818457b3667df249fabd183ae1fcbed266319ba72eda631d22750"
+    "bytes": 33778,
+    "sha256": "134fcf1c5471487d3da8fcbdf54843b24fbfc21d6ee3d823f0efb38739087386"
    }
   },
   "bassoon": {
@@ -1433,7 +1433,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "d80f1176dafd42033b8b1175adf38cef06b08f0fe7c9d13041b0d01bcecfd5e2",
+   "recipeSha256": "e991d88624b8d89bc2a8c47fa4ddba7aa60b033fd214ef6b7ebb99bdfe4da446",
    "source": {
     "collection": "vsco2ce",
     "url": "https://github.com/sgossner/VSCO-2-CE",
@@ -1518,8 +1518,8 @@
    "zones": "core/brass-section.json",
    "bytes": 513359,
    "sha256": "fd6df0cae42cfea80d38650ab0c47bdf85d2110549ea1009d85e931a60e29820",
-   "zonesBytes": 18604,
-   "zonesSha256": "9d64431b6ace3e7cd4c6db650467538e7c00d8c26b85bed95c44fd9cd47f6b70",
+   "zonesBytes": 18975,
+   "zonesSha256": "4561de8da7bffd8a742e48315662168c05a14e966dc45fe4de655f8e9e0c7504",
    "pcmSha256": "7b6697932daf9009783a530b66c8783db94850f38b090532d44150a3c80f347a",
    "ramBytes": 2456724,
    "rate": 32000,
@@ -1546,7 +1546,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "df6ce620454455145eb15093eb31b1b38b3d6b73ac7fb10ecaf316870733da6e",
+   "recipeSha256": "2c24d6cdba76fd9e69dcbc94f6cf2f4097600a9a7fdf3a5323d87087aeb7afc8",
    "source": {
     "collection": "vsco2ce",
     "url": "https://github.com/sgossner/VSCO-2-CE",
@@ -1712,8 +1712,8 @@
    ],
    "preview": {
     "file": "previews/brass-section.m4a",
-    "bytes": 33646,
-    "sha256": "579ed9b72490fa6f315e402bc92bd1047d67ffd91cbf7284c1e0ba45f3f82738"
+    "bytes": 33632,
+    "sha256": "1048a6f2fbda629eb2d428be0c89c9be3985166cf49b80aea45d01ac2fc42560"
    }
   },
   "cello-solo": {
@@ -1721,8 +1721,8 @@
    "zones": "core/cello-solo.json",
    "bytes": 428904,
    "sha256": "630f7b2f6f9fc74e4b170b00cde18e998803c68e242560916f77918aa5b10432",
-   "zonesBytes": 16043,
-   "zonesSha256": "4e2af62494a20de4682e1fd2989cbc2648a320f9e50cf7d71f858ab22b5f91ba",
+   "zonesBytes": 16310,
+   "zonesSha256": "70d80e0a68edc4c76a947592ad6dc1c463eda29fa9888af244d8716f1518460d",
    "pcmSha256": "c9429eacc483cede2520e2e625ff2ce95f320d72fbb4c50aa0f0a00ed31e445f",
    "ramBytes": 2131238,
    "rate": 32000,
@@ -1745,11 +1745,11 @@
     "offsetDB": 0.0,
     "levelTop": 127,
     "levelZones": [
-     57
+     69
     ],
     "window": 1.0
    },
-   "recipeSha256": "b41e0261893a173740a02af16e8442c06eac2ff6043879e8ee31a5ccf42ab742",
+   "recipeSha256": "eb41435ee910bcdaae0f7840a844b011e8841379ae30dc7a28c90103fe9dee2f",
    "source": {
     "collection": "karoryfer-bigcat-cello",
     "url": "https://github.com/sfzinstruments/karoryfer-bigcat.cello",
@@ -1895,8 +1895,8 @@
    ],
    "preview": {
     "file": "previews/cello-solo.m4a",
-    "bytes": 33659,
-    "sha256": "3786231c6d2ff54264f602dddaf4323209e1b932dfb239131c916d9dc766b303"
+    "bytes": 33709,
+    "sha256": "698540f63acf83c9c1fc96f7118605427db5eacd52b10fc1390253ca698be28e"
    }
   },
   "cellos": {
@@ -1904,8 +1904,8 @@
    "zones": "core/cellos.json",
    "bytes": 442950,
    "sha256": "908c810208134c9a3ea4df868ba88b3213e2b5d7468ac964fd62c42c3826c583",
-   "zonesBytes": 16221,
-   "zonesSha256": "fc38f71cce34b7adeccb570c72763a9c4cd78c49f7495fbbc4d804112bd5643a",
+   "zonesBytes": 16552,
+   "zonesSha256": "a3e39d81633fbf71ead17d0df0d01cdcf1366c80cc8bbbc98b2fdc2a872c3f31",
    "pcmSha256": "bd95bc5a550b84ad311cdd6251c31395577db545b2df7570d4665795520fcab4",
    "ramBytes": 2154396,
    "rate": 32000,
@@ -1932,7 +1932,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "36cac3bfc65589d88daff0c32b4267c2a33c4060bd893c2e8b3f37960b30c31d",
+   "recipeSha256": "63108e7473d3440a74c26c76c9ca5d2bdb69ddb7520a55d278c26baf39d2047c",
    "source": {
     "collection": "vsco2ce",
     "url": "https://github.com/sgossner/VSCO-2-CE",
@@ -2078,8 +2078,8 @@
    ],
    "preview": {
     "file": "previews/cellos.m4a",
-    "bytes": 33747,
-    "sha256": "d1a82a9158595dfb32ea219db6a2fd35e560814915b1c99c1bc86b32129ecd14"
+    "bytes": 33669,
+    "sha256": "1523905d685accf809fa1dd4938c8f6e39d81854b0f8ec5f1a5c0c9f981ff67f"
    }
   },
   "clarinet": {
@@ -2087,17 +2087,17 @@
    "zones": "core/clarinet.json",
    "bytes": 322549,
    "sha256": "9f66b165209fdc0c48a0159a6d400cf2f26408661aa225f774fcb42b66859513",
-   "zonesBytes": 14133,
-   "zonesSha256": "1ff735bc753c4b162782487e2ac9ca35cee804850bb139c37ea2f030eb079a31",
+   "zonesBytes": 13877,
+   "zonesSha256": "36053cf4ba6bef3a55b39d705190bb464b7a7902872867182509f63eebf4243f",
    "pcmSha256": "47a695ca4be9265c1993ecda4870037dc3251cb1cb82f068c6d4d48a54b79412",
-   "ramBytes": 1690218,
+   "ramBytes": 1616286,
    "rate": 32000,
    "channels": 1,
    "codec": "aac-lc 128k mono",
    "encoder": "ffmpeg version 6.1.1-3ubuntu5",
    "kind": "melodic",
    "tier": "looped",
-   "zoneCount": 22,
+   "zoneCount": 21,
    "layers": 2,
    "variants": 1,
    "level": {
@@ -2115,7 +2115,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "21abe14832e2212262a0b4951f1ad8d4b89b8b41f41c18c87a18f35e00e90326",
+   "recipeSha256": "ced88147271117a8fed4ce42a293dee2593f119e3223015ba1c95f56f3bd3962",
    "source": {
     "collection": "vsco2ce",
     "url": "https://github.com/sgossner/VSCO-2-CE",
@@ -2174,11 +2174,6 @@
      "collection": "vsco2ce",
      "path": "Woodwinds/Clarinet/susLong/DCClar_susLong_D3_v3_rr1_sum.wav",
      "sha256": "bec366e903704a8d267202b16c3f170c513aef18fc6727f5bc4ec424c27efeb3"
-    },
-    {
-     "collection": "vsco2ce",
-     "path": "Woodwinds/Clarinet/susLong/DCClar_susLong_D4_v1_rr1_sum.wav",
-     "sha256": "61ff877d4b500c2e1b6b51f693cd1ea8df05c7473c2ea458a207b1450495e430"
     },
     {
      "collection": "vsco2ce",
@@ -2241,8 +2236,8 @@
    ],
    "preview": {
     "file": "previews/clarinet.m4a",
-    "bytes": 33708,
-    "sha256": "2eb23a9b74df70dfec5e19a6b2ed05bf97036db57f59868584e35cab0e0376bd"
+    "bytes": 33729,
+    "sha256": "de09400d8e15311912adc56e3f1abd5cb47cd63e8c69c1db9b534ceda6ef73dd"
    }
   },
   "concert-flute": {
@@ -2250,8 +2245,8 @@
    "zones": "core/concert-flute.json",
    "bytes": 164219,
    "sha256": "eadc2d15dcf55240b1a4f9b50dbe18e2d3380dee7f51512133d376c5818e2fbf",
-   "zonesBytes": 6811,
-   "zonesSha256": "dd168704a38ed0b0c4810fbe0a1591b2f41eb468f83ada3f0f5319359be5770e",
+   "zonesBytes": 6964,
+   "zonesSha256": "a5f40c642089a434664f08d87a6ca778e0974f5c69e992d87c1b2b6578608575",
    "pcmSha256": "4e2525742dbad6628f813ef2787a28d213d18236952905068782fa8150263e75",
    "ramBytes": 828922,
    "rate": 32000,
@@ -2278,7 +2273,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "92f7a8d6d0fd2a44bc85803c62b1beabe7e98c1ee9b9e60f0618d0e130721c95",
+   "recipeSha256": "758b39165f4c2e1ae1a5801ee5358b6b9e9cd7128827faaa40de2ca5970a8a06",
    "source": {
     "collection": "vsco2ce",
     "url": "https://github.com/sgossner/VSCO-2-CE",
@@ -2344,8 +2339,8 @@
    ],
    "preview": {
     "file": "previews/concert-flute.m4a",
-    "bytes": 33641,
-    "sha256": "60015c9fa738e72c7bb5757ba2105a1fa5365faa9d22e76d092b690598404307"
+    "bytes": 33626,
+    "sha256": "b158f3f17d2dcd9922eff2d6422bb218f66257c67b68835a2d32cf2140d2ddb8"
    }
   },
   "concert-harp": {
@@ -2353,8 +2348,8 @@
    "zones": "core/concert-harp.json",
    "bytes": 937587,
    "sha256": "23c6723bca23dd2502940a047725d1674605f2a36724e67b7e4d9750f36a3e08",
-   "zonesBytes": 28212,
-   "zonesSha256": "70c1faea5c93026dde38314763afc80dea79dc7cb9d3cab27960e45a4e5737eb",
+   "zonesBytes": 29207,
+   "zonesSha256": "3a8b07ba12377cf90c4fcb506be5bea371ddcbaa5a8d8173a1062b26bb1241a1",
    "pcmSha256": "e365b5e02afb84ac1f79c5b51142c220c69d252a61707d830963ec6f38d71b27",
    "ramBytes": 5076290,
    "rate": 32000,
@@ -2381,7 +2376,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "2fd951494b1006a977082a546a059e2280058adfaa858dec2c6a761688a05239",
+   "recipeSha256": "3d0cafa393aef8227e7787e1f6519d2bfd1b51ac6d3ca30c28a48db823792581",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -2607,8 +2602,8 @@
    ],
    "preview": {
     "file": "previews/concert-harp.m4a",
-    "bytes": 33782,
-    "sha256": "5a2ab21844b3b63477c2b7ede840ea563416ec7dbfd920ef9d6b253264aa8254"
+    "bytes": 33705,
+    "sha256": "efd3b18b0c08cbf14310c648c2f76e048806b202937170155435d3651afc472a"
    }
   },
   "concert-marimba": {
@@ -2616,10 +2611,10 @@
    "zones": "core/concert-marimba.json",
    "bytes": 357486,
    "sha256": "7e9fa11dcaaaee085ae709d3bdc68b6f88ba28fe1fbb2dbb35d68fd87b7ba61f",
-   "zonesBytes": 17072,
-   "zonesSha256": "e0c418c8cf75e27c2e8215fe68094127f3316ff6051d77aeb6f2c52e3faa1375",
+   "zonesBytes": 17425,
+   "zonesSha256": "98e116a745b95df2cdae5f4693f9c8cf49f755fce48d89dcc0188ff79898aa60",
    "pcmSha256": "b934c4c0f1c323db2280ce72483eb7741f7092a761b836289d1cf3a0cd34c476",
-   "ramBytes": 1959362,
+   "ramBytes": 2140418,
    "rate": 32000,
    "channels": 1,
    "codec": "aac-lc 128k mono",
@@ -2644,7 +2639,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "c6f5ddd47e76c56e4beb054ba47e0eb2b9c353a63e4a3b720d21aba722914fff",
+   "recipeSha256": "0ddc384b0521be2f1a5947f6c1632adc3e6be96129c4f3609768dc8994f0b7e5",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -2666,11 +2661,6 @@
     },
     {
      "collection": "vcsl",
-     "path": "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_B2_soft_01.wav",
-     "sha256": "10e4a47853920c93423fd72f224e46bf1bce60319d5e7ae501d1b8431ec7d78a"
-    },
-    {
-     "collection": "vcsl",
      "path": "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_B4_loud_01.wav",
      "sha256": "d04aed26222822d14435fa61b88cdcce95606a5e94bb5e7167d266875343a39c"
     },
@@ -2688,11 +2678,6 @@
      "collection": "vcsl",
      "path": "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_C2_med_01.wav",
      "sha256": "fd9c329513ed9d54c36174bbe45add471a80ffad411c686428bbf0bbc0121438"
-    },
-    {
-     "collection": "vcsl",
-     "path": "Idiophones/Struck Idiophones/Marimba/Marimba_hit_Outrigger_C2_soft_01.wav",
-     "sha256": "5fd3c75ab7eafebc24a693793e2c4404922dfad37d8dd9bf80e8ca483500ed80"
     },
     {
      "collection": "vcsl",
@@ -2775,8 +2760,8 @@
    ],
    "preview": {
     "file": "previews/concert-marimba.m4a",
-    "bytes": 28864,
-    "sha256": "a32466661f1d9a784c6b2fa5c00f75b820b311441a6b630d87e03a7f4e335d95"
+    "bytes": 28983,
+    "sha256": "d7dc9ee8bed895bfd5c1ae22b3aa9d2565824cf42c98162af8058835fc95ed60"
    }
   },
   "contrabass": {
@@ -2784,8 +2769,8 @@
    "zones": "core/contrabass.json",
    "bytes": 361518,
    "sha256": "af5f75f9c2630e1467065fa6959d65514edd96c8f8b5228150e3dd91b2d5d0a8",
-   "zonesBytes": 14129,
-   "zonesSha256": "f3fd88dd87742563f69a4da78f2e4970bf4eaf365fee82fa1bcf1605d0caf90c",
+   "zonesBytes": 14300,
+   "zonesSha256": "cbb4ced7134eb1ab40cd339a6dc7c716f493b1b7c781f6dc04e1d23265f6d00f",
    "pcmSha256": "f388e0f7cefb8927458dcbcf0fe93252fc3210dc6a1b69e4c61ed699c99faf15",
    "ramBytes": 1804384,
    "rate": 32000,
@@ -2812,7 +2797,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "d6ad575504c3dbcc086e1dfc10f2a91009c25240e36bf6f68ab55e3bf510426d",
+   "recipeSha256": "a7855d2ecd3a92ba64e1a994289a587bcedb55d1b898957328f22688a7720046",
    "source": {
     "collection": "vsco2ce",
     "url": "https://github.com/sgossner/VSCO-2-CE",
@@ -2938,8 +2923,8 @@
    ],
    "preview": {
     "file": "previews/contrabass.m4a",
-    "bytes": 33700,
-    "sha256": "b0e648d9f9dd5bd0f026f47e7bbdadb1a1f19239dde3bfd03e0d5ee814c84b90"
+    "bytes": 33680,
+    "sha256": "4e0abaa3eac23267b573583a4da04b709488aec6862fbe65448d87009b3d081d"
    }
   },
   "dan-tranh": {
@@ -2947,8 +2932,8 @@
    "zones": "core/dan-tranh.json",
    "bytes": 474009,
    "sha256": "e040b608f04b8161be5e38d26308a07548709c051394e4f7137be7487becc12a",
-   "zonesBytes": 15879,
-   "zonesSha256": "721ce96162a5ff2a87f2fced8b6fa98ed422c602daf5126c705bcf45be5cd9f9",
+   "zonesBytes": 16482,
+   "zonesSha256": "c0733ae837b3c8fc5ac28b288429907d7f6deae96bb0f63f0a37f5a7e2f9cd19",
    "pcmSha256": "42507587310daf727b825c0719085a28cb5e8a7436af79ccf66c1bf867f74ab5",
    "ramBytes": 2348800,
    "rate": 32000,
@@ -2975,7 +2960,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "e715457cdf698ea28bf8d016d582c8afb90aa3103cd6c890efcefda54305ccee",
+   "recipeSha256": "334c88374b097ebaa6b532cdcf12aafd1861cb9049cd4310e716777e5d5b556f",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -3116,8 +3101,8 @@
    ],
    "preview": {
     "file": "previews/dan-tranh.m4a",
-    "bytes": 30019,
-    "sha256": "ba3533264bfa7a30967e2ac354c7198b58ef9eb02de0532945aabdcd428630b8"
+    "bytes": 30200,
+    "sha256": "f4aff12cc192268293e8466b0ec9bc2ed863094ea09fb3b8c3880df9fb0dfc0c"
    }
   },
   "didgeridoo": {
@@ -3125,8 +3110,8 @@
    "zones": "core/didgeridoo.json",
    "bytes": 83632,
    "sha256": "050f605a1c63fe615b60920bf0bab122815eb7a5e211288639df6b32ecc00e02",
-   "zonesBytes": 2689,
-   "zonesSha256": "0fd4357c2025f06377f8aa206a08a7c22bb432215cd77a2b7227c08bd51e2305",
+   "zonesBytes": 2820,
+   "zonesSha256": "cbb13e1ce26ccdfaf22dde6d041139b9462ce77bed0e5ef6b0cc00ab9ce7524d",
    "pcmSha256": "fab56ca84e66e2a0909214145d1e0950f4fef3f12b964f90bdf6a5d26f0645b3",
    "ramBytes": 404892,
    "rate": 32000,
@@ -3137,7 +3122,7 @@
    "tier": "looped",
    "zoneCount": 3,
    "layers": 1,
-   "variants": 1,
+   "variants": 3,
    "level": {
     "reference": "piano-v2",
     "referencePitch": 61,
@@ -3149,11 +3134,11 @@
     "offsetDB": 0.0,
     "levelTop": 127,
     "levelZones": [
-     38
+     37
     ],
     "window": 1.0
    },
-   "recipeSha256": "ee8f3b3eee2e737f1ce38aef64e54c21b35fb8e3f2f4534658823438bbf8dbff",
+   "recipeSha256": "1f24d64f3c9295894245bb5b7314d361bb5a04e13930fe3800450c7a174ac93e",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -3184,8 +3169,8 @@
    ],
    "preview": {
     "file": "previews/didgeridoo.m4a",
-    "bytes": 33729,
-    "sha256": "1d0ab0313b0f6938c44c3fa34f1264c466c31c7b23d74835e0c0a3acffd74886"
+    "bytes": 33618,
+    "sha256": "e000aa268dfc840aa674e8359eada569f966a18baebd5be747c7585ca9fe473c"
    }
   },
   "electric-clean": {
@@ -3193,8 +3178,8 @@
    "zones": "core/electric-clean.json",
    "bytes": 1040452,
    "sha256": "975f5b127fd88b2692fd40553783f7b62cd0b8a1a1ccc81f69d790cc86e7f820",
-   "zonesBytes": 27931,
-   "zonesSha256": "0d9708d705b53c666636ca7ca6b6832b7a76a4dd5c60ebf9b8abbbf69ca49d1a",
+   "zonesBytes": 28687,
+   "zonesSha256": "975144c5810285c1401bd744a9a001a7e1fcff11a26e6787475c8ef392dc3897",
    "pcmSha256": "a0392bd7cd44329c832098f30955e614ff125a978042b98f58f647eb6cf88a46",
    "ramBytes": 5177918,
    "rate": 32000,
@@ -3217,11 +3202,11 @@
     "offsetDB": 0.0,
     "levelTop": 104,
     "levelZones": [
-     59
+     60
     ],
     "window": 1.0
    },
-   "recipeSha256": "c61c1ce50b347b54bf6ae2626298b2c13365af8ac3a41935ad68b7b0e979b12a",
+   "recipeSha256": "a70d1d1a6c54d28dad1b7720166875daa7f911960e409792d56b092c2f20bd41",
    "source": {
     "collection": "karoryfer-emilyguitar",
     "url": "https://github.com/sfzinstruments/karoryfer.emilyguitar",
@@ -3477,8 +3462,224 @@
    ],
    "preview": {
     "file": "previews/electric-clean.m4a",
-    "bytes": 30597,
-    "sha256": "19426813d3b676aabb198c26ea22f457ef7be4a30073468f6928e03b6af42494"
+    "bytes": 31391,
+    "sha256": "808574ff39fd84d05a8731064fabde320a349b279efcdcfc1e6469cc89cc801c"
+   }
+  },
+  "electric-crunch-open": {
+   "file": "core/electric-crunch-open.m4a",
+   "zones": "core/electric-crunch-open.json",
+   "bytes": 698864,
+   "sha256": "a2d5fdfab9f142dab6ae3cb6c52fc31a8206a8ae90f57d64440e6b0b9fdbc83e",
+   "zonesBytes": 7168,
+   "zonesSha256": "3d7118c95f9001c2123d8bc8b51f163754ebe0ddd78c7b51f7ee92a6c287feea",
+   "pcmSha256": "3f56544a5b362fa9b9cb2ecf1afb231881a18ffcedd795af9f66b6af4037eb63",
+   "ramBytes": 3392000,
+   "rate": 32000,
+   "channels": 1,
+   "codec": "aac-lc 128k mono",
+   "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+   "kind": "melodic",
+   "tier": "standard",
+   "zoneCount": 11,
+   "layers": 1,
+   "variants": 1,
+   "level": {
+    "reference": "piano-v2",
+    "referencePitch": 61,
+    "referenceTop": 104,
+    "referenceLUFS": -33.0,
+    "measuredLUFS": -33.0,
+    "gainDB": -24.1,
+    "makeupDB": 0.0,
+    "offsetDB": 0.0,
+    "levelTop": 127,
+    "levelZones": [
+     35
+    ],
+    "window": 1.0
+   },
+   "recipeSha256": "71e8f1f6911c94a9580909eb7b5caed0ef1065f51e5b006fedef6b3d85a04cee",
+   "source": {
+    "collection": "carbonthief-amped",
+    "url": "https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Seven_String_Guitar/description.html",
+    "commit": "v1-power-chords",
+    "licence": "CC-BY-4.0",
+    "credit": "Power chords: Seven String Guitar by Carbonthief (CC0), through a cabinet measured from the EG-IPT Dataset (Electric Guitar Instrumental Playing Techniques) by Marco Fiorini, Nicolas Brochec, Joakim Borg and Riccardo Pasini — https://zenodo.org/records/15205644 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Amplified and edited.",
+    "creditRequired": false
+   },
+   "sourceFiles": [
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_crunch_23.flac",
+     "sha256": "62ccdaab10b128bcbf712ec8b89a23e46fefb6b050e6fcef90d4a5c863ad5b10"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_crunch_25.flac",
+     "sha256": "23b2b488cb5ffb989df75927999f9778ce1302ec4f4d33760212c0af5079a9b5"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_crunch_27.flac",
+     "sha256": "0b52001bc47cf28fa4aa53361ccb1232fb04b10191076663f722a8430cc82318"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_crunch_29.flac",
+     "sha256": "08b0d462d8e247f97167154c554352e0ee8d139d79d707d431e061b7535c69a4"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_crunch_31.flac",
+     "sha256": "69646ca7397432b41693db2f8eb4117d1e6927cb12b61defb9ac72a6411f6437"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_crunch_33.flac",
+     "sha256": "80499e0547cfc8c90319a31ae907210849c7ba361d6ed28cdbd5a76a3f46c713"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_crunch_35.flac",
+     "sha256": "699fa5c99a16639cfbaaebe515472666b241fa4815bb4cf5657619e4ff005014"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_crunch_37.flac",
+     "sha256": "0b566d66f418ddcb6ee221f42e73f1fbe3d10b155e305e5f5a8415558badf4f3"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_crunch_39.flac",
+     "sha256": "a579db04b6bce77732af8163af74354b80fa3d7c2c91e43d583a6512de8dfb52"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_crunch_41.flac",
+     "sha256": "a748f3645900e12998d2dae8f7b0c859d5cba9ff739567bbf2f23343c8ea15ac"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_crunch_43.flac",
+     "sha256": "167f78134e43c9a906072a681b56584557f5a7ce9432e30283bf640d2dbd35e7"
+    }
+   ],
+   "collections": [
+    "carbonthief-amped"
+   ],
+   "preview": {
+    "file": "previews/electric-crunch-open.m4a",
+    "bytes": 33565,
+    "sha256": "d10e8356d337c1181704b4d3b3895b07441f3ac5d968016cbd7b069839f8bec4"
+   }
+  },
+  "electric-crunch-palm": {
+   "file": "core/electric-crunch-palm.m4a",
+   "zones": "core/electric-crunch-palm.json",
+   "bytes": 182788,
+   "sha256": "53622d57e40a24280ce52d478b5461d960cddad2155957ec168d523038513918",
+   "zonesBytes": 7117,
+   "zonesSha256": "25d14a65d23abbf5eb8c809c676b1c89201bc992fd2290efc4a8e83e90def8e9",
+   "pcmSha256": "12d51db9694c64fcd9e6da0a730e2dd862a9ce3870cd90a6d64c454c0009e434",
+   "ramBytes": 938074,
+   "rate": 32000,
+   "channels": 1,
+   "codec": "aac-lc 128k mono",
+   "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+   "kind": "melodic",
+   "tier": "standard",
+   "zoneCount": 11,
+   "layers": 1,
+   "variants": 1,
+   "level": {
+    "reference": "piano-v2",
+    "referencePitch": 61,
+    "referenceTop": 104,
+    "referenceLUFS": -33.0,
+    "measuredLUFS": -33.0,
+    "gainDB": -24.76,
+    "makeupDB": 0.0,
+    "offsetDB": 0.0,
+    "levelTop": 127,
+    "levelZones": [
+     35
+    ],
+    "window": 1.0
+   },
+   "recipeSha256": "5c6939626ce0da211eb9a204404ee9222e995f11da118bf869e83ad1ab0f1154",
+   "source": {
+    "collection": "carbonthief-amped",
+    "url": "https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Seven_String_Guitar/description.html",
+    "commit": "v1-power-chords",
+    "licence": "CC-BY-4.0",
+    "credit": "Power chords: Seven String Guitar by Carbonthief (CC0), through a cabinet measured from the EG-IPT Dataset (Electric Guitar Instrumental Playing Techniques) by Marco Fiorini, Nicolas Brochec, Joakim Borg and Riccardo Pasini — https://zenodo.org/records/15205644 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Amplified and edited.",
+    "creditRequired": false
+   },
+   "sourceFiles": [
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_crunch_23.flac",
+     "sha256": "0dff0b2003c086173a43e5f0ee3c20185d861493988dfc174efa9cf9ce60fd1a"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_crunch_25.flac",
+     "sha256": "e6130ded301d8381d2abc9d8df49283d7c0e591b923287d1975484417ab79f7d"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_crunch_27.flac",
+     "sha256": "8c80a540f07cceb5d979964875efffeef64ac6ddb450eaf24815a012885a34ac"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_crunch_29.flac",
+     "sha256": "c009db136bccecd77d582d8bbbe2c730bf42ba059516c712b395c1c1ca613c83"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_crunch_31.flac",
+     "sha256": "ea9c7a5df8ee452fba3ce70240d216baa3a3fe8f6a31f7d1052e68a66c8c073a"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_crunch_33.flac",
+     "sha256": "175b9024ea7947ea4eff9715dee577a1dc1c7d405556986757fc3ba0124d99fd"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_crunch_35.flac",
+     "sha256": "59291a97f20e69ff2963eb444f1e9c9e1cf14875c4e272d1a5e0e9856871f356"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_crunch_37.flac",
+     "sha256": "539651c66d4c2035840a4677100cd1a070518753a7910d0332afb86265959478"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_crunch_39.flac",
+     "sha256": "fd7c784879d422300954e554afe43ab28d65227f24bc6497eba1c300ab5ac7f7"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_crunch_41.flac",
+     "sha256": "f5638722e10f6bb00cfb6184d2315e4b57164299866d2d5df2d61eca8f4ba82a"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_crunch_43.flac",
+     "sha256": "d39d313f17e15447a0a09f181855abde9921debaccd150103876778633e9b0ab"
+    }
+   ],
+   "collections": [
+    "carbonthief-amped"
+   ],
+   "preview": {
+    "file": "previews/electric-crunch-palm.m4a",
+    "bytes": 28293,
+    "sha256": "5e0fbe1625d8ad06828af5bc074f4db5a683cd003d19aa01115ed846987518c3"
    }
   },
   "electric-muted": {
@@ -3486,8 +3687,8 @@
    "zones": "core/electric-muted.json",
    "bytes": 138039,
    "sha256": "c611d1dc72ef8ffa81bffcb56cea866f093382e09deb31fea347cc7a9925a685",
-   "zonesBytes": 10863,
-   "zonesSha256": "6ff777744d1dfc196944953377a81cc3e1b2bce25b119ae161f258bbc1d9c874",
+   "zonesBytes": 11374,
+   "zonesSha256": "78d13c6d0ff00ecaf6e2726639a1868d0e361ffcd0c01e8d90957bacbb027546",
    "pcmSha256": "a8608dfc8183887787e1c2515f3cfe38db6b7bc247cb1a7bc5dea2ce99881b81",
    "ramBytes": 633948,
    "rate": 32000,
@@ -3514,7 +3715,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "edfd59549fc8eb1fecb5a2e5f3dd2a9285a6021b7876045381ec5c88c3337a70",
+   "recipeSha256": "7fb4fa10ed6073dc834d701bfcaaf89f638ebcac324f4c729ca8287dc8b5658c",
    "source": {
     "collection": "karoryfer-black-and-green",
     "url": "https://github.com/sfzinstruments/karoryfer.black-and-green-guitars",
@@ -3615,27 +3816,27 @@
    ],
    "preview": {
     "file": "previews/electric-muted.m4a",
-    "bytes": 18815,
-    "sha256": "dcfdc210f1355b13cb9e43e9be4a82eaff50e3e354cb5a54c3e4f30b1d247925"
+    "bytes": 18955,
+    "sha256": "78e8788940362fca7625baef5de5363ebf78f6cb7e5de49b08d1a2c74414bd58"
    }
   },
   "electric-overdrive": {
    "file": "core/electric-overdrive.m4a",
    "zones": "core/electric-overdrive.json",
-   "bytes": 1399576,
-   "sha256": "6b2927d62b1a4b8dd99f528a3e299644800c96e8d8bc4aaae771de4aedcd5654",
-   "zonesBytes": 20389,
-   "zonesSha256": "94da00a0fb643336374a6738d981b5d1ce6ae91a941384eb53fb160d2e0cf039",
-   "pcmSha256": "dafbd158a64b4e80e2714339945e0eea6c4a0941490b83435324f776d3e45761",
-   "ramBytes": 7027200,
+   "bytes": 988472,
+   "sha256": "973ed8a882f839831a81d17282553af4c0fc6569748939d9655f2ea254c7c686",
+   "zonesBytes": 14313,
+   "zonesSha256": "c578b6a7a729045213014d2ffa35b7cd88dafd616f824da1f39722ed36d4bb5e",
+   "pcmSha256": "fe16705756057ef70919211598f818ce4bbcc24ea91efd96ae2e2e71df6c3a23",
+   "ramBytes": 5220800,
    "rate": 32000,
    "channels": 1,
    "codec": "aac-lc 128k mono",
    "encoder": "ffmpeg version 6.1.1-3ubuntu5",
    "kind": "melodic",
    "tier": "standard",
-   "zoneCount": 34,
-   "layers": 2,
+   "zoneCount": 24,
+   "layers": 1,
    "variants": 1,
    "level": {
     "reference": "piano-v2",
@@ -3643,168 +3844,469 @@
     "referenceTop": 104,
     "referenceLUFS": -33.0,
     "measuredLUFS": -33.0,
-    "gainDB": -23.37,
+    "gainDB": -17.33,
     "makeupDB": 0.0,
     "offsetDB": 0.0,
     "levelTop": 127,
     "levelZones": [
-     59
+     57
     ],
     "window": 1.0
    },
-   "recipeSha256": "5999b4224fe7ffe6263ed7af47d22e568930db445b105b0d410fcf5e674daf36",
+   "recipeSha256": "e4fd14ac7a5ce8e85abdfa1605827e4de16da25ff2e433e86fdcaf156c3d0c3b",
    "source": {
-    "collection": "freepats-guitar-dist",
-    "url": "https://github.com/freepats/electric-guitar-FSBS-dist1",
-    "commit": "bbae17f0ad16f5edd7ec22178d181f3e3f6696fa",
-    "licence": "CC0-1.0",
-    "credit": "FreePats FSBS Electric Guitar Distorted #1, CC0 1.0",
+    "collection": "eg-ipt-lead",
+    "url": "https://zenodo.org/records/15205644",
+    "commit": "v1-eg-ipt-lead",
+    "licence": "CC-BY-4.0",
+    "credit": "Overdriven guitar: EG-IPT Dataset (Electric Guitar Instrumental Playing Techniques) by Marco Fiorini, Nicolas Brochec, Joakim Borg and Riccardo Pasini — https://zenodo.org/records/15205644 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). The direct signal was tuned and played through our amplifier and a cabinet measured from the same recordings.",
     "creditRequired": false
    },
    "sourceFiles": [
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/A#5_s6_01.flac",
-     "sha256": "ad3ad10c1a9f7924f74dd16d3b45dfaf345712d70c36043c59cbe0cefe8e0575"
+     "collection": "eg-ipt-lead",
+     "path": "lead_40_rr1.flac",
+     "sha256": "50f2494fa50e63c417641f888de33cf6ea1142fa537617da39d03d953717ac30"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/A2_s2_01.flac",
-     "sha256": "719272d38ebb42c30945c406d4a9128120a52c14aeb17d4dbb97406c037097aa"
+     "collection": "eg-ipt-lead",
+     "path": "lead_41_rr1.flac",
+     "sha256": "1f24dbb4a68076432410d3e9dec328fb5668c7ba11b6bc868657fafda972fa57"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/A2_s2_soft_01.flac",
-     "sha256": "b835e31c4411d7a75ab5ca79e647c7128b1c1eb044fa5e024bfda7b84d489c6b"
+     "collection": "eg-ipt-lead",
+     "path": "lead_43_rr1.flac",
+     "sha256": "199b01f70aa65316c661412e9384d375b3916414dbf7a1df2dc90d92f69d8a59"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/B3_s5_01.flac",
-     "sha256": "4456d0cdfb64c3e6bbc20291e95c5fc64532e6f530656c5d7318e8346b36348b"
+     "collection": "eg-ipt-lead",
+     "path": "lead_45_rr1.flac",
+     "sha256": "3f2dadda6775e1ebb2fe6501b5be5c98e069407f2d46648daecc741500a17e6b"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/B3_s5_soft_01.flac",
-     "sha256": "c0b8fa9d67fd552d35aecc17c6e9d2910fff734ae50005760590111000743bd3"
+     "collection": "eg-ipt-lead",
+     "path": "lead_47_rr1.flac",
+     "sha256": "91cf7986b43a302398749124157c0dcbf9c6b848e74b0f06318fbe8ef9b0913e"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/B4_s6_01.flac",
-     "sha256": "f2b10d90862591c00c97291ba3ff63721f720e36878c5bf7e9f02d4d61801a42"
+     "collection": "eg-ipt-lead",
+     "path": "lead_49_rr1.flac",
+     "sha256": "4b34d5f78162201bad911d85d307927e84453221dc689c2718f2b6a982cda9ef"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/C#4_s5_01.flac",
-     "sha256": "a5532c6e6bac6468f6d0ff655f246f801b497edb516314e065bb3d3da7fd642b"
+     "collection": "eg-ipt-lead",
+     "path": "lead_51_rr1.flac",
+     "sha256": "a28793857bc68faba72856a959b6300c6bdf54b9e755d49d967dd031bfca645f"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/C#4_s5_soft_01.flac",
-     "sha256": "40f7b7eb1e76c1a2506be0b415d0c77eee37a9f955682c1a2045c127fa6dc4e5"
+     "collection": "eg-ipt-lead",
+     "path": "lead_53_rr1.flac",
+     "sha256": "d78b5d85515a7590ca584cbf72565299fa3a8dbaa1dc9a99767284844ebaeec3"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/C#6_s6_01.flac",
-     "sha256": "e32eb50589b7c838d52e768955142091fc6689e4c97f0469ca0ad22b1d35617d"
+     "collection": "eg-ipt-lead",
+     "path": "lead_55_rr1.flac",
+     "sha256": "2951fcdc224fb8de878e55a8a98fb107b25437443e5dbdd45699c6819cf81ee4"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/C2_s1_01.flac",
-     "sha256": "5695e52fa966e69045dc29e41bc0e1fbe12207d094a60aa2c4b1b82655b02df6"
+     "collection": "eg-ipt-lead",
+     "path": "lead_57_rr1.flac",
+     "sha256": "ca9de4aaa4899456b6432c1e96cfe5bfe7874e75fbe7a884603cdbf2fac33a98"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/C2_s1_soft_01.flac",
-     "sha256": "13a49f98c383f38d80ebebc48b254a2989cc1d81080f0d6ef3de2d2ab34d319e"
+     "collection": "eg-ipt-lead",
+     "path": "lead_59_rr1.flac",
+     "sha256": "3f00602271b992862c3a5405c93f03ac5de55e94c4f7a481b62f726744ede1fd"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/C3_s2_01.flac",
-     "sha256": "222408f5cd55e6aaeba2eedaf93bb0e1f39ba305652cecdd67244eb0337cb1d5"
+     "collection": "eg-ipt-lead",
+     "path": "lead_61_rr1.flac",
+     "sha256": "e7b6f553fe6cf13ba7986a455c8e95fcae69f01b6f53d6dc266fa90deac218b1"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/C3_s2_soft_01.flac",
-     "sha256": "398ffdd8dbc0013b81b79aa9df616742243a4a3bcf7586870e0a0cd490050cf0"
+     "collection": "eg-ipt-lead",
+     "path": "lead_63_rr1.flac",
+     "sha256": "2e4cd6e2526328e1051f99a3795c5167e55db5f678959177aae751a29a4be283"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/C5_s6_01.flac",
-     "sha256": "d4fab107bc39b3a1739d82fd04c6671f4b734fd58e577fc9830b0704b0eba0df"
+     "collection": "eg-ipt-lead",
+     "path": "lead_65_rr1.flac",
+     "sha256": "9f81ff7bdb2813e1f751b1a9b135539c2787c4b562dc6bf5cdc92adb67e32017"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/E2_s1_01.flac",
-     "sha256": "d6a61b35d15aeb48661dfe3c6842f38f5538b5181a121fce1602cba4b1b8912a"
+     "collection": "eg-ipt-lead",
+     "path": "lead_67_rr1.flac",
+     "sha256": "63e4e69438aa952023e49ee5ddbee64fe28447c841ea2784b192401ede5b08c7"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/E2_s1_soft_01.flac",
-     "sha256": "b8925e3e37881ebdffdcba70a52fa14f20725f8eaa6f86446f86ee394a736969"
+     "collection": "eg-ipt-lead",
+     "path": "lead_69_rr1.flac",
+     "sha256": "4f2d5bdbaf92b2ee0063ddd99052de9543aad878e9b6023cd6669c5e430e1d24"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/E3_s3_01.flac",
-     "sha256": "52a2fe88df26aac06ec2aeece1f627d7034a6ceb5bd6d234f88a5c183b2fdde9"
+     "collection": "eg-ipt-lead",
+     "path": "lead_71_rr1.flac",
+     "sha256": "298454181893cb2fb1d51651ea00a67e6d502322069e0fcf9183a1d951c14580"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/E3_s3_soft_01.flac",
-     "sha256": "551ca179132a9c09ee1c3a12005333ef622ba8c36106e6f3f20845deede615a7"
+     "collection": "eg-ipt-lead",
+     "path": "lead_73_rr1.flac",
+     "sha256": "8431f831598d2c0c044475528fbd9b42798269cdb9a79d67a5440144428b6db9"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/E4_s6_01.flac",
-     "sha256": "202ed63663c2849c9b1008c388ac620475ce9be03b86823105f785ad38dee28f"
+     "collection": "eg-ipt-lead",
+     "path": "lead_75_rr1.flac",
+     "sha256": "1201b0337f67c2805536adeb7e22e8ce711afa6dac9eca4dc739196603921846"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/E4_s6_soft_01.flac",
-     "sha256": "0619e5483734cbb48725133da74fc7b8a162184b4b37490c0c920d2a5f7aae97"
+     "collection": "eg-ipt-lead",
+     "path": "lead_77_rr1.flac",
+     "sha256": "3b5679f467a846ef9dfebdc803f677c6b3259a5cf3fbc39440e24234f22f789a"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/F2_s1_01.flac",
-     "sha256": "2dd87662ec02307221d4580e68763e03681b9c7ab94aa8ad8830b908e1d4e64c"
+     "collection": "eg-ipt-lead",
+     "path": "lead_79_rr1.flac",
+     "sha256": "a418903b44213f77e524f904a2b6ace68846b6994a3f72b090ecb0b7be3f9cfe"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/F2_s1_soft_01.flac",
-     "sha256": "cb896940d3bb7a6e1f7f1a2c2665148c8534125f766ee3a6d8da147945932a43"
+     "collection": "eg-ipt-lead",
+     "path": "lead_81_rr1.flac",
+     "sha256": "fedcfb591ba8cf131c5dedff4b73303b6994932bf4866e364c1fb1dd1ad01a24"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/F5_s6_01.flac",
-     "sha256": "63de4e68aaf98b1d8cb7f158deaf63b1d2223a406a81d7a93fe8abb1bd0ecca6"
+     "collection": "eg-ipt-lead",
+     "path": "lead_83_rr1.flac",
+     "sha256": "bdbba85b7740b2a21dba5a18450fc7eb13b179547ddd91f04d4d82f04f9ce7bb"
     },
     {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/G#5_s6_01.flac",
-     "sha256": "e014fd74785880ba644b62167668c1b7975c6400445530f28d4bf635a211baae"
-    },
-    {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/G3_s4_01.flac",
-     "sha256": "02d57fc7f82b5efe5b4c27b8be163bac31ff0eec8817ba47e9285cc5812597b8"
-    },
-    {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/G3_s4_soft_01.flac",
-     "sha256": "e54f8120780c844e992bf2e6ee5a375f546019ba6939c02a5c1b0f96be1e5233"
-    },
-    {
-     "collection": "freepats-guitar-dist",
-     "path": "samples/bridge/G4_s6_01.flac",
-     "sha256": "d796a51997f681da8dc5e649ef15eda033fa45b3ab7a45578b5d17ce9cc9e72c"
+     "collection": "eg-ipt-lead",
+     "path": "lead_85_rr1.flac",
+     "sha256": "06800dd5dcaae883ee2a10689693a10457d39ecb1a1e265f8d7f7c57df1f49d9"
     }
    ],
    "collections": [
-    "freepats-guitar-dist"
+    "eg-ipt-lead"
    ],
    "preview": {
     "file": "previews/electric-overdrive.m4a",
-    "bytes": 31576,
-    "sha256": "480108e51af5ed314aa2ba603bbd53e3895eba1f4d6d444b79daac65cd973359"
+    "bytes": 31875,
+    "sha256": "53a074229f6a9f5ad92003b58ce7ce0a00028e290d6d16164872f3d1c0232a26"
+   }
+  },
+  "electric-power-open": {
+   "file": "core/electric-power-open.m4a",
+   "zones": "core/electric-power-open.json",
+   "bytes": 1372652,
+   "sha256": "650df2ee2927b222465de2c72c0d35860ddff18c3d9aa4c9fd5e61aa895476dd",
+   "zonesBytes": 13000,
+   "zonesSha256": "6408f8ea8d3529b2e867382fdbf1e2ff1d6b8de0fdc5b3ace5fdebb54993d622",
+   "pcmSha256": "6bf0644a67d2cbf2288655bc1827e52fb906b606d3486ff34784e52caf2d2657",
+   "ramBytes": 5962496,
+   "rate": 32000,
+   "channels": 1,
+   "codec": "aac-lc 128k mono",
+   "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+   "kind": "melodic",
+   "tier": "standard",
+   "zoneCount": 21,
+   "layers": 1,
+   "variants": 1,
+   "level": {
+    "reference": "piano-v2",
+    "referencePitch": 61,
+    "referenceTop": 104,
+    "referenceLUFS": -33.0,
+    "measuredLUFS": -33.0,
+    "gainDB": -22.37,
+    "makeupDB": 0.0,
+    "offsetDB": 0.0,
+    "levelTop": 127,
+    "levelZones": [
+     35
+    ],
+    "window": 1.0
+   },
+   "recipeSha256": "820671bafa11b535e094c7fa8a70fd4a7078424199769830a876462d8fdc1dd0",
+   "source": {
+    "collection": "carbonthief-amped",
+    "url": "https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Seven_String_Guitar/description.html",
+    "commit": "v1-power-chords",
+    "licence": "CC-BY-4.0",
+    "credit": "Power chords: Seven String Guitar by Carbonthief (CC0), through a cabinet measured from the EG-IPT Dataset (Electric Guitar Instrumental Playing Techniques) by Marco Fiorini, Nicolas Brochec, Joakim Borg and Riccardo Pasini — https://zenodo.org/records/15205644 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Amplified and edited.",
+    "creditRequired": false
+   },
+   "sourceFiles": [
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_23.flac",
+     "sha256": "3d6b3c7b79c61825ec1250b100c442168c3aae09fdba3c6260deb8c961c4b1fc"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_24.flac",
+     "sha256": "31076fab2853a7a30d4dcabbdb003872af4aeee440e8c9c259eab172c3c154ff"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_25.flac",
+     "sha256": "be206a7727fd09fb7098dbb4265a85d0eb99997496d372614cf5ddd96cb1e025"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_26.flac",
+     "sha256": "79a5fd0ebda5729381c249f3a52a68e5b14c483351f8cab9400d7259f7e10b40"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_27.flac",
+     "sha256": "60677747ab55cacb1fb07d5bfc1a9b65159cc449c786361f03338c5f2db10336"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_28.flac",
+     "sha256": "3f34d1320f81950e0f7299aac55216c8a26d3cfd16a7ad4ed30804ba5f841a68"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_29.flac",
+     "sha256": "516045493fa286661896312402f909edb0fced546d0f69d8fa5a76f143136aab"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_30.flac",
+     "sha256": "ecaa446a6e9306ee2fc2014f2f9e47263073b3a80ac5de60bb4cc9f4ee0914ee"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_31.flac",
+     "sha256": "ce95792f358c712be9700083019ca1761416ec2b0085d96c1eb68d5ae8fba68c"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_32.flac",
+     "sha256": "70e7ec28c565c0b27ecc4e525ce921c0fa41b0a2dbb89154e97bdf29807266bc"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_33.flac",
+     "sha256": "cac16816f7343d7f1182eb2c5331a903f4bd19577184e3e1051bbb7adfcb9262"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_34.flac",
+     "sha256": "0a00609fb59395d68d6199a9f4ea2bbcebefa34a3489907c14fbfbfbb5735066"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_35.flac",
+     "sha256": "f5b7d777bd85969f958a2c582fda074aa6ae7e82618db365d5190f363ccef1a2"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_36.flac",
+     "sha256": "be825ad08d6d83f42ebf3366d9e0a1635550c6927da351913c9fd354c0066cca"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_37.flac",
+     "sha256": "8ecb95de9c3781481e503ac2cb09c3ac3c933b56a65ae15290e7c4a88672df5e"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_38.flac",
+     "sha256": "ad63791cffcbff92926d6e36a48bd1b808274f5500fcaff1eb0ece6aaece81f7"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_39.flac",
+     "sha256": "78c7738e925bc927f66de173d9627bd0f325c27f3669b3857ec9c733de6f5735"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_40.flac",
+     "sha256": "7bbff032a5c78c945051b82ec185249fb986409c5f4afad516447142a09c3d31"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_41.flac",
+     "sha256": "a6517262bf101b220d890b0adc9ac966d4a9621e1bb67a402a44507d37164f1f"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_42.flac",
+     "sha256": "f9466f676d76b58651ce9ec44f30fd4d95ab90e07195a333cce34850ad1f2755"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "open_highgain_43.flac",
+     "sha256": "817fea83666def1566387f81b31ad477f5c72b7e2ffbfe385ae188f22a7b6730"
+    }
+   ],
+   "collections": [
+    "carbonthief-amped"
+   ],
+   "preview": {
+    "file": "previews/electric-power-open.m4a",
+    "bytes": 33591,
+    "sha256": "52e6ff466b1d42f337ec362d46c4f1005359f5886275c0330c04189a0e03feb0"
+   }
+  },
+  "electric-power-palm": {
+   "file": "core/electric-power-palm.m4a",
+   "zones": "core/electric-power-palm.json",
+   "bytes": 374645,
+   "sha256": "34b54e6a1d5f68a655acdbb5fec39b15cf2297adc677dd5e68ba42b4b3f10e1e",
+   "zonesBytes": 12855,
+   "zonesSha256": "3e79b00e5bdcbc59d797fbd57b272656a9340f7346e422cc24b651094e699de3",
+   "pcmSha256": "0e5595d7815b539ddcedc7d8a08251e3a8471cf515934cb59c373ee2a24a689a",
+   "ramBytes": 1832712,
+   "rate": 32000,
+   "channels": 1,
+   "codec": "aac-lc 128k mono",
+   "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+   "kind": "melodic",
+   "tier": "standard",
+   "zoneCount": 21,
+   "layers": 1,
+   "variants": 1,
+   "level": {
+    "reference": "piano-v2",
+    "referencePitch": 61,
+    "referenceTop": 104,
+    "referenceLUFS": -33.0,
+    "measuredLUFS": -33.0,
+    "gainDB": -25.41,
+    "makeupDB": 0.0,
+    "offsetDB": 0.0,
+    "levelTop": 127,
+    "levelZones": [
+     35
+    ],
+    "window": 1.0
+   },
+   "recipeSha256": "b72b0ea0dbe49538ff5382409b9cb9d4a787900dc2ae9c78a6a476eed543b501",
+   "source": {
+    "collection": "carbonthief-amped",
+    "url": "https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Seven_String_Guitar/description.html",
+    "commit": "v1-power-chords",
+    "licence": "CC-BY-4.0",
+    "credit": "Power chords: Seven String Guitar by Carbonthief (CC0), through a cabinet measured from the EG-IPT Dataset (Electric Guitar Instrumental Playing Techniques) by Marco Fiorini, Nicolas Brochec, Joakim Borg and Riccardo Pasini — https://zenodo.org/records/15205644 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Amplified and edited.",
+    "creditRequired": false
+   },
+   "sourceFiles": [
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_23.flac",
+     "sha256": "8c391871a69de7d871649b2f1d9f790dab0d8f2dc243c51f1793b29e18ffe235"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_24.flac",
+     "sha256": "7576da7b6febdaa41c42f4372571f1ff04b13126b84d3209a87c340987cbfbc8"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_25.flac",
+     "sha256": "495ea75ad07f81494b9f1d7725cf38099371b18423916259a2bec0d2982a9d7a"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_26.flac",
+     "sha256": "630410aafb72c0fb87cee1f6c0d1c74eced72f03e75237694d861c84fcd2662e"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_27.flac",
+     "sha256": "a6cf19af2b07cadefdf8291e38cbe53e97fd3ebbb0f5baaaf687d5ed27644f24"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_28.flac",
+     "sha256": "e5c301ba42f744ba21706ef68a24e3979fca086405ddda7d5b22263e9023932f"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_29.flac",
+     "sha256": "9be3cf42c0858f4a26948471cc3a35e6ebaf9541453c10ee9c2c3eadeaf1724d"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_30.flac",
+     "sha256": "55b42ccf4340f140acfafa96885e74c5c9e9b0f331e8d24373809c76865d1cf6"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_31.flac",
+     "sha256": "512966722d690f88ac9c959d008c9e92fdeb8d10e31ffe6e8439bb3e2cf29f27"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_32.flac",
+     "sha256": "ed8cb2b7fab06a1fedbb23cec613dbb56a14f942d1453e4d444ae6d12a67f25b"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_33.flac",
+     "sha256": "674f94f245af503482384854752a2ac5af50099c6cfce60a6f7db2e669f36379"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_34.flac",
+     "sha256": "df8b068a051c9bfdd788cb4e04037e031f1efbc08668170bdedd950cae863904"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_35.flac",
+     "sha256": "485536541b589c2eb2d65b86ea0519585e4f9cfcc37e153e29407331f32ab8bd"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_36.flac",
+     "sha256": "fb505eae4aff00488c25b4adfeaeb4c981df9f36ce60876233e7bdaa8912ac92"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_37.flac",
+     "sha256": "a37a8e0ecfa2e45436a98de84b8e0b53e38ffb5b7a2ce6b6907e0bbdc8f8ccd1"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_38.flac",
+     "sha256": "3af9a14fcbd506633b5fd0fe26122b8e4b0b6505426a4450a6bcbdc0e2d8d4b3"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_39.flac",
+     "sha256": "4d27e7dc4ea8499855cb470280422dafa36a93e4e3b9cb0bebab9c2a7758f8bd"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_40.flac",
+     "sha256": "7269a6fbd84ec3ded8bd8c4281d220d054bc1cea7a8f8fe4cb759b6d6f93473b"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_41.flac",
+     "sha256": "ff3c0fb0b5700acf12cfc9d9832b49aa5630351f14194034cf24ed6bbdd890a7"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_42.flac",
+     "sha256": "37c49a32ca19ee1186d52629c39d84e1fccff3ef8e181f24581c676899758a29"
+    },
+    {
+     "collection": "carbonthief-amped",
+     "path": "palm_highgain_43.flac",
+     "sha256": "69627cba7eb94c33f1c76171265a69e92efa41c69dfda9d2553773b62a4e3f9f"
+    }
+   ],
+   "collections": [
+    "carbonthief-amped"
+   ],
+   "preview": {
+    "file": "previews/electric-power-palm.m4a",
+    "bytes": 28462,
+    "sha256": "410b14eefe54bbf829b99db3c20a8d0df28172059ef113cd421c42792d72b415"
    }
   },
   "folk-harp": {
@@ -3812,8 +4314,8 @@
    "zones": "core/folk-harp.json",
    "bytes": 814382,
    "sha256": "24628e4217db3168db5f8de27f9e6615130e6d144e4af9a3df5eaa3d984443a5",
-   "zonesBytes": 24923,
-   "zonesSha256": "515e0ebee6beaed56b365f2902f6db67fa91b6ac92e8f9c35148bb5d4addddb0",
+   "zonesBytes": 25474,
+   "zonesSha256": "610836aa0e5f5186de0f5ba99a31c44c7193205bece55c9be37bab4ee49876a4",
    "pcmSha256": "a2d73279a1637cbb2acf3c8a7004a5af4d976684baf11ec531e350bcef5d1256",
    "ramBytes": 4207346,
    "rate": 32000,
@@ -3840,7 +4342,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "9189d3bc9234aabe13ec31aa37c713eead2613ad04cc78bdc51f4cee55283e59",
+   "recipeSha256": "5b667e4a244f4b7b0ee5f79cddf39091651aeca8f0b4585ff2dea0fca813f92d",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -4056,8 +4558,8 @@
    ],
    "preview": {
     "file": "previews/folk-harp.m4a",
-    "bytes": 32733,
-    "sha256": "0388d60c45f4458024b0e8181a424792e0b026e8ab5f8bc9c12d2ab9ac055baf"
+    "bytes": 32676,
+    "sha256": "659f7344fdae0858a91021efacb3d14ce70fad2af0a79b19759757251f55169c"
    }
   },
   "french-horn": {
@@ -4065,17 +4567,17 @@
    "zones": "core/french-horn.json",
    "bytes": 344824,
    "sha256": "b0339d60d8e31668effa7ca03372b52fb2a02e23025f706718fe024d55bfdb81",
-   "zonesBytes": 13697,
-   "zonesSha256": "b286a420da15799739c1ae7e5992dbc37884e70e9fe2f0c887e59aeee3ef345a",
+   "zonesBytes": 12866,
+   "zonesSha256": "c41456898f00c3ac3a2054d4e04b102867ddf3d49fed2e1386e2f46e58cfd5fa",
    "pcmSha256": "d6bacad84022b7168c4f96900d1f60283a76ff356496b42f2983d25e1ea09014",
-   "ramBytes": 1722722,
+   "ramBytes": 1574474,
    "rate": 32000,
    "channels": 1,
    "codec": "aac-lc 128k mono",
    "encoder": "ffmpeg version 6.1.1-3ubuntu5",
    "kind": "melodic",
    "tier": "looped",
-   "zoneCount": 22,
+   "zoneCount": 20,
    "layers": 2,
    "variants": 1,
    "level": {
@@ -4093,7 +4595,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "ead0ef05c5c61b431b50373ffb3065127ceef301797dd1748e630be1680da3c2",
+   "recipeSha256": "c141521ffa29b213350d33bfb21613516014cd5631749b9ed521363edbd21eee",
    "source": {
     "collection": "vsco2ce",
     "url": "https://github.com/sgossner/VSCO-2-CE",
@@ -4187,16 +4689,6 @@
      "collection": "vsco2ce",
      "path": "Brass/F Horn/sus/MOHorn_sus_F4_v1_1.wav",
      "sha256": "580b2e57aa42f5fd6e4ecb65dcb79f01dfe510e98ddc2bea0a77fca1cba8d424"
-    },
-    {
-     "collection": "vsco2ce",
-     "path": "Brass/F Horn/sus/MOHorn_sus_G1_v1_1.wav",
-     "sha256": "f26c86c4ed934343c37291c33324c4797db1de62f5030dee1670d2d6e64dcb65"
-    },
-    {
-     "collection": "vsco2ce",
-     "path": "Brass/F Horn/sus/MOHorn_sus_G1_v3_1.wav",
-     "sha256": "10bf965bc7ea2db883983e93bf52fa44590ec8dc812801b564863640ee3cedce"
     }
    ],
    "collections": [
@@ -4204,8 +4696,8 @@
    ],
    "preview": {
     "file": "previews/french-horn.m4a",
-    "bytes": 33710,
-    "sha256": "ba6b1c579926d08dc38beb51e5813f439bb56b490d5b0d5ecfb4993e7d1960aa"
+    "bytes": 33673,
+    "sha256": "e8f8bee3f419dd798b4b266b70f793f2623d94193583194a836ef75e727dd30a"
    }
   },
   "glockenspiel": {
@@ -4213,8 +4705,8 @@
    "zones": "core/glockenspiel.json",
    "bytes": 255684,
    "sha256": "acb3b536b304b71c07c8d4ec44391aaa29973ecbcd979816ac9b083bca42c3d1",
-   "zonesBytes": 9154,
-   "zonesSha256": "6d09bf86bc8f29d614a0a073700124abebba352f6ece64563d74c6fe8ef07234",
+   "zonesBytes": 9624,
+   "zonesSha256": "adc80227669e47fc9110b4cbee969fa1322d8dd95f72bf4c15f24172f86547e7",
    "pcmSha256": "96407a751a6791ec727d6adecee2614909f0f6e163c27d3b0d7a6fae352cd9aa",
    "ramBytes": 1341440,
    "rate": 32000,
@@ -4241,7 +4733,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "5409f8456fd3d60e807592ef88b33fea64526d45eaafa47a6c8221ba355ad4e6",
+   "recipeSha256": "e19a90cd2ba54534604874cb2c9ecae484ddde4cc82f53cf8bfaed2870dd752b",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -4322,8 +4814,8 @@
    ],
    "preview": {
     "file": "previews/glockenspiel.m4a",
-    "bytes": 33032,
-    "sha256": "fb4e86d5665f210e101f40d88187b2c5047c8dbb2ad3512b844b5bcdd4e42ea7"
+    "bytes": 33221,
+    "sha256": "0993e1c6f5ea53ecda39307a5f550c774c3999c948ae7a7bd4e1d4462ba0d179"
    }
   },
   "grand-steinway": {
@@ -4331,8 +4823,8 @@
    "zones": "core/grand-steinway.json",
    "bytes": 2757568,
    "sha256": "1355518f7a5f4d2146210ff3cc3e06ba3638e094bd7057bd9b3e19e02ae61ae9",
-   "zonesBytes": 54317,
-   "zonesSha256": "ba8857ccd7699e2d956d14dcb331de6739b28f78cd1f1259014999212440d530",
+   "zonesBytes": 54407,
+   "zonesSha256": "8abb91eb672e2d7d7e509629e3aaa6950b21ebd746c70b5e00425d7033f96fc9",
    "pcmSha256": "71957a49f9d61226272411304ca2a80b5a3a5c8d6d563a79bf25df70a081fe62",
    "ramBytes": 14636574,
    "rate": 32000,
@@ -4359,7 +4851,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "e78c4dbb069931f7751a5db0ed0b1b6299314fb7c39b292508fed9ae560904f6",
+   "recipeSha256": "ee56f6f2e41e2fedbd77f0783c741bc7ab7142b86bd6112710106031bfc97942",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -4810,8 +5302,8 @@
    ],
    "preview": {
     "file": "previews/grand-steinway.m4a",
-    "bytes": 31397,
-    "sha256": "3ba5bc5eddc21e917568a84ce617f0e27cad834afdfa73cd68fd1ae7620b7d36"
+    "bytes": 31253,
+    "sha256": "8d9998aafb03525f3794af572039aaee0b985a2657427a3df3d97f362395992e"
    }
   },
   "hand-chimes": {
@@ -4819,8 +5311,8 @@
    "zones": "core/hand-chimes.json",
    "bytes": 394804,
    "sha256": "d8f70178074f961ea91daa5a62e500313c7c79285383d64b3134354029fd51f4",
-   "zonesBytes": 9100,
-   "zonesSha256": "e1c955f2fba66e7bc3db3ed69ee5662efcef0cfb01d8daee80933804f8de7035",
+   "zonesBytes": 9333,
+   "zonesSha256": "d3a826482fdb31d6724c6edeb5cd7df7d54caff4658f27d5c2e34c6aae571db5",
    "pcmSha256": "d8334d9d1551a8dbae4db716feeedefd6607e1d044b4fa33d2c5b283643111a0",
    "ramBytes": 2144446,
    "rate": 32000,
@@ -4847,7 +5339,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "ad04bd7e89cad312b0d3cf8f8f0dad20e8a9dfc02681ffe411036d8f30d8d206",
+   "recipeSha256": "f2b4e9a77b136ceabf6677e690b39d593eba9430b2ffc48a7cd99af289a6715f",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -4933,8 +5425,8 @@
    ],
    "preview": {
     "file": "previews/hand-chimes.m4a",
-    "bytes": 33611,
-    "sha256": "a1a15ad1603f3ac4c80ddd68e779d7a5eb2f2aae1c2fe25e2c6ea2864be60181"
+    "bytes": 33728,
+    "sha256": "96b04bf0057493b85480e9106808d13f22935829b07c843f5a48bafdde7ea87b"
    }
   },
   "hang": {
@@ -4942,8 +5434,8 @@
    "zones": "core/hang.json",
    "bytes": 1224209,
    "sha256": "b123c661302beec2ec2c410f8c34ae7e026df059654a7e091c125d67ad6813d3",
-   "zonesBytes": 20882,
-   "zonesSha256": "cd4799a7ed8d4efc990c4681aba93f82a247048e42381feb61282cef2b0edb31",
+   "zonesBytes": 21665,
+   "zonesSha256": "0d53aa24656f4dbb6c179738a2319ead2abc094db78b381bdedabc6c38d374f7",
    "pcmSha256": "4a7ceb7c1b9aa36f813b34c0cf3adf429bc0c8ba3fe9895f5716fb56b4fd0c5b",
    "ramBytes": 6405328,
    "rate": 32000,
@@ -4970,7 +5462,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "e3f04dfa2e7459e0499288085c05b3cdedc82deceb9034098fb86cb551cf3649",
+   "recipeSha256": "a283db7a71314870e034816c09c10685a8adff5e5f3d0e3195b726b7c9e3c685",
    "source": {
     "collection": "freepats-hang",
     "url": "https://github.com/freepats/hang-D-minor",
@@ -5166,8 +5658,8 @@
    ],
    "preview": {
     "file": "previews/hang.m4a",
-    "bytes": 33700,
-    "sha256": "bc84bf76b560789d2e8aff46c2eb5d0deca776bd7b5f707ad1adec0541c8aec2"
+    "bytes": 33750,
+    "sha256": "a28287e05d0e6eda3a37abaddf9c312ec2a6b4cc9f02ebbcbf2013e7874e9eac"
    }
   },
   "harmonica": {
@@ -5175,8 +5667,8 @@
    "zones": "core/harmonica.json",
    "bytes": 313143,
    "sha256": "96e05a0b14d2ede5c0fe0b53768ed8689c5d60859436e6958fbffeec8e4eaf4b",
-   "zonesBytes": 13686,
-   "zonesSha256": "87c2200b50d439aed0d2beeac262f3d8b3c0b849689e0855fc44ec6553ddb185",
+   "zonesBytes": 13927,
+   "zonesSha256": "1d9db583f062b6f7c3cc8106601ef0ab5f35525d1ae5e28699e38eb9609a423a",
    "pcmSha256": "95ea6e579023f09e0336574f17e1a32211108861c1f5889b8fc08f03e2404617",
    "ramBytes": 1425128,
    "rate": 32000,
@@ -5203,7 +5695,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "26be68feed9b8b425fae6ac7d345fe3275bb7171a5003a8f958e8e5120f1bf51",
+   "recipeSha256": "6bda6bd605d56e90d69c7967fdc584b0bc0a7365cb5804156baa365826123691",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -5314,8 +5806,8 @@
    ],
    "preview": {
     "file": "previews/harmonica.m4a",
-    "bytes": 33753,
-    "sha256": "aa7068a5deafe5aec140995965760f73d6b03eea24e570fa6dac97e16ab8403d"
+    "bytes": 33747,
+    "sha256": "44f120c72647514f7206b218c6306a8e79d91814dd1a2903eec8c73aa326b5ed"
    }
   },
   "harpsichord": {
@@ -5323,8 +5815,8 @@
    "zones": "core/harpsichord.json",
    "bytes": 474785,
    "sha256": "88db66b6f16162e9cf620d0f0a2d3438b8fed3828be2e1f68a7c0ce6c5ee70bc",
-   "zonesBytes": 13034,
-   "zonesSha256": "679cb89b5bb7d4172a9f23ea7dd0e789fa1a7051b17d376096a87dea27d72857",
+   "zonesBytes": 13337,
+   "zonesSha256": "e9bb72a0c33d84bc60e283cc40e8541746415c42d74f849839fe988f28cdb9e6",
    "pcmSha256": "9ae59099cbdf165e0b15c312551681df84014c2e23546d177172e7ad64238ec5",
    "ramBytes": 2352960,
    "rate": 32000,
@@ -5351,7 +5843,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "30cfe0972f69b96736eca7e248e75705d1d3a3500098e9cba57cd1955a9f72ee",
+   "recipeSha256": "fb56adc51ef47a6d5ddf38b2d80687f5bad8174e8c1ca8942747c55637b913b7",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -5467,8 +5959,8 @@
    ],
    "preview": {
     "file": "previews/harpsichord.m4a",
-    "bytes": 31989,
-    "sha256": "24263f5089bb56f450a4618797f643f2ea20cb9cfa920d4a4f28aec171f8b5f1"
+    "bytes": 31971,
+    "sha256": "1ff5fd4693bf32512c04efc84bdca1f8b792e9b8e510362fed89bf3082f94952"
    }
   },
   "honky-tonk": {
@@ -5476,8 +5968,8 @@
    "zones": "core/honky-tonk.json",
    "bytes": 747560,
    "sha256": "d41e9aeb518c29319abb804a382be1a4aa1a13f71834e417591251d65d5bd74b",
-   "zonesBytes": 18231,
-   "zonesSha256": "d77e5907cda063306a7d1caf492bb2abc4673dc6467dea01f7ac3f42c053dcd0",
+   "zonesBytes": 18716,
+   "zonesSha256": "73921ef88d07a9c58c3fca8216f3362a24c7ff8626bc1a58ae66d25f81869c61",
    "pcmSha256": "66d7a52d5fd8d64700fa1cf2fba540dfad6a480d239a77b971d4bdaa832c9d89",
    "ramBytes": 3902886,
    "rate": 32000,
@@ -5504,7 +5996,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "f5bb402d065744cc3f2023406387a83509fb105dfa52bf0a7b2ca27b12ffb089",
+   "recipeSha256": "d54a299b874ffb74a69f3f1cde5e033e6132d470e087a8e15b6ca69dc2fd1976",
    "source": {
     "collection": "freepats-honky-tonk",
     "url": "https://github.com/freepats/old-piano-FB",
@@ -5675,8 +6167,8 @@
    ],
    "preview": {
     "file": "previews/honky-tonk.m4a",
-    "bytes": 31661,
-    "sha256": "029b206437ad23992fb15783091279239feab6fb45b0f1845bae13b9af14be53"
+    "bytes": 31063,
+    "sha256": "7610db91ff233eb1563971a96e677c40eb9820e89bf3a4381f67d173e0b18336"
    }
   },
   "kalimba": {
@@ -5684,8 +6176,8 @@
    "zones": "core/kalimba.json",
    "bytes": 171522,
    "sha256": "f90848b7101083d5220c9bff6ec7f457f3365703ea520faf0eb701317375d6cc",
-   "zonesBytes": 6419,
-   "zonesSha256": "0815c3923a79bfb030f65ee73f04d0cc204c0b1cb78cb60b5fc07974c98ede21",
+   "zonesBytes": 6724,
+   "zonesSha256": "b28636a128fc84abcd508387064ec34846ae8f20dd7682aead9e108f4fd2af28",
    "pcmSha256": "7a4f540e5b99f529d13c59475739f896d7f906e26fcae6fefb28b0ef643659ff",
    "ramBytes": 864000,
    "rate": 32000,
@@ -5712,7 +6204,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "f1d3c455fcd84785d5d66800e65a85ec4d28d83dd3c60d7e9be3b36f873d9a56",
+   "recipeSha256": "11557773991f20251c2f14344c3a5fae376046e6e324f99a25f63a6c456fe483",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -5773,8 +6265,8 @@
    ],
    "preview": {
     "file": "previews/kalimba.m4a",
-    "bytes": 29280,
-    "sha256": "0ca08a2a54400857300584ae9a279c31f2f7bc04a74a3e33c13157b6f69a7c1c"
+    "bytes": 29196,
+    "sha256": "c8659e485337cab0f76add873ea72d78cf34c6419a459ca22a97edb2de39926b"
    }
   },
   "kit-african": {
@@ -5811,7 +6303,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "ea8951efca10a398c7f363c48481900f2ef5b1a1d9f2761d3bce4cdbfdeec59d",
+   "recipeSha256": "dce3505676169e7e2a3e482863916fd1773b524f8f2d8c0775612fa240c82608",
    "source": {
     "collection": "karoryfer-gogodze-1",
     "url": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-i",
@@ -5997,17 +6489,17 @@
    "zones": "core/kit-brushes.json",
    "bytes": 1543711,
    "sha256": "ac9040b316ca58fab403d51c9010553c0cd34cef22cf587682336315808c2e63",
-   "zonesBytes": 60172,
-   "zonesSha256": "b8e1eae5c2e7e86e59fa9ff3122b0ce4270ad611e4285658f4616c473ffca945",
+   "zonesBytes": 58515,
+   "zonesSha256": "32f0b067e0e71999c01bd9e58788a1560880739dfb553e398c310369091d6647",
    "pcmSha256": "4009247a37bea76656828a92e9f5fadd9e3ae3ead2fa46ed26cd7599497ba5a4",
-   "ramBytes": 7091366,
+   "ramBytes": 7005242,
    "rate": 32000,
    "channels": 1,
    "codec": "aac-lc 128k mono",
    "encoder": "ffmpeg version 6.1.1-3ubuntu5",
    "kind": "kit",
    "tier": "kit",
-   "zoneCount": 102,
+   "zoneCount": 99,
    "layers": 3,
    "variants": 3,
    "level": {
@@ -6026,7 +6518,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "2569bcc55953ea07a9aeb01060c84c9dc64b401d2d265bc8bcb812e164b9f0ff",
+   "recipeSha256": "02dd1273e9ff0bb8697d2e0c753bcdd0479f22a96e68573b3dbe61f70bbb36a2",
    "source": {
     "collection": "karoryfer-swirly-drums",
     "url": "https://github.com/sfzinstruments/karoryfer.swirly-drums",
@@ -6148,11 +6640,6 @@
     },
     {
      "collection": "karoryfer-swirly-drums",
-     "path": "Samples/hat_closed/hh_closed_vl1_rr2.wav",
-     "sha256": "fd106d19886a9ca6849c9eb1586f0c67f199ebcc008e145f466ec8a12b13703f"
-    },
-    {
-     "collection": "karoryfer-swirly-drums",
      "path": "Samples/hat_closed/hh_closed_vl1_rr3.wav",
      "sha256": "af6554055862bbf9329760d951c8d707739bdf0af5d57586055f634351b3e870"
     },
@@ -6215,11 +6702,6 @@
      "collection": "karoryfer-swirly-drums",
      "path": "Samples/hat_tight/hh_tight_vl8_rr3.wav",
      "sha256": "0cb7cf37b2ec404cba4a7d0acbe4ad52d1c77090afaa18a59481a5ba4aaf5f27"
-    },
-    {
-     "collection": "karoryfer-swirly-drums",
-     "path": "Samples/kick_buzz/buzz_kick_with_snare_buzz_vl11_rr1.wav",
-     "sha256": "acc615e6cf0113ba305ec0f5c5ff509fde6f78306de3cf36b6ba9c52a9a7badf"
     },
     {
      "collection": "karoryfer-swirly-drums",
@@ -6320,11 +6802,6 @@
      "collection": "karoryfer-swirly-drums",
      "path": "Samples/snare_edge/snare_edge_vl10_rr3_btm.wav",
      "sha256": "9c04a0867ffb9b86572e8bb3e27eae58846064c3d4ac2d3d01c1f556e18e9b4b"
-    },
-    {
-     "collection": "karoryfer-swirly-drums",
-     "path": "Samples/snare_edge/snare_edge_vl1_rr1_btm.wav",
-     "sha256": "35aff11d3d5818712902e4ff7ffd89d1c58f3b9837b9ab0dd3161a82ed26c68e"
     },
     {
      "collection": "karoryfer-swirly-drums",
@@ -6552,8 +7029,8 @@
    ],
    "preview": {
     "file": "previews/kit-brushes.m4a",
-    "bytes": 33649,
-    "sha256": "a401ea346d75924a110d9562d82f43f30a462f5c2662b2af4978336b23d6754c"
+    "bytes": 33713,
+    "sha256": "8f09ae1adbebe4665c0868a94c012880288bb51f44bbb8faa1b3a6f207dee4fd"
    }
   },
   "kit-cajon": {
@@ -6749,6 +7226,474 @@
     "file": "previews/kit-cajon.m4a",
     "bytes": 34040,
     "sha256": "dc8535208f72d84ec3abf26b04f20fe67f29ebe1de8f11f4e58dda588ac86735"
+   }
+  },
+  "kit-frame-drums": {
+   "file": "core/kit-frame-drums.m4a",
+   "zones": "core/kit-frame-drums.json",
+   "bytes": 486949,
+   "sha256": "a21c4c4ab931affa833bfa3c3ac804e9c071ff537517ec858c660896cbd3f96d",
+   "zonesBytes": 29967,
+   "zonesSha256": "c850658253f9f44b4e7159078021bc90be24ce6abaac4292778db47a9ec7f030",
+   "pcmSha256": "85634a49a7181f0ba2256cf71df9efcd3cbaf4ddeba86bfa20770c452d4b3f67",
+   "ramBytes": 2397330,
+   "rate": 32000,
+   "channels": 1,
+   "codec": "aac-lc 128k mono",
+   "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+   "kind": "kit",
+   "tier": "percussion",
+   "zoneCount": 49,
+   "layers": 2,
+   "variants": 2,
+   "level": {
+    "reference": "piano-v2",
+    "referencePitch": 61,
+    "referenceTop": 104,
+    "referenceLUFS": -33.0,
+    "measuredLUFS": -33.0,
+    "gainDB": -8.96,
+    "makeupDB": 0.0,
+    "offsetDB": 0.0,
+    "levelTop": 127,
+    "levelZones": [
+     0,
+     1
+    ],
+    "window": 1.0
+   },
+   "recipeSha256": "38d69f76c79ce44b553313597662d52f8e25adb30b65fbb2f08fea67cbbbe6b2",
+   "source": {
+    "collection": "vcsl",
+    "url": "https://github.com/sgossner/VCSL",
+    "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+    "licence": "CC0-1.0",
+    "credit": "Versilian Community Sample Library, CC0 1.0",
+    "creditRequired": false
+   },
+   "sourceFiles": [
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Claps/Clap_rr1.wav",
+     "sha256": "4c9f3fe4a34733b9be6ed9ce5e5aad48b19c1029ae9c6dd1b96294a847539e3f"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Claps/Clap_rr2.wav",
+     "sha256": "5ae64e838b76d0658cc541f07c3c7dcfd4b08815a915f32843a8279bf2c33b9a"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Finger Cymbals/Fing_Cymb.wav",
+     "sha256": "6d39abaeff2a09fc8dcd366664ebad47f570c95b0e0440fde1bb6b7dbd33be32"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerDouble_Down_rr1.wav",
+     "sha256": "0df7c271e1dba4de7304f7df81886390dd9ae698bfdd6df570026af4f2223574"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerDouble_Down_rr2.wav",
+     "sha256": "1bf11b6a055ace8b6fbe2c158f7bea449c91e4d72f97b9464b4856184aaf186d"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerHighFaster_Down_rr1.wav",
+     "sha256": "cf4cb388ffcff5a042149e0645123b089ae85e8342876421e817dce55ce66a5a"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Shaker, Small/Mid_ShakerHighFaster_Down_rr2.wav",
+     "sha256": "fa616e9ea22817bb75dfeb6a914440ea933696d43649d6c472f417617b741bd4"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Shaker, Small/Mid_Shaker_Slap_rr1.wav",
+     "sha256": "793c21eb3afdcd68535b3b1df45a097625fc02f26fb7bc86f1dc5b1e5b28e8db"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Shaker, Small/Mid_Shaker_Slap_rr2.wav",
+     "sha256": "a4ef756d0ac80985567f6187be3209a58955f3e10dd95f2fe2d61b49a750a13d"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Hit_v1_rr1_Mid.wav",
+     "sha256": "6fd5af9ec2d94c3b66fa871aecbc2e2844eea155a668fd0f15f07d59ae67dd40"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Hit_v2_rr1_Mid.wav",
+     "sha256": "885ebf1d70f8e888f576682e4e4112b92b69649162f392c83b3379c91a09cf41"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Roll_v1_rr1_Mid.wav",
+     "sha256": "d212ec670effbb89ff345c2872c774aa6bdc8781fa5a8a6a5c7392446903bd81"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Roll_v2_rr1_Mid.wav",
+     "sha256": "debe57e09b79fb808092b1c6f818b457ca8a9832d25584006bf2ae64ee6d510d"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Roll_v3_rr1_Mid.wav",
+     "sha256": "23dfe482f0b24b7ade9e8a9a19761b6ef3cff0dca59e353b4b5ede84c0b2bf61"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Shake_rr1_Mid.wav",
+     "sha256": "5876b66d1e8009b3ee884ff3bf52fbc420b44f9ddffffe830b4074d3dfc09924"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Idiophones/Struck Idiophones/Tambourine 1/Tamb1_Shake_rr2_Mid.wav",
+     "sha256": "5ab51f8cd9fba10ae7a7125b96a520c69e049687409532b745fddd5356c6d6f3"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_1_hit_vl1_rr1.wav",
+     "sha256": "8cebede6dbb3927a740e14e4a1eb76f6731892acc51dcda56308736372abb3fe"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_1_hit_vl1_rr2.wav",
+     "sha256": "c0884077c0e6e588b54514307d0ed220fcf606a08bca8cb89f3b7f5a800eb7b7"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_1_hit_vl2_rr1.wav",
+     "sha256": "9775c01e17a2713c239c552b63c3b6e9068f782c70128737390f8508f14cffb0"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_1_hit_vl2_rr2.wav",
+     "sha256": "1044ea2a44041d10c319c93a476232d86129b62e325ca544f93a50ebad8fd863"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_2_hit_vl1_rr1.wav",
+     "sha256": "34071020cd809365b706e121f5fd6b29e1c3208dd5a995b39c5f540c19693538"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_2_hit_vl1_rr2.wav",
+     "sha256": "f7aba2fb1ee750152b91b440348e52b0920210b603a60eca52183538462b2d93"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_2_hit_vl2_rr1.wav",
+     "sha256": "86aab33549dc1225ab3d2158675b0abfa76279274e453602bb80c3b88640558b"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_2_hit_vl2_rr2.wav",
+     "sha256": "e5311a8560dea027a3fdb1719fa6f257aaf3969fd5b7980c22700bccdfa7461e"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_4_hit_vl1_rr1.wav",
+     "sha256": "782dbf065d6689dfe7820f8eade6c9ccde6bcc15a8baef473206462e600db011"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_4_hit_vl1_rr2.wav",
+     "sha256": "c420c680045ad6ecd3df5d01679ed280cbd0938b63b5c8c3cd740a7b6566bad5"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_4_hit_vl2_rr1.wav",
+     "sha256": "6d6c6cb0898490532dadba6ec4a7f2440f8de6c94192f77af53a86878f0c562c"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_4_hit_vl2_rr2.wav",
+     "sha256": "e0545bd20823bfcbf45a4fcf2a0973bb88a5a6897908f04942267cc6b3fe2826"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_5_hit_vl1_rr1.wav",
+     "sha256": "d06ff1c19c18909147d872e108dc82847f7dce3aa30db60537475d5e0b37ca88"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_5_hit_vl1_rr2.wav",
+     "sha256": "9bb1b75fcbee2fc7cd61e0e462f20e21fee182d1086f90a650b571f21a938ad5"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_5_hit_vl2_rr1.wav",
+     "sha256": "ab61a720980c838d84909626ad4aa5216ef80d76e3a29f38df9fb03ea8e2b142"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Darbuka/Darbuka_5_hit_vl2_rr2.wav",
+     "sha256": "93687d27113db3bd3aed93dd71d8a7e4e57385d8e420bd40d5eb24cac6a770fa"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v2_rr1_Sum.wav",
+     "sha256": "fb08d2a29537fb6da0852ad8318709b8cbc312633237ca969e6e8f95ab5ca075"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v2_rr2_Sum.wav",
+     "sha256": "f9ed09653a870811a2f2843e0fa7fa860293a206629d47414bb7ae7039d3bcef"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v3_rr1_Sum.wav",
+     "sha256": "3ebcbac4dbb1ecf73af211f07f3adcbf0100f40150f4043caf574d760a7bb1d7"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_HitMuted_v3_rr2_Sum.wav",
+     "sha256": "61782ea5fe0d9cb9fe607a70b466a67db1a6a6a6e457eaa787cc376c131a01b3"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v2_rr1_Sum.wav",
+     "sha256": "ebef530c488aa67df18dc2449eaa0311fa4ebec170a1182e35737fc84a70e7b6"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v2_rr2_Sum.wav",
+     "sha256": "24155a8b4cbfb69f6d7b1bfef9b331b09c0695a033e8e8e1b518eb18fbdead55"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr1_Sum.wav",
+     "sha256": "e0fa5a60d459df12fa2e79080fc2db514e58a70a47d3300c5363d6ad113dfd0c"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumL_Hit_v3_rr2_Sum.wav",
+     "sha256": "908e4e5bb6bc83dc1ae8dac86a869974eb6398578d131e278eb3d025cf736ca2"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v2_rr1_Sum.wav",
+     "sha256": "e13d6fb8f9bd089f134957c8532aafaa789fba8fbfe8bf829d224e0fa3c9d29e"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v2_rr2_Sum.wav",
+     "sha256": "5955c77d2f7124be528030a71437c352e551ba232c6ddde6e4e78ad48129198e"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v3_rr1_Sum.wav",
+     "sha256": "9ac5fae877b90f0f354766efe8dc813be87eeb31e6b52fe8750fa0528c2c16c4"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_HitMuted_v3_rr2_Sum.wav",
+     "sha256": "91f7adbfc782956ff39092724b97188c4c5561be9e703f015d76e9c57bec6161"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hit_v2_rr1_Sum.wav",
+     "sha256": "ee6c1a45edae6466ae806084a8f7502f8e47bc6b8540baafe55716049a70a67f"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hit_v2_rr2_Sum.wav",
+     "sha256": "fa0a802cbed2646b569a9f05a3cb7f6dd96a3a439ad90970a4fd5dff1afea695"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hit_v3_rr1_Sum.wav",
+     "sha256": "09721cec12ab8d2336cddd60953a2505ea1c8c8324d0b4ed245b9c5ea4561c33"
+    },
+    {
+     "collection": "vcsl",
+     "path": "Membranophones/Struck Membranophones/Frame Drum/HDrumS_Hit_v3_rr2_Sum.wav",
+     "sha256": "fb7dc925c96079cd14c3b88374dad46b4b31648db6799ac8ec685a983b9e7182"
+    }
+   ],
+   "collections": [
+    "vcsl"
+   ],
+   "preview": {
+    "file": "previews/kit-frame-drums.m4a",
+    "bytes": 33800,
+    "sha256": "971e67fd82a66200688faf9742161595018b4245555243f79dbd681f4adc0c31"
+   }
+  },
+  "kit-guitar-body": {
+   "file": "core/kit-guitar-body.m4a",
+   "zones": "core/kit-guitar-body.json",
+   "bytes": 509203,
+   "sha256": "d5f3e5aa296aecb30375af89b8926865f0e4d979fd0c27534107d8c4069e32c9",
+   "zonesBytes": 42379,
+   "zonesSha256": "5fd48fe88416272f77fe570156bb4d5380ca61971aa25c3ba33a9f2b78c9208d",
+   "pcmSha256": "01b468f6823b550bda34f2baeda4f3befd11c5134d62ed1adf877e03ad16f8f0",
+   "ramBytes": 2720442,
+   "rate": 32000,
+   "channels": 1,
+   "codec": "aac-lc 128k mono",
+   "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+   "kind": "kit",
+   "tier": "percussion",
+   "zoneCount": 76,
+   "layers": 3,
+   "variants": 2,
+   "level": {
+    "reference": "piano-v2",
+    "referencePitch": 61,
+    "referenceTop": 104,
+    "referenceLUFS": -33.0,
+    "measuredLUFS": -33.42,
+    "gainDB": 10.36,
+    "makeupDB": 3.0,
+    "offsetDB": -0.42,
+    "levelTop": 104,
+    "levelZones": [
+     0,
+     1
+    ],
+    "window": 1.0
+   },
+   "recipeSha256": "504fc876770b6a9e692734848a689258565295bafed7cd8171253501e7c17f83",
+   "source": {
+    "collection": "guitar-body",
+    "url": "https://zenodo.org/records/10159492",
+    "commit": "v1-guitar-body",
+    "licence": "CC-BY-4.0",
+    "credit": "Acoustic guitar percussion: AG-PT-set, Acoustic Guitar Playing Technique dataset by Domenico Stefani, Luca Turchet and the CIMIL lab — https://zenodo.org/records/10159492 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Single hits were cut out and edited.",
+    "creditRequired": false
+   },
+   "sourceFiles": [
+    {
+     "collection": "guitar-body",
+     "path": "bass_v1_rr1.flac",
+     "sha256": "4b76bfa0a780337b0a5e83aa2e6ba19593a8cd048d83457f525a96f106052b86"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "bass_v1_rr2.flac",
+     "sha256": "080c3e6116ff3fe2fb4ec238ce2d824fb6b3a951299446bcb0b42d8c8cee9162"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "bass_v2_rr1.flac",
+     "sha256": "0a31344a70181c6a004c9c28126576263c24582e95d51e209a80f13499740692"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "bass_v2_rr2.flac",
+     "sha256": "267c70d1ddafef865c279f45d5ab1b0ef04d57242e35e84f33655fa8bfa8e59c"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "bass_v3_rr1.flac",
+     "sha256": "ffd6173620d4575b1584ffb0a703be5cf0c8924fff7ad401e0d01d392ec79c57"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "bass_v3_rr2.flac",
+     "sha256": "c1abfb1d61fc10e5756c8fbbdbb659d0ccdee03cf129de9ea23c1d2912fdaf20"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "side_v1_rr1.flac",
+     "sha256": "6278611fa1d37b2d37328ae77939de905fbdc542eb1fb4cc3d44fc6be80ea0d8"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "side_v1_rr2.flac",
+     "sha256": "ec85e001443b7d8ed2661d13a2b937d68a6c3d952a8fc9e1fb09a3fe13d8d795"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "side_v2_rr1.flac",
+     "sha256": "3f8bfdfb6adf686a52fbc0dd52dffba565bc922c69909e6b3069fdf003d431eb"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "side_v2_rr2.flac",
+     "sha256": "4c017e0f8ae85869cb4ba4298376a871ed1fe8b71d87d18f1b16fb2afa73e44a"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "side_v3_rr1.flac",
+     "sha256": "ceadc4c67d9a04fc31c40f6ce8196a2a7f8be3681d507cd52e91b14a0b24967d"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "side_v3_rr2.flac",
+     "sha256": "dc6ecf9f706f6cf50460fdcc71c694b0d30baa807be2086ddad9bbe094b78630"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "slap_v1_rr1.flac",
+     "sha256": "b3ce9879bd9f3e61faa63a9c0dfe88b13ea9778c3ca2fe022ecc273c2be458f3"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "slap_v1_rr2.flac",
+     "sha256": "140b691db1909dc46cd0b48f5b5e29b224dd7d877d955c6c7d003b6226e96860"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "slap_v2_rr1.flac",
+     "sha256": "b428910afd63e51d653b6e82d62bad4e2d94b4b0aa40283a08c45f649ed6c539"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "slap_v2_rr2.flac",
+     "sha256": "bbad36943705ed9ea5cd63a2f5d97feb17ce04f7be79f6a8456739cff30a74f0"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "slap_v3_rr1.flac",
+     "sha256": "7678d8fe3b4bc145b43ad486ceccb8afcd74404e171319a1bdd7ebac71484924"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "slap_v3_rr2.flac",
+     "sha256": "45688736424a10f9c321cb60e6156e608253a9c7fbcdaaa22170b2c3ecf8bcaa"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "tom_v1_rr1.flac",
+     "sha256": "3bc7dd8538ee7990eca28338f5c62c759c2c29e5b18cd60ee6a643d844cf38bf"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "tom_v1_rr2.flac",
+     "sha256": "84c87713014f8f52de04e4eaca85a03cd429431044777cbaabe6b666e0586e47"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "tom_v2_rr1.flac",
+     "sha256": "91f395d8275aa5d9fb1ae9e2c3626e7f39c463840b5c3cae9658265755e1700f"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "tom_v2_rr2.flac",
+     "sha256": "a5ea1c97c73bd32900f257cb466159cb571f051f574e233425d4d279280550ba"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "tom_v3_rr1.flac",
+     "sha256": "ea627780adf96978986ac78325bee5f8ebc9035e3acd0f59e2231f3fd3e049a3"
+    },
+    {
+     "collection": "guitar-body",
+     "path": "tom_v3_rr2.flac",
+     "sha256": "0ea46446e98e8f336982611ee1cf34e7365357244aa4a2f4e8a24dfcf619a217"
+    }
+   ],
+   "collections": [
+    "guitar-body"
+   ],
+   "preview": {
+    "file": "previews/kit-guitar-body.m4a",
+    "bytes": 33685,
+    "sha256": "81d2bae053b67058205fa052e4bb129e20f29fc6825c6a559bc31b6280d806fd"
    }
   },
   "kit-hand-percussion": {
@@ -8786,13 +9731,277 @@
     "sha256": "e4c549b8f2cf005b3d26264ee0d83ebfecb0258445926a28754c4dd4c11e957d"
    }
   },
+  "kit-tabla": {
+   "file": "core/kit-tabla.m4a",
+   "zones": "core/kit-tabla.json",
+   "bytes": 256845,
+   "sha256": "d8d85ceaf6160b4a7d7b51b9144dc4be8d79807ae04e55fd694652d20ba52dab",
+   "zonesBytes": 27398,
+   "zonesSha256": "e1a331a5a8ad970d3b9b316d4164c01da824007d613e25c31a8e4db7d6a95e81",
+   "pcmSha256": "8fd773fc9edba0b01fefcfc81342cbf13cb001c1f86705e51a01bc79e38b93c9",
+   "ramBytes": 1187650,
+   "rate": 32000,
+   "channels": 1,
+   "codec": "aac-lc 128k mono",
+   "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+   "kind": "kit",
+   "tier": "percussion",
+   "zoneCount": 48,
+   "layers": 1,
+   "variants": 3,
+   "level": {
+    "reference": "piano-v2",
+    "referencePitch": 61,
+    "referenceTop": 104,
+    "referenceLUFS": -33.0,
+    "measuredLUFS": -33.0,
+    "gainDB": -10.61,
+    "makeupDB": 0.0,
+    "offsetDB": 0.0,
+    "levelTop": 127,
+    "levelZones": [
+     0,
+     1
+    ],
+    "window": 1.0
+   },
+   "recipeSha256": "0e17faaa3b1915b43ffea741b5db84b5a367d6753e085ed3e58b7a7e55e33df3",
+   "source": {
+    "collection": "tabla",
+    "url": "https://zenodo.org/records/4327350",
+    "commit": "v1-tabla",
+    "licence": "CC-BY-4.0",
+    "credit": "Tabla: Tabla strokes dataset by Subodh Deolekar — https://zenodo.org/records/4327350 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Strokes were selected and levelled; the glides are made from open strokes.",
+    "creditRequired": false
+   },
+   "sourceFiles": [
+    {
+     "collection": "tabla",
+     "path": "dha_rr1.flac",
+     "sha256": "8c8e368238c05149806924bcf4900854b0a07f6b43e08209cdd76c03d683d44b"
+    },
+    {
+     "collection": "tabla",
+     "path": "dha_rr2.flac",
+     "sha256": "8cf4047080e59f4723cbb6c1939f323b255a7ab295b0f37218721819c5a67af2"
+    },
+    {
+     "collection": "tabla",
+     "path": "dha_rr3.flac",
+     "sha256": "d8fb8367adbc1b07862da5f37790b0a1a128d40d1700b2a0514c18b0703598a2"
+    },
+    {
+     "collection": "tabla",
+     "path": "dhin_rr1.flac",
+     "sha256": "cdc4d43f7359a65f079f0f5900148e0dc5f556f778962679aacc34bff35d7452"
+    },
+    {
+     "collection": "tabla",
+     "path": "dhin_rr2.flac",
+     "sha256": "7cedae0ff087e4b0a491ae3e97ee19fe8c62d6db469a2881af28753ec508712b"
+    },
+    {
+     "collection": "tabla",
+     "path": "dhin_rr3.flac",
+     "sha256": "c28f6c0cf846f939ec9b8d6e75133eb867981c648387b991f6e21a357e96e7b2"
+    },
+    {
+     "collection": "tabla",
+     "path": "ge_rr1.flac",
+     "sha256": "337749171a49649a2d71f1f56edc1fa695a070276a465337332009440127e066"
+    },
+    {
+     "collection": "tabla",
+     "path": "ge_rr2.flac",
+     "sha256": "a8130327b51b96305504fa56a0b726d32737634e89bbfdd56e6f192246824aa8"
+    },
+    {
+     "collection": "tabla",
+     "path": "ge_rr3.flac",
+     "sha256": "17798f3116e455acfda522b39149c85b97da7951e1421d80e19ca4936dd9122d"
+    },
+    {
+     "collection": "tabla",
+     "path": "geglide_rr1.flac",
+     "sha256": "aaecb32c0c06188428eb27055decfa449618536b699165fc7bf2bf7fee4ea534"
+    },
+    {
+     "collection": "tabla",
+     "path": "geglide_rr2.flac",
+     "sha256": "25424b6f743d6b84974aea67ff868ee45c9d53ae7f7f5c2de08b1b028ac40117"
+    },
+    {
+     "collection": "tabla",
+     "path": "geglide_rr3.flac",
+     "sha256": "ca31e4fbcd0b122d1a69edd2bac0af0db38deb0702eadc5dd8062ce4689f2288"
+    },
+    {
+     "collection": "tabla",
+     "path": "ka_rr1.flac",
+     "sha256": "b9f12eb4cd9710eeb47324fd8b791cc651cae7ebe649f350d783d9a2c9a48ae5"
+    },
+    {
+     "collection": "tabla",
+     "path": "ka_rr2.flac",
+     "sha256": "2661ef835b38c2068e23465e047fddd150c56b6c7ed2d4ad892942b12194c3f6"
+    },
+    {
+     "collection": "tabla",
+     "path": "ka_rr3.flac",
+     "sha256": "c813f5530820338481ec1590b954bc1eda63a2255ae24f0ca2e021767aaacf0d"
+    },
+    {
+     "collection": "tabla",
+     "path": "na_rr1.flac",
+     "sha256": "3d05347ecaaa957165778eaf20e6fe4ce6cbd7e4b044b76f10413250806f685a"
+    },
+    {
+     "collection": "tabla",
+     "path": "na_rr2.flac",
+     "sha256": "5261e5b8689194384a3d0093afcc33befb179024012aa6563acecb5f938d6cd3"
+    },
+    {
+     "collection": "tabla",
+     "path": "na_rr3.flac",
+     "sha256": "42d17708d50f58d65a8bbb8ecad2545d4715fd2f08e96ce5531c79782219ee5b"
+    },
+    {
+     "collection": "tabla",
+     "path": "nasoft_rr1.flac",
+     "sha256": "63dcff8c569887f39d1d1aaf748f9d4a428ff612af49af8befe95869d659175e"
+    },
+    {
+     "collection": "tabla",
+     "path": "nasoft_rr2.flac",
+     "sha256": "17432ba2a87c1686def3b20631755e809a3e0e919435cbc7f46d0458e42202b9"
+    },
+    {
+     "collection": "tabla",
+     "path": "nasoft_rr3.flac",
+     "sha256": "d173658e970c011fd69b8aa2e43d3822a4af46c624e89b179cad20306701c9f2"
+    },
+    {
+     "collection": "tabla",
+     "path": "te_rr1.flac",
+     "sha256": "549f01b0d8205a4800d62df449a77c23564c82743e6f17ed89c4a8e039a3e9e6"
+    },
+    {
+     "collection": "tabla",
+     "path": "te_rr2.flac",
+     "sha256": "d2bc256379e68d9ef2ef3a702b8dde19fe47ad62a6b46f93ee32d934a7e1f62e"
+    },
+    {
+     "collection": "tabla",
+     "path": "te_rr3.flac",
+     "sha256": "01cf1306fafbaee5a836da5c4cffaafe3cb4c6044421d1161f957ac2856933ac"
+    },
+    {
+     "collection": "tabla",
+     "path": "tet_rr1.flac",
+     "sha256": "52721fbd3a8dc2f9a76fead80cb8027817db49ce7e97daf7806e0c63ec791f90"
+    },
+    {
+     "collection": "tabla",
+     "path": "tet_rr2.flac",
+     "sha256": "074c6025fc80d4b919de14cd66bebe009f5b2f656ad436c72abee492637c2915"
+    },
+    {
+     "collection": "tabla",
+     "path": "tet_rr3.flac",
+     "sha256": "71cee7108ad92d0f879e2926676b92396061535c0425bccff0583b654330097b"
+    },
+    {
+     "collection": "tabla",
+     "path": "ti_rr1.flac",
+     "sha256": "de6fbe3ea3ebd091227302161a877dc2406650ff9903f06e289e0d2931b530f2"
+    },
+    {
+     "collection": "tabla",
+     "path": "ti_rr2.flac",
+     "sha256": "e488f861dd75384b816b6d79c5f64670e844e31c4f07563d87302cf5b8f5daeb"
+    },
+    {
+     "collection": "tabla",
+     "path": "ti_rr3.flac",
+     "sha256": "d586a2a9bba15c5ee89e00fa7e5e140057b85829f1cbece2a693827a430c073a"
+    },
+    {
+     "collection": "tabla",
+     "path": "tin_rr1.flac",
+     "sha256": "7ac7dd081c50bd7c92b86410533675e5cc9807be33a9af9b6600f16390f27d00"
+    },
+    {
+     "collection": "tabla",
+     "path": "tin_rr2.flac",
+     "sha256": "f5f26591dde1609f07a471b20fd6abe4b8d69d7d847477dbc9e83ac5e4a8c6b2"
+    },
+    {
+     "collection": "tabla",
+     "path": "tin_rr3.flac",
+     "sha256": "ca8078a96c63f8b0f4569ef98fa58b9b6c14bea76690933d28f1f681b063a6cf"
+    },
+    {
+     "collection": "tabla",
+     "path": "tr_rr1.flac",
+     "sha256": "30199d734ad6f6dabc167ed1f1e3f767c0d1e4c9857ef4d0be226acce6a2c0b4"
+    },
+    {
+     "collection": "tabla",
+     "path": "tr_rr2.flac",
+     "sha256": "d5f2ab278a88cd41dae36b864d2a39987a26f28213a4bc837d58577d1c4347dc"
+    },
+    {
+     "collection": "tabla",
+     "path": "tr_rr3.flac",
+     "sha256": "0b40c438b620e8785e2f5d7c03545b46d534ff93fb9cf79d42949463cc830be8"
+    },
+    {
+     "collection": "tabla",
+     "path": "tu_rr1.flac",
+     "sha256": "1424e8f9ef65324577e260ea145de0f7715386161ea31b6480b0e237d2b0ea5b"
+    },
+    {
+     "collection": "tabla",
+     "path": "tu_rr2.flac",
+     "sha256": "5b9e2655ca2dc4c09195317eb63844e1a587f4c906a0113e33f19ae6fb96b257"
+    },
+    {
+     "collection": "tabla",
+     "path": "tu_rr3.flac",
+     "sha256": "d938460ece825530b3b25cb0913dc18a9e68dd2877022e75070be2f9b0c66f1c"
+    },
+    {
+     "collection": "tabla",
+     "path": "tun_rr1.flac",
+     "sha256": "cde6f20444d5739ed309a74266663bfb3d826d8d3c23ee9a72ed539be8f34dd8"
+    },
+    {
+     "collection": "tabla",
+     "path": "tun_rr2.flac",
+     "sha256": "0a97b5aa882b35850deee07c7f79665c2677f66cab12416be1a8f63771a7c040"
+    },
+    {
+     "collection": "tabla",
+     "path": "tun_rr3.flac",
+     "sha256": "6e6eb6295d193392147b2f8fd8e81ed6c503d06ed883d5f50370fdec073611fb"
+    }
+   ],
+   "collections": [
+    "tabla"
+   ],
+   "preview": {
+    "file": "previews/kit-tabla.m4a",
+    "bytes": 33701,
+    "sha256": "a858d8ad1b1efa32c5261198dd671f435350d013f922a3a2bfb0b3dce242ff0e"
+   }
+  },
   "mbira": {
    "file": "core/mbira.m4a",
    "zones": "core/mbira.json",
    "bytes": 305184,
    "sha256": "c7cd2642f2ef3e8b049bb2bfb056995228dad81700754ca9925ef46afc7e3a00",
-   "zonesBytes": 9226,
-   "zonesSha256": "f25f5678a32fe9b21dda6671991ee4e821e90cc222d479f3a5b6cf769711702a",
+   "zonesBytes": 9660,
+   "zonesSha256": "4e2975e82a338219041c1ef0c8ee3c5549d4f9f8134e91d32cf24ab954bbec29",
    "pcmSha256": "059c09d455e7eb936ca6cc5cc934ca2badf4f5bd170cdf931772874fd6d9f0ff",
    "ramBytes": 1331200,
    "rate": 32000,
@@ -8819,7 +10028,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "fefc3846c6658c500b278084973b77cbb5cb8924552890bab99da3c654df471f",
+   "recipeSha256": "85b17fd4971b287b17a5def2e4cee3aad4f0907a8da5a43691bce7a696072ff0",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -8900,8 +10109,8 @@
    ],
    "preview": {
     "file": "previews/mbira.m4a",
-    "bytes": 31605,
-    "sha256": "1af076f4309df77941dbc07608d51705117596a4c5d5414179453214acf4b947"
+    "bytes": 31515,
+    "sha256": "533e9db034f18f47234728265a5121327bc2fa95effe04ea31465b35c2967d93"
    }
   },
   "nylon-guitar-v2": {
@@ -8909,8 +10118,8 @@
    "zones": "core/nylon-guitar-v2.json",
    "bytes": 1140287,
    "sha256": "099e8fb8240d7283569b6f1bb0e189757e436ba18f0c2ec671eaa85dca7c79f8",
-   "zonesBytes": 30963,
-   "zonesSha256": "5f51af43622466fd1172fd7d2bba137ab34c4e2429a3ab976761b103f39fad54",
+   "zonesBytes": 32031,
+   "zonesSha256": "d6504735ba61af577ba8efaf1ddf09ad651eb3aca6b15f9b674e59cf27df86d6",
    "pcmSha256": "e47dbcab560b6aee70b9d93518faf20c31ad270c29d546f96d629e578a8b3ae6",
    "ramBytes": 5846666,
    "rate": 32000,
@@ -8937,7 +10146,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "235c7371c6fa9661dc09ee230db24105aeb124d4c0069de3d76031b1773f8868",
+   "recipeSha256": "359d57b04924443ed3894261e484329199453d1417eaab0232fd1738857bd66e",
    "source": {
     "collection": "meta-open-sound",
     "url": "https://github.com/facebookincubator/Meta-open-sound",
@@ -9193,8 +10402,8 @@
    ],
    "preview": {
     "file": "previews/nylon-guitar-v2.m4a",
-    "bytes": 33798,
-    "sha256": "8e6552953515738482869b05e1d8eb0b682963d7424956d401c9e43b5d797ea6"
+    "bytes": 33734,
+    "sha256": "de2f16655c47209dde2840dd3b83d636d3bbee9b05f60a34b607977e1550345e"
    }
   },
   "oboe": {
@@ -9202,8 +10411,8 @@
    "zones": "core/oboe.json",
    "bytes": 152049,
    "sha256": "48b1490da7708c7d3b6690da8bbb31dc6e9b3a3c717f3513bb6faa9a08e31b01",
-   "zonesBytes": 6147,
-   "zonesSha256": "dcefa00009c4d1995ee827ed68ea81693fdeeb92cdeb58bef63080c067cc2e20",
+   "zonesBytes": 6347,
+   "zonesSha256": "31a564bd0dd600c1ea069c146b21f31641a07f89e86bef44036110428721d87d",
    "pcmSha256": "11b2d65f35c4aaa930f81843b9633234e935f16314f8a95f61a41798d936bff8",
    "ramBytes": 744836,
    "rate": 32000,
@@ -9230,7 +10439,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "573f1c435105895683ed49b28a9cf34d10520c39940d201f6a452343545d7114",
+   "recipeSha256": "af7997ff7397a3bfb262ee41934b52656e5fba738b0ea1931ea6e12d262bd2c8",
    "source": {
     "collection": "vsco2ce",
     "url": "https://github.com/sgossner/VSCO-2-CE",
@@ -9291,8 +10500,8 @@
    ],
    "preview": {
     "file": "previews/oboe.m4a",
-    "bytes": 33768,
-    "sha256": "5b84d71c9ee5abcbf287c5caf1b7468c63649547627cbe621c3c0ef355117aeb"
+    "bytes": 33733,
+    "sha256": "e257a43691c2094049dbbd346fc4bbe881ea11b2ad531d3c719cd903b6ab21e7"
    }
   },
   "ocarina": {
@@ -9300,8 +10509,8 @@
    "zones": "core/ocarina.json",
    "bytes": 88015,
    "sha256": "366e03dc690af468c199be304da4b3a1ac0e3501b0c7fb302e61fd0fe31dfd23",
-   "zonesBytes": 4629,
-   "zonesSha256": "3a843b6c4b27ae9f8771cadd3b286571a07e323ca052f488fae7eee36f8021f7",
+   "zonesBytes": 4806,
+   "zonesSha256": "2be6a67b79b3001f2311c536329f1cdce1c5dbe02ba635f397298942f02c2c21",
    "pcmSha256": "70aeb70752e7e36ae0086be580957093fa28ec5433d31036d62bbb7d8d7cb9e9",
    "ramBytes": 453868,
    "rate": 32000,
@@ -9328,7 +10537,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "16584d5e716003c98e9be6280695c409eb8e3422cfbd7fafcca53cc880b2bf27",
+   "recipeSha256": "8f1fe1091a3498ee697a2d6f52e41432048f778abfba16d14772ee4e516d06db",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -9374,8 +10583,8 @@
    ],
    "preview": {
     "file": "previews/ocarina.m4a",
-    "bytes": 33662,
-    "sha256": "fa45366ca824dc07831865e5436c8ad9fdf9e2110402baf989cfeb26394745aa"
+    "bytes": 33615,
+    "sha256": "f4a5c2cd3164c2385325d79606de06613cba2e7be62c04d6563c642b1cf685b8"
    }
   },
   "organ-church": {
@@ -9383,8 +10592,8 @@
    "zones": "core/organ-church.json",
    "bytes": 740500,
    "sha256": "bc687c47b91f55a2b3521c6d19346325ea98486fda34c776ff6d976ae95a7d86",
-   "zonesBytes": 26631,
-   "zonesSha256": "8bbe8ea12d8cfa6543744e888f4c61b24bbb8a856491d90013163344f4f08115",
+   "zonesBytes": 26984,
+   "zonesSha256": "cc972939a2a20e63d157c0141f68a2492206e1890426b1b40e905a5f0d78e80c",
    "pcmSha256": "0bb53e31496f2690856c464375ecc194a30ddae433e92319356263ab925347de",
    "ramBytes": 3593812,
    "rate": 32000,
@@ -9411,7 +10620,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "9c346aa00bb5e5b9790a027931b41d1352ce519b494bff429022586ff19c9ddb",
+   "recipeSha256": "c9b3d3c7e56e86a9dc9e3185836a47682b70f191743b9372fbcee08e1f609c64",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -9637,8 +10846,8 @@
    ],
    "preview": {
     "file": "previews/organ-church.m4a",
-    "bytes": 33646,
-    "sha256": "bf79b14cb675aa767b4a90e4683f0e5c345759e837177a6bbcb18523b87b2978"
+    "bytes": 33612,
+    "sha256": "e6623f4b80786616513c89f1c8c28daa6f43862a23ee065fc791aae2bfd702bb"
    }
   },
   "organ-drawbar": {
@@ -9674,7 +10883,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "7c982c678f6363422e69e01a473a5f06cac9aa3236a063329fb5bd34dc01556e",
+   "recipeSha256": "f4f797c1f69f83c72a857b3d7401056d3f18071bf1fd359fc089191a8e4d18bf",
    "source": {
     "collection": "freepats-drawbar-organ",
     "url": "https://freepats.zenvoid.org/Organ/DrawbarOrganEmulation/DrawbarOrganEmulation-SFZ-20190712.tar.xz",
@@ -9779,8 +10988,8 @@
    "zones": "core/piccolo.json",
    "bytes": 75182,
    "sha256": "d9fd995318c2df304195fdd742750fbbd2072e028384b48ae22c27ad81aa2402",
-   "zonesBytes": 3834,
-   "zonesSha256": "5def6bae9aa0da379daff86b34da8f9839e4f7300a16cd3c924b02b26a1e7d72",
+   "zonesBytes": 4050,
+   "zonesSha256": "d1c8ad61d7720c0832dd2a3c1963f831e9c993785e1b6b137f580eb708ea905e",
    "pcmSha256": "727c13b13972c2c344a3bff6973fdb207c9af777365174cf8b135d085fa12343",
    "ramBytes": 381278,
    "rate": 32000,
@@ -9807,7 +11016,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "e764752e0843ce97614b3bcbbe00c74017045f2cfcea4bed7eb2986ba38639d0",
+   "recipeSha256": "e2984bba879d4c70acd7e3c576323ed09bd0a4e8f2f6807dab1986583d8165e3",
    "source": {
     "collection": "vsco2ce",
     "url": "https://github.com/sgossner/VSCO-2-CE",
@@ -9848,8 +11057,8 @@
    ],
    "preview": {
     "file": "previews/piccolo.m4a",
-    "bytes": 33786,
-    "sha256": "ae9818779a1cecf452bca3054a696f73e7b3e7a35a1aab127d00566104ab0ae4"
+    "bytes": 33773,
+    "sha256": "93283d76ea011b681713f1c0ea4d5b7701db7a2bd0110a17c9231d6213ab7f6d"
    }
   },
   "psaltery": {
@@ -9857,8 +11066,8 @@
    "zones": "core/psaltery.json",
    "bytes": 158480,
    "sha256": "d676bde474bf3391fe50be5dfa8842e1effd4819cb7c0344c6e81d004ba85ec5",
-   "zonesBytes": 5823,
-   "zonesSha256": "da20c35637fabd443d29325cca369f7e6e607b54e6b8de3b626f3cf6f68b7c49",
+   "zonesBytes": 5944,
+   "zonesSha256": "df0971df5a63762e6f4ebfaf71a93eadd6410de9ac857945cd50c22729e95702",
    "pcmSha256": "b23ecce3d38596b86fe030203f3de00466fe0168d8139511cf5287cf0c71273a",
    "ramBytes": 848448,
    "rate": 32000,
@@ -9885,7 +11094,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "3266de15f470856f9fb162ec4ae1d9796d85c0ed05e10ed12f85d71205cb141e",
+   "recipeSha256": "36adb0a18d1951f14a65842d7679ee4438896aa3aa6c5864478bb44ccc02d030",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -9941,8 +11150,8 @@
    ],
    "preview": {
     "file": "previews/psaltery.m4a",
-    "bytes": 32630,
-    "sha256": "726df64f9524fa4868224a8c78904171cf34d2d4e2e1d2043c32280b1aeedcde"
+    "bytes": 32649,
+    "sha256": "784e5498afc7f5aa5ebb4cc25958ef5e388f0f7e12cf04d74c0541be4500dbfe"
    }
   },
   "recorder": {
@@ -9950,8 +11159,8 @@
    "zones": "core/recorder.json",
    "bytes": 136070,
    "sha256": "54b96d37928970957d90c42ce7df4aedb6f6cbd27db37a1805838afed579839f",
-   "zonesBytes": 6599,
-   "zonesSha256": "84dea455645c226fc421e97e23fe914785b8d9e0f619cc06562a6c2e7bfc6d34",
+   "zonesBytes": 6920,
+   "zonesSha256": "177b65ac04de750fe17e8494c005cd650f073a31170150073a929479e9f6f10c",
    "pcmSha256": "274fc342a0a317b2675273b961ac0562b9a8fe77154d1d4af5528fbcaa120d11",
    "ramBytes": 696694,
    "rate": 32000,
@@ -9978,7 +11187,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "3294eb64f50ebe574be69fc8dcd98c8a25160255d3a73ce5f68e0dccc280297d",
+   "recipeSha256": "95728c8e55a2211fddd7c1fa5ae872540efd79af2f2e73bec6d7cb36870b8564",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -10039,8 +11248,8 @@
    ],
    "preview": {
     "file": "previews/recorder.m4a",
-    "bytes": 33617,
-    "sha256": "2b5c2754a7c53860b293642dadeedd45be4e9221639603161e89d19782db52e8"
+    "bytes": 33755,
+    "sha256": "e6cb4fcb744bdbbde46ae9827d71b361314751309ad45a84e2843b9af97b7a9c"
    }
   },
   "rhodes": {
@@ -10048,8 +11257,8 @@
    "zones": "core/rhodes.json",
    "bytes": 1164813,
    "sha256": "2fe8f668826c9e8a717363488cd8a51a14d87a6d3d923301669fdf748f13153d",
-   "zonesBytes": 26262,
-   "zonesSha256": "9ca51a9d990bc34a39abbf7cdc92545f969a25e68f193693993e412f233b5838",
+   "zonesBytes": 27190,
+   "zonesSha256": "cf602bd24a7d88a6e2a406504f315496fbd489c2dad94ab1bad84fabde3df7ad",
    "pcmSha256": "49e5513289963862b0af22f6ccb03e66af536b7da3d1cdd18d92801cc72c96df",
    "ramBytes": 5982714,
    "rate": 32000,
@@ -10076,7 +11285,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "b547e78e0dfed706a019e29e9b2ecf113f1b5071a153a76777f276208880112a",
+   "recipeSha256": "245fcef7e56b167783b2bbf0de69c51246a1509f3d45487d59d4bf2f52679fe5",
    "source": {
     "collection": "jrhodes3d",
     "url": "https://github.com/sfzinstruments/jlearman.jRhodes3d",
@@ -10317,8 +11526,8 @@
    ],
    "preview": {
     "file": "previews/rhodes.m4a",
-    "bytes": 31629,
-    "sha256": "733f2ca0457a413914dbf48d2edd32cce378697dfddb5d4ba8740aa16dd768a0"
+    "bytes": 31751,
+    "sha256": "2cc91ece854d21a3c31e06b407a330f218512e9512518668481eb34276d38697"
    }
   },
   "sax-alto": {
@@ -10326,8 +11535,8 @@
    "zones": "core/sax-alto.json",
    "bytes": 392116,
    "sha256": "38c1e20c0d28ecd48309ebab3bc230a82bc249272a55caa57279941eb20a66ca",
-   "zonesBytes": 14853,
-   "zonesSha256": "400aed4610c2740626cfa299c39e7ec35f4260a2f7d71720ae12c4844ae8a508",
+   "zonesBytes": 14957,
+   "zonesSha256": "1ceb74da22662adfa089e098e4779dcfc1f92fd2aa5300f12d64b26fa45bcb84",
    "pcmSha256": "5bc0dbbf8391541af37ce8e82ac7326e504396c82c61cbf5059ae2111158d4e6",
    "ramBytes": 1843068,
    "rate": 32000,
@@ -10354,7 +11563,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "5444ffcbfabbba64a52614b78a55a4cb7ad29888954f4055bb859d74ba782889",
+   "recipeSha256": "54d1fc23b142d3b08a20bef0a35dac987c008bf3fec8794a2bd21147f334f44a",
    "source": {
     "collection": "karoryfer-weresax",
     "url": "https://github.com/sfzinstruments/karoryfer.weresax",
@@ -10490,8 +11699,8 @@
    ],
    "preview": {
     "file": "previews/sax-alto.m4a",
-    "bytes": 33660,
-    "sha256": "237c7e17fd9c8da476ce8ae29ba0b80729c0babf75d4d6e1e47995f21cbb54eb"
+    "bytes": 33630,
+    "sha256": "35d64973825e4398a9cd62706cdea8bee65381dbca47718d14e397d5b52b1b1d"
    }
   },
   "sax-baritone": {
@@ -10499,8 +11708,8 @@
    "zones": "core/sax-baritone.json",
    "bytes": 644658,
    "sha256": "a073eb537ef6a4662969e5097c7dcac6ccc873ed7ce480849e1b02aca0b6803b",
-   "zonesBytes": 14740,
-   "zonesSha256": "8a5b8ec34b5cdbee67faa9d1ee7259b1fd2be48dfc9a98a97c2c934b959bfa41",
+   "zonesBytes": 14892,
+   "zonesSha256": "29c437e993c439b2a8455b6956b9a2f9fd686a1339a94bd1a2ba2efee684f61e",
    "pcmSha256": "1a999c657c79fd8874c24256068926c7db9f54ab332b93ca4960ca8d89659def",
    "ramBytes": 2642188,
    "rate": 32000,
@@ -10527,7 +11736,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "341fa65e1d6b3b5569392d8f6728a56fa493e85688e9d79f769518f7e6bdd1cf",
+   "recipeSha256": "bcaa6b4d07ba839a6f92b52e26a72f21b234522abfbc68b2ec06b15b79c36767",
    "source": {
     "collection": "karoryfer-bear-sax",
     "url": "https://github.com/sfzinstruments/karoryfer.bear-sax",
@@ -10663,8 +11872,8 @@
    ],
    "preview": {
     "file": "previews/sax-baritone.m4a",
-    "bytes": 33644,
-    "sha256": "889f27058bd4a1cc3ca55b5b37ee1c7a6423372219f1e7caef9121a87b9ebd14"
+    "bytes": 33654,
+    "sha256": "c178f35e80a7e9cbfce7960114f28ef39c7e95d80133befb4513ecf4321c1c74"
    }
   },
   "sax-tenor": {
@@ -10845,8 +12054,8 @@
    "zones": "core/strings-ensemble.json",
    "bytes": 631207,
    "sha256": "6d2c8f64bd61780e3747eab52185dbabc4ba6f3abbcb84ee07a820a976eb60cd",
-   "zonesBytes": 19919,
-   "zonesSha256": "24c52b94c0e07e77b8efd694b455171d8233135790ee8e83338fcac8c3510a38",
+   "zonesBytes": 20248,
+   "zonesSha256": "1d00a1347f1fd32b82311f0b09a6f33f9fbab0f94d4497b3f3059e7e8df4e053",
    "pcmSha256": "b093b131bd0b288e8d110b55c15aa41f13bf5c239db8be31c6f1aa58f54f6f2b",
    "ramBytes": 2832418,
    "rate": 32000,
@@ -10873,7 +12082,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "a33fd4e31ba968873abc50bd38161d888137727e9748606343d305fd8d50d52f",
+   "recipeSha256": "2afbbc97d0b3c46b611e330bd88f958d70e3e0e72b9f4fc307326109732320c7",
    "source": {
     "collection": "vsco2ce",
     "url": "https://github.com/sgossner/VSCO-2-CE",
@@ -11049,8 +12258,8 @@
    ],
    "preview": {
     "file": "previews/strings-ensemble.m4a",
-    "bytes": 33719,
-    "sha256": "9bddef16eb67c07eb8bfaf235bf7dad151e1643a2bae38662db3ac5098edd329"
+    "bytes": 33708,
+    "sha256": "d7aac25874114f71ed23f01aad0a203f6fe40ac5300ecaf55ff903d08f04ceda"
    }
   },
   "strings-pizz": {
@@ -11058,8 +12267,8 @@
    "zones": "core/strings-pizz.json",
    "bytes": 274411,
    "sha256": "b88f46e402a24510cd9654ef5781a22aae34f327ac7b9562318e3601ce0a79bf",
-   "zonesBytes": 18352,
-   "zonesSha256": "b6d5115eb4bc003251460ed88b4dd960faf84a193b7837f2a22d8b13da626ba6",
+   "zonesBytes": 18969,
+   "zonesSha256": "a62e137fe4954e968ddfa82514e7b81f5424c16fb0c5d6bcecb53f72ed798352",
    "pcmSha256": "bb21db5f20756dd9016fcc54aae23dc54532ad88c60d7655876f1d41dad0842e",
    "ramBytes": 1411404,
    "rate": 32000,
@@ -11086,7 +12295,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "80bc7e664f722d8b4929c704a9e98350ffc2c601815b43941f516e11e6e1a03f",
+   "recipeSha256": "e222ec4d5a00d0b04b0caa9ebae0ae37bc66517940cb6fbd5402f653387ae373",
    "source": {
     "collection": "vsco2ce",
     "url": "https://github.com/sgossner/VSCO-2-CE",
@@ -11252,8 +12461,8 @@
    ],
    "preview": {
     "file": "previews/strings-pizz.m4a",
-    "bytes": 20537,
-    "sha256": "036b060e70690902bdffb9d2e7c1021440a8a41fa1858dedde598759c40a96cb"
+    "bytes": 20579,
+    "sha256": "395335ea68f90d996ee5874f512829ce37f645a6bd898ea4cf1aadff227dcd22"
    }
   },
   "strings-spiccato": {
@@ -11261,8 +12470,8 @@
    "zones": "core/strings-spiccato.json",
    "bytes": 390568,
    "sha256": "2e9eaf70f798541ed0eb22b75da1f3bf120901b52c6d6f55037680f02d47b3df",
-   "zonesBytes": 37992,
-   "zonesSha256": "3fd78153563bd038557f36b352bfb0e124c1b9f3edc9dbecf0608a31edfd70c5",
+   "zonesBytes": 39215,
+   "zonesSha256": "c7bf38c97dc8e8117e06393f70011014f767b0bb7aa3a66b3116f8d317bdb377",
    "pcmSha256": "65b42183e6e63829e52e610211d41ef099122a057c6801d95e40ef0a62052ab7",
    "ramBytes": 1705984,
    "rate": 32000,
@@ -11289,7 +12498,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "f96ff0d39b264d2da97ad83a77b93f9362122ee9a5751021cf1c4086f82de91c",
+   "recipeSha256": "0dfd79dd429481f3a21e7a470b2659da84d8ffd4abf474f5060108dd0bb44e3c",
    "source": {
     "collection": "vsco2ce",
     "url": "https://github.com/sgossner/VSCO-2-CE",
@@ -11625,8 +12834,8 @@
    ],
    "preview": {
     "file": "previews/strings-spiccato.m4a",
-    "bytes": 14396,
-    "sha256": "c7b4735dc3116f9bddbfe6f6268b1cb4b6e85112c99065a628adf6b1dc2e6fed"
+    "bytes": 14460,
+    "sha256": "4a63d599b0cf6600324f85d509fbd9ce4a07912ef42572ae2d88baee687e2861"
    }
   },
   "strings-tremolo": {
@@ -11634,17 +12843,17 @@
    "zones": "core/strings-tremolo.json",
    "bytes": 351153,
    "sha256": "ce267a9d1219979a6912cedc997dc85292e9f8bea85ca5d9361fbd3fd8097b4a",
-   "zonesBytes": 13883,
-   "zonesSha256": "0da919d23cdd521b2559d0b5f3584b9fc55f367f256b6098edd880b24a0d0dfc",
+   "zonesBytes": 13021,
+   "zonesSha256": "5a64fe283a906a6f5dc3ddb71f8a474412bf2d5a4b8af725e48dc19da856f942",
    "pcmSha256": "fda939735ad8d3dd34dde830a5237a442c1d2b648967ae2e83ce11b6db0da8e4",
-   "ramBytes": 1691840,
+   "ramBytes": 1553232,
    "rate": 32000,
    "channels": 1,
    "codec": "aac-lc 128k mono",
    "encoder": "ffmpeg version 6.1.1-3ubuntu5",
    "kind": "melodic",
    "tier": "looped",
-   "zoneCount": 22,
+   "zoneCount": 20,
    "layers": 2,
    "variants": 1,
    "level": {
@@ -11662,7 +12871,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "13eeee4aee0409cdf0f31bc9f6d81fa0b8e3e797ecfd56f9d7ef598a3f5cb29b",
+   "recipeSha256": "5231b55e294dab8be1b1f7a5e750baa154809944de8bf766ec226f2f5af425a1",
    "source": {
     "collection": "vsco2ce",
     "url": "https://github.com/sgossner/VSCO-2-CE",
@@ -11674,18 +12883,8 @@
    "sourceFiles": [
     {
      "collection": "vsco2ce",
-     "path": "Strings/Cello Section/trem/trem_B1_v1_1.wav",
-     "sha256": "1265edc8da69832f63a2bc3953488a48d4812478084e4d0b0c6c5fa45a3d6304"
-    },
-    {
-     "collection": "vsco2ce",
      "path": "Strings/Cello Section/trem/trem_C1_v2_1.wav",
      "sha256": "c62cd4794ac14f9956177a88ca53783368ca2581b3d61120e63e9f30f580f740"
-    },
-    {
-     "collection": "vsco2ce",
-     "path": "Strings/Cello Section/trem/trem_F2_v1_1.wav",
-     "sha256": "4dc64fd269ed7e86c5db56e99b5e6291c15e8d3b39876d064eee07e5be08cad2"
     },
     {
      "collection": "vsco2ce",
@@ -11694,28 +12893,13 @@
     },
     {
      "collection": "vsco2ce",
-     "path": "Strings/Cello Section/trem/trem_G1_v1_1.wav",
-     "sha256": "e920881183482db9b77de7e7bdc6d1c68e4952254bfbc915ce9811aa576e366f"
-    },
-    {
-     "collection": "vsco2ce",
      "path": "Strings/Cello Section/trem/trem_G1_v2_1.wav",
      "sha256": "3409e8c7c88c19d428fd136dcaf0dfe2738d87d8a9f137afc7c28188c7fba426"
     },
     {
      "collection": "vsco2ce",
-     "path": "Strings/Viola Section/trem/Violas_trem_B2_v1_rr1.wav",
-     "sha256": "99cc4e8dab3b5f6bdcbc785e35ad9a317cbfaf635240ee74dc88b006a304a1b7"
-    },
-    {
-     "collection": "vsco2ce",
      "path": "Strings/Viola Section/trem/Violas_trem_B2_v2_rr1.wav",
      "sha256": "aa994cf31924251bbd7abcfa6335917720c2a5a801f13ca4016e3c63fceed59f"
-    },
-    {
-     "collection": "vsco2ce",
-     "path": "Strings/Viola Section/trem/Violas_trem_D3_v1_rr1.wav",
-     "sha256": "a531890d9f97c98c2c47f84bc8e9413669a44392f988ab0703de37d06a18cc45"
     },
     {
      "collection": "vsco2ce",
@@ -11778,8 +12962,8 @@
    ],
    "preview": {
     "file": "previews/strings-tremolo.m4a",
-    "bytes": 33602,
-    "sha256": "092ce4289797d31961f4c4575f306e0a145e24d75a99167b6a5202a7b8a5ff9f"
+    "bytes": 33660,
+    "sha256": "ea4f30f06a265569b631eeae37b1b734c670ffd2e4ceb93c7ead264a6ddfc690"
    }
   },
   "strumstick": {
@@ -11787,8 +12971,8 @@
    "zones": "core/strumstick.json",
    "bytes": 386523,
    "sha256": "c6b1e4b82fc04d116b0e4c5dc9e7b4694df173e6ce92106344c7c3901b43ad11",
-   "zonesBytes": 14594,
-   "zonesSha256": "aaad7245beb6746a32267c55c28e26594ff959e45725d7388a03203baaea0368",
+   "zonesBytes": 14951,
+   "zonesSha256": "b0c4a2c307198af6895cdacf25b20aabae3b930b93a4ecb13f5c2610c9746985",
    "pcmSha256": "a05e9507c0e97c84a8187626782a88dba0554bb81771ac72dda503a6a863fe0c",
    "ramBytes": 1930216,
    "rate": 32000,
@@ -11815,7 +12999,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "38113521000fc869c61c5980167071b5acba1fb20766540335ca2ce3adb7d5be",
+   "recipeSha256": "cee017e671220c289fac5bf399c6bc43d1e67d7434a194f8959785d5b09b28ba",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -11941,8 +13125,121 @@
    ],
    "preview": {
     "file": "previews/strumstick.m4a",
-    "bytes": 30208,
-    "sha256": "96f6bd8b6abd39710861fd14ff730ea2e17db04cc843d19a7169c921c911a5d4"
+    "bytes": 30229,
+    "sha256": "cc4a7d7a8ecf9f6bb044fca617a72cc77008bc5c6e9966ec4c94844ffb27ab76"
+   }
+  },
+  "tanpura": {
+   "file": "core/tanpura.m4a",
+   "zones": "core/tanpura.json",
+   "bytes": 1181208,
+   "sha256": "eda7ce55cd740b61c5d98cd125de3fd1584155c4dff1897afc137d2cf4f2ce0f",
+   "zonesBytes": 7602,
+   "zonesSha256": "7b12e45d9231c1c5c946dbf7d68a8b464dcbfbdf6af127348e3a44dd81829820",
+   "pcmSha256": "cc3f03f188d8750a86bf918b1dd49706a845acbc1888e79b152dafd8331c2e61",
+   "ramBytes": 5760000,
+   "rate": 32000,
+   "channels": 1,
+   "codec": "aac-lc 128k mono",
+   "encoder": "ffmpeg version 6.1.1-3ubuntu5",
+   "kind": "melodic",
+   "tier": "standard",
+   "zoneCount": 12,
+   "layers": 1,
+   "variants": 1,
+   "level": {
+    "reference": "piano-v2",
+    "referencePitch": 61,
+    "referenceTop": 104,
+    "referenceLUFS": -33.0,
+    "measuredLUFS": -33.0,
+    "gainDB": -11.83,
+    "makeupDB": 0.0,
+    "offsetDB": 0.0,
+    "levelTop": 127,
+    "levelZones": [
+     53
+    ],
+    "window": 1.0
+   },
+   "recipeSha256": "265ee1c660c4b0489dd4c481ee1c76f237eb64a47782fa75c3cd1e7f3b562d32",
+   "source": {
+    "collection": "tanpura",
+    "url": "https://zenodo.org/records/20627166",
+    "commit": "v1-tanpura",
+    "licence": "CC-BY-4.0",
+    "credit": "Tanpura: Indian Tanpura Audio & Features Dataset by Krishna Rao Venkata Maddela — https://zenodo.org/records/20627166 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Excerpts were tuned and levelled.",
+    "creditRequired": false
+   },
+   "sourceFiles": [
+    {
+     "collection": "tanpura",
+     "path": "tanpura_48.flac",
+     "sha256": "cd5b7bab205244c77e7ae3729b8c684327b539ab4fd5d8d1cf53b61699634a4f"
+    },
+    {
+     "collection": "tanpura",
+     "path": "tanpura_49.flac",
+     "sha256": "7d4ab8f8c8eb93c6e2cb811dfa7403740e6e5e91f50f951c9db8c20d51968c45"
+    },
+    {
+     "collection": "tanpura",
+     "path": "tanpura_50.flac",
+     "sha256": "7b0848b045d68fee9022d96127b87ae3e9ae124298017d94ee571eb72071a34d"
+    },
+    {
+     "collection": "tanpura",
+     "path": "tanpura_51.flac",
+     "sha256": "0ab2aa6992c790951cc8182863475e199c9697e3574bb13de43460c66aca337a"
+    },
+    {
+     "collection": "tanpura",
+     "path": "tanpura_52.flac",
+     "sha256": "ce43fdc88943b545206f3f925a7c339897296230620bb11ff016431c8fbd9b29"
+    },
+    {
+     "collection": "tanpura",
+     "path": "tanpura_53.flac",
+     "sha256": "2df272959a6ecee9a96b49fe79a63e26463e09c9a8361d5ec07c11243739e748"
+    },
+    {
+     "collection": "tanpura",
+     "path": "tanpura_54.flac",
+     "sha256": "e34ebf7d83220f11b45b710a712c2bf63fd5b0a921f4e00736ae78ab3868e98b"
+    },
+    {
+     "collection": "tanpura",
+     "path": "tanpura_55.flac",
+     "sha256": "90472e891f62e71090d685c0eafdd6338e79210250b2a42b4c45e97f72e3f199"
+    },
+    {
+     "collection": "tanpura",
+     "path": "tanpura_56.flac",
+     "sha256": "286508d764a786e11ec5ce44b941daca5a9b9cfb1954747876ef02d329766663"
+    },
+    {
+     "collection": "tanpura",
+     "path": "tanpura_57.flac",
+     "sha256": "0dd878126ce88cc4d51955a0264418c0d2ebbad1c2cae87359bb282b0a177ca7"
+    },
+    {
+     "collection": "tanpura",
+     "path": "tanpura_58.flac",
+     "sha256": "1d7f252075aaf38b9e19d2602445e7ced3ac59ee4232353046ffbb632b1431bc"
+    },
+    {
+     "collection": "tanpura",
+     "path": "tanpura_59.flac",
+     "sha256": "800edfb76624d1e35b9362bcfcb1b81ba6ffcdb800b731265fb74ea60a4ceb84"
+    }
+   ],
+   "collections": [
+    "tanpura"
+   ],
+   "preview": {
+    "file": "previews/tanpura.m4a",
+    "bytes": 32701,
+    "sha256": "1821d8daf4c6439b3a727089056579cf3d179fe22a0ddaadc3abd16c3df402e6"
    }
   },
   "tex-bell-tree": {
@@ -12101,17 +13398,17 @@
    "zones": "core/tex-bowed-vibes.json",
    "bytes": 109086,
    "sha256": "e159f55f680639c357898944eb82c8287abdd020ed259c429eaa54b3c9a717e6",
-   "zonesBytes": 4557,
-   "zonesSha256": "a7eb5bd21e80742129bbfed77c09e6846924c14adb8389bf69303b9d096046fd",
+   "zonesBytes": 4071,
+   "zonesSha256": "849b18256544d32547dcd28134ce12b7b8416e6c167a2d56a344977150d2ba9d",
    "pcmSha256": "81e6f7fd08c6fa287086bd8a0aed52b3dcf846eb07e4e0088c55863413a71075",
-   "ramBytes": 587552,
+   "ramBytes": 587424,
    "rate": 32000,
    "channels": 1,
    "codec": "aac-lc 128k mono",
    "encoder": "ffmpeg version 6.1.1-3ubuntu5",
    "kind": "texture",
    "tier": "percussion",
-   "zoneCount": 6,
+   "zoneCount": 5,
    "layers": 1,
    "variants": 1,
    "level": {
@@ -12129,7 +13426,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "abcb2c6d36e6580b2599b8c6bdbab9904ae23673c63e9f0adaac8c19062cb0ff",
+   "recipeSha256": "a7a4e1ea3bb6825a4e350378ea2a04957b7bec812587a27083458ccbbc26bac4",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -12139,11 +13436,6 @@
     "creditRequired": false
    },
    "sourceFiles": [
-    {
-     "collection": "vcsl",
-     "path": "Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_A2_rr1_Main.wav",
-     "sha256": "4c2a8cdbfaa4ee77c9f948cae7b764ce9b316a4eb24ea58f17c45072bf12264f"
-    },
     {
      "collection": "vcsl",
      "path": "Idiophones/Struck Idiophones/Vibraphone/Bowed/Vibes_bowed_A4_rr1_Main.wav",
@@ -12175,8 +13467,8 @@
    ],
    "preview": {
     "file": "previews/tex-bowed-vibes.m4a",
-    "bytes": 23821,
-    "sha256": "182c29dfb8853cf9bf0d8b818407fb14775910f57d57cdd5b484f5f06d9b2c57"
+    "bytes": 33686,
+    "sha256": "aa760ce49e467c5a38828b41cca33f134149938da872f0ab1653cf7afeeec28a"
    }
   },
   "tex-flexatone": {
@@ -12587,8 +13879,8 @@
    "zones": "core/tex-wine-glasses.json",
    "bytes": 65556,
    "sha256": "8d320c91a6915044e65e4f859dcfd40b38d1c68447d1327a31c4033e0fa8ad14",
-   "zonesBytes": 2774,
-   "zonesSha256": "47ff62ff9ef02259e22da623ab2bebc58531cff702d5050daba4652c943cb402",
+   "zonesBytes": 2957,
+   "zonesSha256": "d8fbee9af1326c6df840288c3ed1d8eb499e25f665e4d5fb476a1654780b8cd2",
    "pcmSha256": "2680c4083b937aa60a6bfe56956e43742ea8a7209c40c3b62adc9cf9d8ca4d99",
    "ramBytes": 354690,
    "rate": 32000,
@@ -12615,7 +13907,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "5ea5bad16f4e3d7367f13cfd8cb2632b9044c76dc8aae87d362ce851c20b362e",
+   "recipeSha256": "ca1b28971795975c7b32ddda19d8483b71e581ff77238ea304fb10c02895888e",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -12646,8 +13938,8 @@
    ],
    "preview": {
     "file": "previews/tex-wine-glasses.m4a",
-    "bytes": 33793,
-    "sha256": "9d2811bb13747f13e941bbb02c9cb7334cd063b86eaef802ac20c6a5754315b4"
+    "bytes": 33807,
+    "sha256": "dc203cc0cd28d0f98818753d6667753b7fe649ad47738d4e0541843ae56cfe88"
    }
   },
   "timpani": {
@@ -12655,17 +13947,17 @@
    "zones": "core/timpani.json",
    "bytes": 480381,
    "sha256": "926749c77cb9a8e90259b475ccaf3ec06447aefb8a2ebfd5eb34ce8dcaf6975e",
-   "zonesBytes": 13654,
-   "zonesSha256": "622a5dcd6ac9319a23fdb0bd5f497e08f659de700d6744d724620790b4fd83eb",
+   "zonesBytes": 10458,
+   "zonesSha256": "9758e3f95f34010ab320a485d4127c5b950bcbfadc8fed7cb023cfacfad19ed1",
    "pcmSha256": "7ace2021ed33d2d1b434c6990af444a81ebf04fc3ab28e44b6530df092bb0463",
-   "ramBytes": 2539212,
+   "ramBytes": 1839606,
    "rate": 32000,
    "channels": 1,
    "codec": "aac-lc 128k mono",
    "encoder": "ffmpeg version 6.1.1-3ubuntu5",
    "kind": "melodic",
    "tier": "standard",
-   "zoneCount": 21,
+   "zoneCount": 15,
    "layers": 3,
    "variants": 1,
    "level": {
@@ -12679,11 +13971,11 @@
     "offsetDB": 0.0,
     "levelTop": 104,
     "levelZones": [
-     46
+     44
     ],
     "window": 1.0
    },
-   "recipeSha256": "63ae40af55788fcbdf1631cef8a6825ef87c0aa03ad861c6594eaa23aced40d0",
+   "recipeSha256": "a932d475dce57c49fa9fd753666d843bd11e9f8468bc2d87529a7b4eef48bdba",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -12702,11 +13994,6 @@
      "collection": "vcsl",
      "path": "Membranophones/Struck Membranophones/Timpani 2/Hit/Timpani3B_hit_v3_rr1_main.wav",
      "sha256": "ad3ff0944c78a3f77561d950677fc38fd75a4025351c825002521891749013be"
-    },
-    {
-     "collection": "vcsl",
-     "path": "Membranophones/Struck Membranophones/Timpani 2/Hit/Timpani3B_hit_v3_rr2_main.wav",
-     "sha256": "0e2e2685f5eb291b5a741d94a13f22a3189dfef3e35580b1086c04b53013ab52"
     },
     {
      "collection": "vcsl",
@@ -12742,11 +14029,6 @@
      "collection": "vcsl",
      "path": "Membranophones/Struck Membranophones/Timpani 2/Hit/Timpani7A_hit_v5_rr1_main.wav",
      "sha256": "82ddc2f085da2f79ef6137e17703a3d5b8dde696e6590177a4d4f3610eee6eba"
-    },
-    {
-     "collection": "vcsl",
-     "path": "Membranophones/Struck Membranophones/Timpani 2/Hit/Timpani8B_hit_v5_rr1_main.wav",
-     "sha256": "8f23ade883893d0900868a276154236093e373acb98d97e15d46f9bce3e2ae19"
     }
    ],
    "collections": [
@@ -12754,8 +14036,8 @@
    ],
    "preview": {
     "file": "previews/timpani.m4a",
-    "bytes": 33387,
-    "sha256": "c32d86bbbedc95e6c9f8c00e953a3b3a3fb29ea277fff138c4424f9a64a204e9"
+    "bytes": 32785,
+    "sha256": "7175bf39cb4371206485cd8de329e3fd9714ac561ffb166e57988f124804210e"
    }
   },
   "trombone": {
@@ -12906,8 +14188,8 @@
    "zones": "core/trumpet.json",
    "bytes": 314891,
    "sha256": "4c35be7e0a8d1b357879cf934f65909101024ad289cf1818d25bc361a089dc04",
-   "zonesBytes": 12734,
-   "zonesSha256": "4b828625a5a67aac719c5190f559265b20494e480513f5a537c785b911bae3a8",
+   "zonesBytes": 13071,
+   "zonesSha256": "0c05b7c22bd6677b6efb0c49b375e4e7ff658077ac93e0350c8000b55749ace2",
    "pcmSha256": "f3e80bcef63adfd55bba0c44ba3e4d03f333865f8a0b37bf92a8160451ecea2f",
    "ramBytes": 1527732,
    "rate": 32000,
@@ -12934,7 +14216,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "35fc940356a62181a3b54930e3deee3225cfc272b4b7f77f58cf59036d670d35",
+   "recipeSha256": "c0b69cf8283854e234182bf237c60a37c1f68b194f9d976fa7e054e11281f4b9",
    "source": {
     "collection": "vsco2ce",
     "url": "https://github.com/sgossner/VSCO-2-CE",
@@ -13050,8 +14332,8 @@
    ],
    "preview": {
     "file": "previews/trumpet.m4a",
-    "bytes": 33586,
-    "sha256": "7657681b535a1997a2e1ee02a4ccca99ddbe77137e72b915393e13d7acae844c"
+    "bytes": 33627,
+    "sha256": "02b7b7c04039755eb67a2e154662e9d433d765769d2ad240d9e0aa77470e483e"
    }
   },
   "trumpet-muted": {
@@ -13059,8 +14341,8 @@
    "zones": "core/trumpet-muted.json",
    "bytes": 226357,
    "sha256": "a5e0b8b3f8113aada412ee781dbf49b16be4b7a2446379e905e0a5be037dd5e0",
-   "zonesBytes": 10697,
-   "zonesSha256": "979601d940ee542551192edcc9e34dac5b0c5c86d6449b7d01a7cb33bf332ee2",
+   "zonesBytes": 10916,
+   "zonesSha256": "9b6fb0d2ae179246951ab248f54be1e3b479b6f55a5e81ade4089eb6a76fd9d5",
    "pcmSha256": "9b6f63b7e135c10d47c397c3aabc26530832a5d44bc91dc8111c33ee2b926c8c",
    "ramBytes": 1121796,
    "rate": 32000,
@@ -13087,7 +14369,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "324f2e73ea62cd871a17c3463928bf14cc9b899788150f76effaed1f17a9b260",
+   "recipeSha256": "a2ee38e03f5820a207814b546c3141040127962dba8409f9c21800e777b8b19b",
    "source": {
     "collection": "vsco2ce",
     "url": "https://github.com/sgossner/VSCO-2-CE",
@@ -13183,8 +14465,8 @@
    ],
    "preview": {
     "file": "previews/trumpet-muted.m4a",
-    "bytes": 33622,
-    "sha256": "df2c26f7df7732c42579c40ac8b952bb4457d4f9f3f7746832626719e169719d"
+    "bytes": 33692,
+    "sha256": "6866f88024cf5773c76ec2f9f4bba1ab51e034170f6f507e6f71d88f73d32387"
    }
   },
   "trumpet-staccato": {
@@ -13192,8 +14474,8 @@
    "zones": "core/trumpet-staccato.json",
    "bytes": 131351,
    "sha256": "dd473ef31d7695e48b4617c532549181e7e224802918860a929ce7dffd7072d6",
-   "zonesBytes": 12527,
-   "zonesSha256": "319d12d272149933e8aff9928999443b41ff77fe85598a9a775d0daf36d45118",
+   "zonesBytes": 12929,
+   "zonesSha256": "0fcc67c550b6b24bc6b08ebe89876d0d3304a11c5d84ced2d3009458b84eb43c",
    "pcmSha256": "a26c67c7ed4cf115c293e0ec15d89fadf4eebb2c3198c381939ca7571daef9cf",
    "ramBytes": 592000,
    "rate": 32000,
@@ -13220,7 +14502,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "704548b027f4a2ebe5c518951efa0341b604572ff621e32adb1958283ac224df",
+   "recipeSha256": "92b6aae6bf25b1b967473ccc15e1bb2a96b69a70206f00e6fb7f4b407ff0418c",
    "source": {
     "collection": "vsco2ce",
     "url": "https://github.com/sgossner/VSCO-2-CE",
@@ -13336,8 +14618,8 @@
    ],
    "preview": {
     "file": "previews/trumpet-staccato.m4a",
-    "bytes": 18168,
-    "sha256": "910369881291e3472f9fa94d6017890f1a921da828051318768952688c1c389f"
+    "bytes": 19048,
+    "sha256": "7c37320e6d29c9a06f09eec136eca3b2e625be091a6b62f15c67377045eb0235"
    }
   },
   "tuba": {
@@ -13345,8 +14627,8 @@
    "zones": "core/tuba.json",
    "bytes": 337961,
    "sha256": "f69f9e5692ac7d0a9feca228cc592a2cd8e3b41022d44cf5628eed82fef9d830",
-   "zonesBytes": 6637,
-   "zonesSha256": "01b28be3ba1ce9214965211e0ec4c3399a5f1506ccda4c6ce77a9b99011c77e6",
+   "zonesBytes": 6763,
+   "zonesSha256": "74c6ad3d5c63e7e2339a92e3d1b108c5018a89e8ea7b6b9b2ad52e1df600910e",
    "pcmSha256": "527b618a35ae00d56494dbf8496fcaad4c3ef408e6c139ac822a9b30f2b85ab0",
    "ramBytes": 1181520,
    "rate": 32000,
@@ -13373,7 +14655,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "dd6638292dfe85b8c6fee7de1e9d638df08d4da206d3ead39b00de3e73c84394",
+   "recipeSha256": "1e52dd8363f5c29aff57804eadf5952d24cbc0a08bf9ca367ace80b3b94d5e1c",
    "source": {
     "collection": "karoryfer-war-tuba",
     "url": "https://github.com/sfzinstruments/karoryfer.war-tuba",
@@ -13439,8 +14721,8 @@
    ],
    "preview": {
     "file": "previews/tuba.m4a",
-    "bytes": 34028,
-    "sha256": "da4cbc137f741e62cda0daf536613e14cda6ccc32ca017362519559d17744abe"
+    "bytes": 34171,
+    "sha256": "11fde6a87a960a10230ffa055c5f0964af80a70226077be17cd21d70a919acb8"
    }
   },
   "tubular-bells": {
@@ -13448,8 +14730,8 @@
    "zones": "core/tubular-bells.json",
    "bytes": 498917,
    "sha256": "e1e3e45b5c97ddc8048244bd735d02dc8b1e0fa24cb63b7fc6fb568db3494ea1",
-   "zonesBytes": 9176,
-   "zonesSha256": "b2cc23c41616243d922a8fa03b2ea4cf53b73c77f6aec82fd1e088a9e2c28d12",
+   "zonesBytes": 9283,
+   "zonesSha256": "bfc8b29be1ed4af1b2ba91c2fd053feb3be3fc36a7ef7e5b29b15c66e24aa9f6",
    "pcmSha256": "8b8868758df594034ccc91f7c9fac7a932f9e6e92b651d31a9452cd102fd026f",
    "ramBytes": 2486400,
    "rate": 32000,
@@ -13476,7 +14758,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "b03d3c8909c916010e9147c003a8db5f82bd4fb3af50f33a7451043724ad5abd",
+   "recipeSha256": "a0dbed2ba2b52e1fe9bce6f2dab0aa7048204337f6d9a5e27fcc8854d2ed5db9",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -13675,8 +14957,8 @@
    ],
    "preview": {
     "file": "previews/ukulele.m4a",
-    "bytes": 32672,
-    "sha256": "c96c6a774813a5d0d6f58eb8d101e97023032854513b4bb913d35be93354f35b"
+    "bytes": 32755,
+    "sha256": "c09b0b7d3bc03e63630ef2f7e9f5748997ef12223da5ae211bf4eee90c864b43"
    }
   },
   "upright-arco": {
@@ -13684,8 +14966,8 @@
    "zones": "core/upright-arco.json",
    "bytes": 605652,
    "sha256": "f4e9d0db422806a88a36e1d664c13fcc2c12853ae4b3d4b8ba255c3cfff08ccc",
-   "zonesBytes": 18587,
-   "zonesSha256": "ce987948600f1d005935a8aa6b87a1d96749133ce674dcdc737369f1fa1e69df",
+   "zonesBytes": 19059,
+   "zonesSha256": "cb4963a585095571c4e49342c9d8c5df9f8eb4533456ba91923898c475daa609",
    "pcmSha256": "693ca55ab879173f3d7fd873dfd2313bdae271264e3164a78405967a4181f51c",
    "ramBytes": 3212688,
    "rate": 32000,
@@ -13712,7 +14994,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "c74cc3fb6e1bbc5738238017a145a97fe74d23dcfb7b6589f34f9e2ea3d5211e",
+   "recipeSha256": "a181c72d341d37a982522c663a930bb81b047ac1a08d7b9399645a9f2f6a4682",
    "source": {
     "collection": "karoryfer-meatbass",
     "url": "https://github.com/sfzinstruments/karoryfer.meatbass",
@@ -13878,8 +15160,8 @@
    ],
    "preview": {
     "file": "previews/upright-arco.m4a",
-    "bytes": 33692,
-    "sha256": "446a583201b57180e2237c0cfecdba657674e70c37f88d116420efedcd18a204"
+    "bytes": 33659,
+    "sha256": "cc5173118b99a976fe085fc9c8d3e232efe1fc09af03e358bc400b1221464a62"
    }
   },
   "upright-piano": {
@@ -13887,8 +15169,8 @@
    "zones": "core/upright-piano.json",
    "bytes": 1353783,
    "sha256": "f1d027e84afe9a77387e3b3e53a0024d5f2728cd604215d3a49bc01aaa6f69cd",
-   "zonesBytes": 36987,
-   "zonesSha256": "bbcbac3ead5507e261fcd1881795cfca7ff35ea77ee34a4352512c9711f966e7",
+   "zonesBytes": 37259,
+   "zonesSha256": "f95f1a0a7ba639ea309947348595fa80a8f421cc75d43f512b519578f15fa589",
    "pcmSha256": "38626926234562fce2f0b1d867701762a035bd4e2d0f8dd2d66d469a9621ed76",
    "ramBytes": 7205248,
    "rate": 32000,
@@ -13915,7 +15197,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "f4a7a946a1435788c23fac89635f178d8266a58a88f1c913b9b8f29df8a87bc6",
+   "recipeSha256": "17544a0d35e3d887b3c3470874b154083cc6b97dcb0a26e561ca5c1f90e8ade1",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -14231,8 +15513,8 @@
    ],
    "preview": {
     "file": "previews/upright-piano.m4a",
-    "bytes": 32141,
-    "sha256": "8efc73dc894a71bf90aff1366be307e907eb9cbf69f833548c9a2865bb932e72"
+    "bytes": 31890,
+    "sha256": "1d07929363ecec89dd0f2e5a8bcbb7c4f3f4e8b77a226282bef40e7fc7edbafa"
    }
   },
   "upright-pizz": {
@@ -14240,8 +15522,8 @@
    "zones": "core/upright-pizz.json",
    "bytes": 622523,
    "sha256": "c48d95ee61f9b1067bcf75950a211bbd37bae2244b2bf688b8aa6c554e58f6cc",
-   "zonesBytes": 21392,
-   "zonesSha256": "5343f2a0fd36a33c0775aacc131fe95ed4321e2eff65fad4931158e3f118c5b8",
+   "zonesBytes": 22253,
+   "zonesSha256": "60385582dc0bfe4ed878e2b7abdbf2693392fdf9d2934ded0358330c419fbbc9",
    "pcmSha256": "bc7804bbe52ea518d3c85877e4f76a5f97df6c8c38f5f34276b4177539039182",
    "ramBytes": 3165312,
    "rate": 32000,
@@ -14268,7 +15550,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "2ca030b9aae7ed4bb448cfedeff778924d074720b01f9de1689d105e70758615",
+   "recipeSha256": "edb7569ff25acca41d208404a7e06e86741c1c7531d1f400633c50a2a432fc20",
    "source": {
     "collection": "karoryfer-meatbass",
     "url": "https://github.com/sfzinstruments/karoryfer.meatbass",
@@ -14464,8 +15746,8 @@
    ],
    "preview": {
     "file": "previews/upright-pizz.m4a",
-    "bytes": 33768,
-    "sha256": "54ec05ccef4e25a87283c3ea288c8168606182d11f436c8b631c6dabfbe38160"
+    "bytes": 33769,
+    "sha256": "fe7dddbfb2abd95374a95c997b8999f368637cd7608a51b00032a5d2f5acc5ca"
    }
   },
   "vibes": {
@@ -14473,8 +15755,8 @@
    "zones": "core/vibes.json",
    "bytes": 597987,
    "sha256": "50e96effeb3b469a9c037e3847d3bce25e4d92de690483c9091e7fe323bb3728",
-   "zonesBytes": 14278,
-   "zonesSha256": "352e896904059d11fa93c1d22e348bc519bf009acff9abcf40c4afa359e6dbf3",
+   "zonesBytes": 14406,
+   "zonesSha256": "819a662f1ff89ab57c4033b1f181f7e990288ab2ad09137e51db2909a7052261",
    "pcmSha256": "5802acb5289254ed1e2455c83d6ec0dc1e4a628c00270f13fbb26641621028dd",
    "ramBytes": 3235756,
    "rate": 32000,
@@ -14501,7 +15783,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "f2db28bb4325611b1f81b81b3367786b9e0ad97d596db20276705d3b0bfe1c1f",
+   "recipeSha256": "ce766c49f68d567617fbeea431c3f3c64d3dbadaa5d4c9d580a3782285ddb0ef",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -14627,8 +15909,8 @@
    ],
    "preview": {
     "file": "previews/vibes.m4a",
-    "bytes": 33734,
-    "sha256": "0290828ebac051cd89dd4d910390fd9a28bc1edf93cea177749264d0d7f8e0eb"
+    "bytes": 33754,
+    "sha256": "29b2372a29c2112a7c49ecf58b61b117e968cfe0bb83db9547dac4a8c20e3edf"
    }
   },
   "violas": {
@@ -14636,8 +15918,8 @@
    "zones": "core/violas.json",
    "bytes": 402630,
    "sha256": "6db1453981d282e8652f97991c024664e1232f1ba07ffe6942d8e16dd02c184f",
-   "zonesBytes": 15258,
-   "zonesSha256": "49d70e78b9371e9d6859e4945d6b868fc5c33ebf98b37e308bf5f0f9edafc6b3",
+   "zonesBytes": 15483,
+   "zonesSha256": "963434fc42b402571287e699f4038ad046a2b4e9505b4fa9dcab926a9045ab63",
    "pcmSha256": "aecdf49183e2fc33635963eaeabc62b946ff3ce523480d641a28c9fcb41517cf",
    "ramBytes": 1976214,
    "rate": 32000,
@@ -14664,7 +15946,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "0a7032c7fbbd4dcc3db22eef30bc0b2ff598271d39d7e82570796deb342c6837",
+   "recipeSha256": "c76d186d6835479685175837aa41924bee28a3b94620e9a46ff1b3d7f1f86a72",
    "source": {
     "collection": "vsco2ce",
     "url": "https://github.com/sgossner/VSCO-2-CE",
@@ -14800,8 +16082,8 @@
    ],
    "preview": {
     "file": "previews/violas.m4a",
-    "bytes": 33623,
-    "sha256": "14fba4cf82c50008392c12d68774b0652a99470775750a8dd10f1f50d2aae28c"
+    "bytes": 33629,
+    "sha256": "b060ca4717db8ca82c087b22b83910fa25240d09fe4ee617dd7ad11242c37b62"
    }
   },
   "violin-solo": {
@@ -14809,8 +16091,8 @@
    "zones": "core/violin-solo.json",
    "bytes": 194382,
    "sha256": "2a9ecd13b2aee0a34113fd878abd0c7653ecc6fdb94f4e53e50411c92eadd3d7",
-   "zonesBytes": 7444,
-   "zonesSha256": "adf0940bb5b68166f71d9b4a19e5fe11b2ff70691ca125b0ee0fb568b37f0b41",
+   "zonesBytes": 7731,
+   "zonesSha256": "5d64f14b0cadb65512e08482f75c3cc458d0649a28fd2b1eb9c841124bb35753",
    "pcmSha256": "073c1bc19c8fd4acebd5ef5f9945514557dbe06465996190416570e79564fec7",
    "ramBytes": 962180,
    "rate": 32000,
@@ -14837,7 +16119,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "a2f250b496ace827757ae9757f6e27b6317f20f9e699e47550d754633b596aad",
+   "recipeSha256": "6a015e067eec4451ddbf0b2e36a4db6877a3c6dde087006f57ebc01bb887a60d",
    "source": {
     "collection": "vsco2ce",
     "url": "https://github.com/sgossner/VSCO-2-CE",
@@ -14908,8 +16190,8 @@
    ],
    "preview": {
     "file": "previews/violin-solo.m4a",
-    "bytes": 33645,
-    "sha256": "1e65181f74e6b79deceeb179241648ad3dab4337017fb4249717473adf01b95c"
+    "bytes": 33745,
+    "sha256": "71f011a31f4c392c6e1e5b7f9d3522be885d75eb8170de1f30a83acdf7ef54ad"
    }
   },
   "violin-solo-pizz": {
@@ -14917,8 +16199,8 @@
    "zones": "core/violin-solo-pizz.json",
    "bytes": 94776,
    "sha256": "7a5b76543ae0e4b686103ada0cf9b51a0869ba88573bcea15c68a1f685e1b993",
-   "zonesBytes": 6694,
-   "zonesSha256": "903d4b2ad51f4ae9c5e35fa34a5d28063a387552a8ecbe0f1b2bc953a0fd07de",
+   "zonesBytes": 7031,
+   "zonesSha256": "0ea0de7c8de622465bc0542b0b4d468e50def7ebb5a884730d30089075e8a282",
    "pcmSha256": "62151cc37b2e3b00037d6ce3fab7cc348c96a9f0250df1151a8bcc23a84ff943",
    "ramBytes": 489344,
    "rate": 32000,
@@ -14945,7 +16227,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "e168e01ec932fffd56f8baa7a3c3dec09594930647245eb49cbcd81d2d30d53a",
+   "recipeSha256": "46fc67eefcf12bebf536aad9697addbeba0e057257bc7f45566d40025bafc79e",
    "source": {
     "collection": "vsco2ce",
     "url": "https://github.com/sgossner/VSCO-2-CE",
@@ -15011,8 +16293,8 @@
    ],
    "preview": {
     "file": "previews/violin-solo-pizz.m4a",
-    "bytes": 21502,
-    "sha256": "bf30532a5f9805fd1ce1a9096caa95a97a1d1ee9d2ae2a54498037a3a016ecd8"
+    "bytes": 21556,
+    "sha256": "ea48b8a530cac9901bac71eae889f5736b82cb8ca78a00f90a1480f987bdb073"
    }
   },
   "violins": {
@@ -15020,8 +16302,8 @@
    "zones": "core/violins.json",
    "bytes": 320168,
    "sha256": "75bc2ae1ce5b01bb1b2072c7a80fb7f12fe76904c895b809cc403d06ebf32eb3",
-   "zonesBytes": 12805,
-   "zonesSha256": "c5121bdff41624b75df6f11ac9f1a2a41258bb0ab9d079ff41b72a09deb208c5",
+   "zonesBytes": 13021,
+   "zonesSha256": "8e817bdfdc63bd048a7dbace9621470812da9a6770f616d9d8e0755b7aaa4541",
    "pcmSha256": "15f6a106ea65968a171d8bcc4da43adffa864c259f36674d539f5fc3b2a21918",
    "ramBytes": 1634182,
    "rate": 32000,
@@ -15048,7 +16330,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "5c0827eb5eff7c1cdec073e9bca04bc173889f1e7c56f0d008b6ff110cf2b294",
+   "recipeSha256": "0fc0f65cdf29c2eea2b9c2a62b3cb3cfa6ec274fef49bd049c1ea945d95ae4ce",
    "source": {
     "collection": "vsco2ce",
     "url": "https://github.com/sgossner/VSCO-2-CE",
@@ -15164,8 +16446,8 @@
    ],
    "preview": {
     "file": "previews/violins.m4a",
-    "bytes": 33747,
-    "sha256": "728a1a9f05f59ac42b559bd4f20f5e95b020ba2797b9eaa3f0df3f8798752cb8"
+    "bytes": 33757,
+    "sha256": "a5f5875101a4ad121e291f7b015cfeb008d8c67363bd657e46945eea6c61518b"
    }
   },
   "xylophone": {
@@ -15173,8 +16455,8 @@
    "zones": "core/xylophone.json",
    "bytes": 138119,
    "sha256": "2c016027ead70e6ae3d2731e8f7dca898b05fd34680e6860e32c749e0ea79bd8",
-   "zonesBytes": 10669,
-   "zonesSha256": "b9b665f38b83e150bbac3797c0a58e71c40a2bd0ba5b29ce08b2bc48aa22b7de",
+   "zonesBytes": 11153,
+   "zonesSha256": "3163692d6bfe6c4e069e027ffbc45555187bdd24eb4992310b0578e1f0e9418c",
    "pcmSha256": "13285a89c7367b59b848ad377858b9cbca290078e769c2dce569949f875dce81",
    "ramBytes": 709760,
    "rate": 32000,
@@ -15201,7 +16483,7 @@
     ],
     "window": 1.0
    },
-   "recipeSha256": "a59091027354bad416cb697d6841a18929e8d3a9dae346910c2cd8fdf19e3a8b",
+   "recipeSha256": "6e8935f614041676b92bc7845179924ff4a1918bb8e64e4ad4a0000ce641446c",
    "source": {
     "collection": "vcsl",
     "url": "https://github.com/sgossner/VCSL",
@@ -15297,8 +16579,8 @@
    ],
    "preview": {
     "file": "previews/xylophone.m4a",
-    "bytes": 25867,
-    "sha256": "c4fab7cd6fe6e76160e96a1c4b88ff5eacead028a100626f976838dfa7839893"
+    "bytes": 25298,
+    "sha256": "517c93588071d4c2b3a6d66086710ce8a632351a1dc97921c7a41715b1d49db1"
    }
   }
  },
@@ -15310,8 +16592,8 @@
    ],
    "preview": {
     "file": "previews/bass-fivestring.m4a",
-    "bytes": 33751,
-    "sha256": "c8c6953c4e0c01b40740507f60f875584e8e65e743ff46866d7b16f954408e76"
+    "bytes": 33739,
+    "sha256": "151889e3d2b33c234d5bedaae04e27b159cb24aa0cf1b45d202b05d370d1ca88"
    }
   },
   "bass-pick": {
@@ -15321,8 +16603,8 @@
    ],
    "preview": {
     "file": "previews/bass-pick.m4a",
-    "bytes": 33815,
-    "sha256": "bf27af963d7859c59da92341e8f9bc11a2eb345c42dd1f096529e410d9abd5a8"
+    "bytes": 33785,
+    "sha256": "faa2da01bc378ce055853f4578076a528f81897d93d47f6bffc42d622b8502a4"
    }
   },
   "clavisynth-tx81z": {
@@ -15332,8 +16614,8 @@
    ],
    "preview": {
     "file": "previews/clavisynth-tx81z.m4a",
-    "bytes": 29843,
-    "sha256": "30dc7b391ac7b6367ad38f0bc6fb91893cf583b7a924ee205556ba0d2639ea58"
+    "bytes": 33742,
+    "sha256": "d2c9fa4ea771e776aec4f07d047378ed4373474430699a057af61ca2eaecf068"
    }
   },
   "electric-clean-amp": {
@@ -15343,8 +16625,8 @@
    ],
    "preview": {
     "file": "previews/electric-clean-amp.m4a",
-    "bytes": 31619,
-    "sha256": "171f567ca4e95887e34eb6ded75e7df505e1d0b87e689f811b00ebd278622798"
+    "bytes": 32333,
+    "sha256": "53ce70727646b1df4785cc8b67288879f3a1b381c555be785ad821eb83387518"
    }
   },
   "electric-di": {
@@ -15398,8 +16680,8 @@
    ],
    "preview": {
     "file": "previews/harpsichord-english.m4a",
-    "bytes": 33675,
-    "sha256": "fe98c59dfeb5c619b527f47aa28e9c9b385a7a53324c19ded965fa964ecffdc3"
+    "bytes": 33765,
+    "sha256": "10961548526ca4da4a5c913a4e77082f9fe64aa167c75355efd36ee6878e76fd"
    }
   },
   "harpsichord-flemish": {
@@ -15431,8 +16713,8 @@
    ],
    "preview": {
     "file": "previews/hollowbody-guitar.m4a",
-    "bytes": 33656,
-    "sha256": "59e52e6590157d0f022e69c708ca6390fe960be3eae122d87858106612d10e81"
+    "bytes": 33616,
+    "sha256": "7bee86bbdcc99fac9c7fd07e982c8ab557ee016b3fcb951be4a223fe654b373e"
    }
   },
   "kalimba-tanzania": {
@@ -15498,7 +16780,7 @@
    "preview": {
     "file": "previews/recorder-soprano.m4a",
     "bytes": 33724,
-    "sha256": "ef046b9b2f8189f1714e9682edebc4865a3cdea493f4d904b16c0704845b1286"
+    "sha256": "2d8ba652c480aafd408a48214b25b929e61d2b4271503f9cef03015e41cedfdd"
    }
   },
   "recorder-tenor": {
@@ -15530,8 +16812,8 @@
    ],
    "preview": {
     "file": "previews/steel-pan.m4a",
-    "bytes": 33766,
-    "sha256": "70bb762349b3407a376ac05e03f4dbb5e7fa07ad9ede9fbd7fb474cfbd4b06cb"
+    "bytes": 33694,
+    "sha256": "1f003492d657c524b5a43cc3ac4b21581195e2ed2fb4822f054b25848731bf7c"
    }
   },
   "upright-yamaha": {
@@ -15547,6 +16829,24 @@
   }
  },
  "licences": {
+  "carbonthief-amped": {
+   "file": "LICENSES/carbonthief-amped.txt",
+   "licence": "CC-BY-4.0",
+   "url": "https://files.renoise.com/forum/downloads/Instruments/Carbonthief-Seven_String_Guitar/description.html",
+   "commit": "v1-power-chords",
+   "credit": "Power chords: Seven String Guitar by Carbonthief (CC0), through a cabinet measured from the EG-IPT Dataset (Electric Guitar Instrumental Playing Techniques) by Marco Fiorini, Nicolas Brochec, Joakim Borg and Riccardo Pasini — https://zenodo.org/records/15205644 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Amplified and edited.",
+   "creditRequired": false,
+   "sha256": "ddbbb90be1be08f41ec5972681cb735d4679c1d7d7df29bdd55754cd10232194"
+  },
+  "eg-ipt-lead": {
+   "file": "LICENSES/eg-ipt-lead.txt",
+   "licence": "CC-BY-4.0",
+   "url": "https://zenodo.org/records/15205644",
+   "commit": "v1-eg-ipt-lead",
+   "credit": "Overdriven guitar: EG-IPT Dataset (Electric Guitar Instrumental Playing Techniques) by Marco Fiorini, Nicolas Brochec, Joakim Borg and Riccardo Pasini — https://zenodo.org/records/15205644 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). The direct signal was tuned and played through our amplifier and a cabinet measured from the same recordings.",
+   "creditRequired": false,
+   "sha256": "c62daf49337b0e8b45c346c7f091b920558307a720e0e576fbaae4239d092c3f"
+  },
   "freepats-accordion": {
    "file": "LICENSES/freepats-accordion.txt",
    "licence": "CC0-1.0",
@@ -15564,15 +16864,6 @@
    "credit": "FreePats Drawbar Organ Emulation (setBfree render), CC0 1.0",
    "creditRequired": false,
    "sha256": "0cbbed3637ca38b9839674c238af09c17a115c30c2110adc7f50979c96efce8f"
-  },
-  "freepats-guitar-dist": {
-   "file": "LICENSES/freepats-guitar-dist.txt",
-   "licence": "CC0-1.0",
-   "url": "https://github.com/freepats/electric-guitar-FSBS-dist1",
-   "commit": "bbae17f0ad16f5edd7ec22178d181f3e3f6696fa",
-   "credit": "FreePats FSBS Electric Guitar Distorted #1, CC0 1.0",
-   "creditRequired": false,
-   "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
   },
   "freepats-hang": {
    "file": "LICENSES/freepats-hang.txt",
@@ -15609,6 +16900,15 @@
    "credit": "ganjo by itsclipping, CC0 1.0",
    "creditRequired": false,
    "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+  },
+  "guitar-body": {
+   "file": "LICENSES/guitar-body.txt",
+   "licence": "CC-BY-4.0",
+   "url": "https://zenodo.org/records/10159492",
+   "commit": "v1-guitar-body",
+   "credit": "Acoustic guitar percussion: AG-PT-set, Acoustic Guitar Playing Technique dataset by Domenico Stefani, Luca Turchet and the CIMIL lab — https://zenodo.org/records/10159492 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Single hits were cut out and edited.",
+   "creditRequired": false,
+   "sha256": "f9bfd2db3c4976b6f971fc42c553484c0d5d1d1e89464f4afca56c4e166c07ac"
   },
   "jrhodes3d": {
    "file": "LICENSES/jrhodes3d.txt",
@@ -15762,6 +17062,24 @@
    "credit": "Meta Open Sound (Meta Platforms), CC0 1.0",
    "creditRequired": false,
    "sha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499"
+  },
+  "tabla": {
+   "file": "LICENSES/tabla.txt",
+   "licence": "CC-BY-4.0",
+   "url": "https://zenodo.org/records/4327350",
+   "commit": "v1-tabla",
+   "credit": "Tabla: Tabla strokes dataset by Subodh Deolekar — https://zenodo.org/records/4327350 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Strokes were selected and levelled; the glides are made from open strokes.",
+   "creditRequired": false,
+   "sha256": "95030618328235b827fb9ab2ab004520e2f5793853e7d04255a62ff79e521a9d"
+  },
+  "tanpura": {
+   "file": "LICENSES/tanpura.txt",
+   "licence": "CC-BY-4.0",
+   "url": "https://zenodo.org/records/20627166",
+   "commit": "v1-tanpura",
+   "credit": "Tanpura: Indian Tanpura Audio & Features Dataset by Krishna Rao Venkata Maddela — https://zenodo.org/records/20627166 — CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Excerpts were tuned and levelled.",
+   "creditRequired": false,
+   "sha256": "0753b57e86c264cd5b6d760bcff309b6fea81e6e6337b3a7fa779ded1210b1eb"
   },
   "vcsl": {
    "file": "LICENSES/vcsl.txt",

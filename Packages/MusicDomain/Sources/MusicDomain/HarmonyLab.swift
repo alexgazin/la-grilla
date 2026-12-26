@@ -44,9 +44,25 @@ public enum Arrangement {
         return events.sorted{$0.tick<$1.tick}
     }
     /// Split crossing clip instances and create an independent section pattern.
+    /// 84: a section that has a pattern of its own keeps it, its clip and the chords that stay on their beats: two people in a room who
+    /// change its chords meet in them (`Pattern.writeChord`), and the clip keeps its other versions.
     public static func replaceHarmony(_ events:[ChordEvent],in section:Section,project:inout Project)throws {
         guard let index=project.tracks.firstIndex(where:{$0.role == .harmony}),project.sections.contains(where:{$0.id==section.id})else{throw MusicError.invalidProject}
         let end=section.start+section.length
+        let inside=project.tracks[index].clips.indices.filter{let c=project.tracks[index].clips[$0];return c.start<end && c.start+c.length>section.start}
+        if inside.count==1,case let clip=project.tracks[index].clips[inside[0]],clip.start==section.start,clip.length==section.length,clip.offset==0,
+           let own=project.patterns.firstIndex(where:{$0.id==clip.patternID && $0.length==section.length}),
+           !project.tracks.contains(where:{$0.clips.contains{$0.id != clip.id && ($0.patternID==clip.patternID || $0.variants?.contains(clip.patternID)==true)}}) {
+            let before=project.patterns[own]
+            var pattern=Pattern(length:section.length,chords:events.map{event in var event=event;if let old=before.chords.first(where:{$0.tick==event.tick}){event.id=old.id};return event})
+            pattern.id=before.id
+            project.patterns[own]=pattern
+            var kept=Clip(patternID:pattern.id,start:section.start,length:section.length)
+            kept.id=clip.id;kept.variants=clip.variants;kept.color=clip.color
+            project.tracks[index].clips[inside[0]]=kept
+            project.removeUnusedPatterns()
+            return
+        }
         var clips:[Clip]=[]
         for c in project.tracks[index].clips {
             let clipEnd=c.start+c.length
@@ -57,6 +73,20 @@ public enum Arrangement {
         let pattern=Pattern(length:section.length,chords:events)
         project.patterns.append(pattern);clips.append(Clip(patternID:pattern.id,start:section.start,length:section.length));project.tracks[index].clips=clips.sorted{$0.start<$1.start}
         project.removeUnusedPatterns()
+    }
+}
+
+extension Pattern {
+    /// 84 · Writes a chord over `tick ..< tick + duration` in place of what it overlaps. The chord that stood there (`id`, else the
+    /// one that starts at that tick) stays the same element and keeps its loudness. As a new element it met another person's edit of
+    /// the same chord as two chords on one beat, which a room refuses, and "Bring mine back" had no chord to bring back to.
+    public mutating func writeChord(_ chord:Chord,tick:Int,duration:Int,replacing id:UUID?=nil){
+        let covered=chords.filter{$0.tick<tick+duration && $0.tick+$0.duration>tick}
+        let old=covered.first{$0.id==id} ?? covered.first{$0.tick==tick}
+        var event=old ?? ChordEvent(tick:tick,duration:duration,chord:chord)
+        event.tick=tick;event.duration=duration;event.chord=chord
+        chords.removeAll{written in written.id != event.id && covered.contains{$0.id==written.id}}
+        if let index=chords.firstIndex(where:{$0.id==event.id}){chords[index]=event}else{chords.append(event)}
     }
 }
 

@@ -11,13 +11,13 @@ final class InterfaceWaveUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
             + (screen.map { ["--screen", $0] } ?? []) + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 10, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -26,7 +26,7 @@ final class InterfaceWaveUITests: XCTestCase {
     }
 
     @MainActor private func reach(_ element: XCUIElement, in scroll: XCUIElement, up: Bool = true) {
-        for _ in 0..<10 where !(element.exists && element.isHittable) { up ? scroll.swipeUp() : scroll.swipeDown() }
+        for _ in 0..<10 { if element.exists && element.isHittable { break }; up ? scroll.swipeUp() : scroll.swipeDown() }
         XCTAssertTrue(element.exists && element.isHittable, "\(element.identifier) should be reachable")
     }
 
@@ -51,7 +51,7 @@ final class InterfaceWaveUITests: XCTestCase {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--respect-welcome", "--show-welcome", "--project-store-id", UUID().uuidString, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         let start = app.buttons["welcome.tour"]
         XCTAssertTrue(start.waitForExistence(timeout: 30))
         start.tap()
@@ -73,7 +73,7 @@ final class InterfaceWaveUITests: XCTestCase {
         let previous = input.value as? String ?? ""
         input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: previous.count) + "Fmaj7\n")
         let apply = app.buttons["chord.apply"]
-        for _ in 0..<6 where !apply.isHittable { app.scrollViews.firstMatch.swipeUp() }
+        for _ in 0..<6 { if apply.isHittable { break }; app.scrollViews.firstMatch.swipeUp() }
         apply.tap()
         XCTAssertTrue(step(3))
         // 3 · hum: Show me opens Voice to MIDI.
@@ -226,7 +226,7 @@ final class InterfaceWaveUITests: XCTestCase {
         app.buttons["commands.open"].tap()
         let field = app.textFields["commands.field"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        field.typeText("new project\n")
+        field.enter("new project")
         let quick = app.buttons["project.quick.house"]
         XCTAssertTrue(quick.waitForExistence(timeout: 10))
         XCTAssertTrue((quick.value as? String ?? "").hasPrefix("0 previews"), quick.value as? String ?? "")
@@ -237,9 +237,29 @@ final class InterfaceWaveUITests: XCTestCase {
         XCTAssertTrue(quick.exists)
         // The starter template is held the same way.
         let starter = app.buttons["project.template.starter"]
-        for _ in 0..<4 where !starter.isHittable { app.swipeDown() }
+        // 84: the beat tiles are further down now, and a card scrolled under the sheet's bar still counts as hittable.
+        let bar = app.navigationBars["New project"]
+        for _ in 0..<4 { guard !starter.isHittable || starter.frame.minY < bar.frame.maxY + 8 else { break }; app.swipeDown(velocity: .slow) }
+        XCTAssertGreaterThan(starter.frame.minY, bar.frame.maxY, "The card is below the sheet's bar")
         starter.press(forDuration: 1.5)
         XCTAssertTrue(eventually { (starter.value as? String ?? "") == "1 previews, not playing" }, starter.value as? String ?? "")
+    }
+
+    /// 83: a swipe that starts on a card with a hold preview scrolls the form and plays nothing.
+    @MainActor func testASwipeStartingOnAHoldCardScrolls() {
+        let app = launch()
+        app.buttons["commands.open"].tap()
+        let field = app.textFields["commands.field"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.enter("new project")
+        let starter = app.buttons["project.template.starter"]
+        XCTAssertTrue(starter.waitForExistence(timeout: 10))
+        XCTAssertTrue(eventually { starter.isHittable })
+        let before = starter.frame.minY
+        let finger = starter.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        finger.press(forDuration: 0.05, thenDragTo: finger.withOffset(CGVector(dx: 0, dy: -260)))
+        XCTAssertTrue(eventually { !starter.exists || starter.frame.minY < before - 80 }, "The form follows a finger that starts on a card")
+        if starter.exists { XCTAssertTrue((starter.value as? String ?? "").hasPrefix("0 previews"), starter.value as? String ?? "") }
     }
 
     // MARK: U20 · U49

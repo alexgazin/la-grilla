@@ -480,7 +480,10 @@
   "worstErrorDB": -33.0,
   "medianSemitoneOffset": 0,
   "clipped": 0,
-  "timeScale": 1.0
+  "timeScale": 1.0,
+  "retuned": {
+   "recipeSha256": "5b667e4a244f4b7b0ee5f79cddf39091651aeca8f0b4585ff2dea0fca813f92d"
+  }
  },
  "zones": [
   {
@@ -492,11 +495,12 @@
    "frames": 59840,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -12.46,
-   "gainDB": 0.0,
+   "tuneCents": -9.0,
+   "gainDB": 10.0,
    "source": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_C1_v2_RR1.wav",
    "sourceSha256": "c0a493380a5c12bff2e114882d90bd0844e14b9255ba2a4d1420475b75299fa8",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 36,
@@ -507,11 +511,12 @@
    "frames": 70400,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 0.0,
+   "tuneCents": -36.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_C1_v3_RR1.wav",
    "sourceSha256": "7237e03c627b9fd25ce8554c89391ca10ac81ed86dc01430ab89f8df0964319b",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 40,
@@ -522,11 +527,12 @@
    "frames": 58368,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -10.5,
+   "tuneCents": -8.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E1_v2_RR1.wav",
    "sourceSha256": "6f31f10f306049ce09246d51217577161518a4d850e2a738032969c6b5ccb4e3",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 40,
@@ -537,11 +543,12 @@
    "frames": 68672,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -25.32,
+   "tuneCents": -18.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E1_v3_RR1.wav",
    "sourceSha256": "12f75b69b1e3ffb5bc3bf66f135a7c8017d57a2d745467551e2f5ca3d3803c14",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 42,
@@ -556,7 +563,8 @@
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#1_v2_RR1.wav",
    "sourceSha256": "4d1274e275ea90a367e446da44c73eee7df517430c03121f318d4a3e309d18d1",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 42,
@@ -567,11 +575,12 @@
    "frames": 67808,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -13.91,
+   "tuneCents": -11.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#1_v3_RR1.wav",
    "sourceSha256": "697a37fdfca90a00f4ea77e5048d5fb984b16fb61b0f3e179c050aff0c2d46a9",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 46,
@@ -597,11 +606,12 @@
    "frames": 66048,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -5.52,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_A#1_v3_RR1.wav",
    "sourceSha256": "58ec00782be27a6eb18304a498249878ba239ac3c1d6b9165c51eb837d73213e",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 48,
@@ -627,11 +637,12 @@
    "frames": 65184,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -5.37,
+   "tuneCents": 2.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_C2_v3_RR1.wav",
    "sourceSha256": "c09832e4c32664e05e69b62c8b5baf378a8959708cd8f81c6ba0ee4e52414e89",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 52,
@@ -657,11 +668,12 @@
    "frames": 63456,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -7.26,
+   "tuneCents": -2.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E2_v3_RR1.wav",
    "sourceSha256": "c924c04712d32447e8af11ef2485987594d91c106c3edf36bf381b97d5060667",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 54,
@@ -691,7 +703,8 @@
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#2_v3_RR1.wav",
    "sourceSha256": "3176bdfe956457b5502686ef785f98ad5182186382697b6214b34e624cf0c883",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 58,
@@ -721,7 +734,8 @@
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_A#2_v3_RR1.wav",
    "sourceSha256": "9ec236a75152489d80d341083f3a23ddc5b6e2e433f7c1711282346d99bd9a80",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 60,
@@ -781,7 +795,8 @@
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E3_v3_RR1.wav",
    "sourceSha256": "63994faec3fc7c041943babed92ac36c43dbbed56946a356eafb39b2389dcf15",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 66,
@@ -792,11 +807,12 @@
    "frames": 48768,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -8.03,
+   "tuneCents": -6.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#3_v2_RR1.wav",
    "sourceSha256": "4a6ed3a36a0dcefb0ddd1b8b9543a7034d0bb9b6cc01fdebcda0f010cdd4733e",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 66,
@@ -826,7 +842,8 @@
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_A#3_v2_RR1.wav",
    "sourceSha256": "2f10237e6926a8b4726046020abe14c80969d705fb0db66e83c6d0ac22d978f8",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 70,
@@ -837,11 +854,12 @@
    "frames": 55648,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -7.26,
+   "tuneCents": -3.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_A#3_v3_RR1.wav",
    "sourceSha256": "8d3a89b6361bc2d21d54fad291cf1babfe1df4ff6ddf9b9233cc6b9a42e26741",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 72,
@@ -882,11 +900,12 @@
    "frames": 45088,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 5.46,
+   "tuneCents": 6.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E4_v2_RR1.wav",
    "sourceSha256": "42cddd3ab551907e72893de8493b9a5aab1617dc43c3210bfed9335a5b1992e5",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 76,
@@ -897,11 +916,12 @@
    "frames": 53056,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": 3.94,
+   "tuneCents": 5.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E4_v3_RR1.wav",
    "sourceSha256": "ecd0adbb8f5f98563bcc11dbf841d7815a069804116a6f9b9874962f92c792eb",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 78,
@@ -927,11 +947,12 @@
    "frames": 52192,
    "loopStart": 0,
    "loopEnd": 0,
-   "tuneCents": -4.53,
+   "tuneCents": -4.0,
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#4_v3_RR1.wav",
    "sourceSha256": "0bd3f62e130a9a51c97a4ca89dde54e63f3975c648fea39023794d8b912266ef",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 82,
@@ -1006,7 +1027,8 @@
    "gainDB": 0.0,
    "source": "Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E5_v2_RR1.wav",
    "sourceSha256": "1d9c5aa6b2f15c14b2582591c3d7384f9352686a1fed44ab70ba655a31b702ce",
-   "collection": "vcsl"
+   "collection": "vcsl",
+   "libraryCents": 0.0
   },
   {
    "pitch": 88,

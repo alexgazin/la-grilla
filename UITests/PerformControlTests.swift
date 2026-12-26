@@ -1,14 +1,14 @@
 import XCTest
 
 final class PerformControlTests:XCTestCase {
-    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=120}
+    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=240}
 
     @MainActor private func launch(largeType:Bool=false)->XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--screen","perform","-AppleLanguages","(en)","-AppleLocale","en_US"]
         if largeType{app.launchArguments.append("--large-type")}
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.play"].waitForExistence(timeout:15))
         return app
     }

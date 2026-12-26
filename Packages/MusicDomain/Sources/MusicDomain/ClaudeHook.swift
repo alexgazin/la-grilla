@@ -87,17 +87,19 @@ public struct HookPlan: Codable, Equatable, Sendable {
 
     /// `apply`, returning the patterns it wrote (one per part). 67 · Each repetition of the line is
     /// fitted to the chords sounding under it (`fit`); a locked track keeps what it plays.
-    static func place(_ hook: HookPlan, in project: inout Project, sections allowed: Set<UUID>? = nil, lead: Bool = true, repairs: inout [String]) -> [UUID] {
+    static func place(_ hook: HookPlan, in project: inout Project, sections allowed: Set<UUID>? = nil, lead: Bool = true, bass: Bool = true, repairs: inout [String]) -> [UUID] {
         guard hook.track != "none", let events = hook.events() else { return [] }
         let isBass = hook.track == "bass"
         // A lead goes on the first melody that is not a bass line, a guide voice or the musician's
         // locked track, and only where the words ask for one (`BackingBrief.addsLead`).
-        if !isBass && !lead { return [] }
+        // 84: a bass line only where the words do not refuse the bass.
+        if isBass ? !bass : !lead { return [] }
         let target: Int?
         if isBass { target = bassLineTrack(in: &project, repairs: &repairs) }
         else { target = InstrumentTargets.melodies(project).first { project.tracks[$0].guideVoice == nil } }
         guard let track = target else {
-            if !isBass { repairs.append(NSLocalizedString("The song's riff had no track to play on and was left out.", comment: "AI repair")) }
+            let note = NSLocalizedString("The song's riff had no track to play on and was left out.", comment: "AI repair")
+            if !isBass, !repairs.contains(note) { repairs.append(note) }
             return []
         }
         guard project.tracks[track].locked != true else {
@@ -110,6 +112,12 @@ public struct HookPlan: Codable, Equatable, Sendable {
         var shift = 0
         while middle + shift < range.lowerBound { shift += 12 }
         while middle + shift > range.upperBound { shift -= 12 }
+        // 84: and into what the lead's instrument plays (a tenor saxophone ends at G5): the whole line by octaves, then the notes left over.
+        let reach = InstrumentCatalog.entry(project.tracks[track].studioSound).map(\.range), low = events.map(\.pitch).min()!, high = events.map(\.pitch).max()!
+        if let reach, !isBass {
+            while high + shift > reach.upperBound, low + shift - 12 >= reach.lowerBound { shift -= 12 }
+            while low + shift < reach.lowerBound, high + shift + 12 <= reach.upperBound { shift += 12 }
+        }
         let span = max(1, min(8, hook.bars)) * barTicks
         var placed: [UUID] = []
         for section in project.sections where allowed?.contains(section.id) != false && Self.names(hook.parts, section.name) {
@@ -130,6 +138,7 @@ public struct HookPlan: Codable, Equatable, Sendable {
                 notes[last].duration = max(notes[last].duration, min(2 * ppq, section.length - notes[last].tick))
             }
             notes = fit(notes, chords: Arrangement.harmony(project, section: section), scale: project.pitchClasses, bass: isBass)
+            if let reach { notes = notes.map { var note = $0; note.pitch = BackingRender.folded(note.pitch, into: reach); return note } }
             let pattern = Pattern(length: section.length, notes: notes)
             BeatMachine.place(pattern, on: track, section: section, in: &project)
             // The derived root bass rests where Claude's bass line plays (it plays no clips of its own).

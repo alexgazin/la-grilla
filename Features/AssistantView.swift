@@ -31,13 +31,16 @@ struct AssistantView:View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var ambiguous=false
     @State private var previewB=false
-    @State private var language="ru-RU"
+    /// The language of the examples: the interface's at first (84: they were Russian in an English app too).
+    @State private var language=AssistantExampleLanguage.interface
     /// 59: Claude for edits, mix words and new songs; exact commands stay on this iPhone.
     @State private var claude=AssistantClaude()
     @State private var mode:AssistantMode = .claude
     @State private var showClaudeSetup=false
     /// A new song asked while Claude isn't connected: what the offline builder would read.
     @State private var offlineBrief:TrackBrief?
+    /// 84: such a song in words the builder can't read: the composer on this iPhone takes them.
+    @State private var composeHere=false
     /// U19: how far "Another way" may move from the first answer (0 careful … 1 bold).
     @AppStorage("assistant.boldness") private var boldness=0.5
     @State private var variationAttempt=0
@@ -92,7 +95,7 @@ struct AssistantView:View {
         .onChange(of:error){_,value in if value != nil{Luz.Haptics.error()}}
         .onChange(of:mode){_,_ in resetReview()}
         .onChange(of:language){_,_ in resetReview()}
-        .onChange(of:phase){_,p in if p == .background{claude.request.cancel()}else if p == .active{claude.refresh()}}
+        .onChange(of:phase){_,p in if p == .active{claude.refresh()}} // 84: a request goes on when the app is left (`ClaudeTransport.exchange`)
         .onDisappear{claude.request.cancel();session.endHarmonyPreview()}
         .onAppear{appear()}
         .task(id:"\(session.project.revision)|\(session.section.id)"){await updateQuickExamples()}
@@ -100,7 +103,7 @@ struct AssistantView:View {
     /// 66 · The quick commands offer only what this iPhone does (free, no Claude needed). Each
     /// example is tried on the song off the main thread, once per change of the song or part.
     private func updateQuickExamples()async{
-        let project=session.project,section=session.section.id,russian=Locale.current.language.languageCode?.identifier=="ru"
+        let project=session.project,section=session.section.id,russian=AssistantExampleLanguage.interface.hasPrefix("ru")
         let examples=await Task.detached(priority:.utility){AssistantQuickCommands.examples(russian:russian,project:project,selectedSectionID:section)}.value
         guard !Task.isCancelled else{return}
         quickExamples=examples
@@ -145,6 +148,10 @@ struct AssistantView:View {
                     brief.songForm = SongFormBrief.starter(keyRoot: brief.root, minor: brief.minor)
                     session.openTrackBuilder(idea: "", suggestion: brief)
                 }.frame(minHeight:44).accessibilityIdentifier("assistant.table")
+                // 84: in Commands mode there is no Claude card to offer the composer on this iPhone, so it stands here.
+                if composeHere,!claude.needsConnection {
+                    Button("Compose on this iPhone"){session.openComposer(idea:input,offline:true)}.frame(minHeight:44).accessibilityIdentifier("assistant.compose-here")
+                }
             }
             if error==SketchError.requiresEmpty.localizedDescription{Button("Create an empty project"){session.endHarmonyPreview();session.sheet = .newProject}.frame(minHeight:44).accessibilityIdentifier("assistant.sketch.empty-project")}
             if Arrangement.harmony(session.project,section:session.section).isEmpty{
@@ -176,10 +183,12 @@ struct AssistantView:View {
         guard let brief=offlineBrief else{return nil}
         return {session.openTrackBuilder(idea:input,suggestion:brief)}
     }
-    /// The card's version on this iPhone: the offline builder for a new song; 65: for a bar edit, the edit
-    /// this iPhone found in the words (the card stays the answer, as in 59; the musician chooses).
+    /// The card's version on this iPhone: the offline builder for a new song (84: or the offline composer, when the builder
+    /// can't read the words); 65: for a bar edit, the edit this iPhone found in the words (the card stays the answer, as in
+    /// 59; the musician chooses).
     private var connectOffline:(title:LocalizedStringKey,action:()->Void)? {
         if let offlineBuilder{return ("Build it on this iPhone",offlineBuilder)}
+        if composeHere{return ("Compose on this iPhone",{session.openComposer(idea:input,offline:true)})}
         guard claude.bars != nil else{return nil}
         return ("Do it on this iPhone",{error=claude.editPreparedOnThisIPhone()})
     }
@@ -231,8 +240,8 @@ struct AssistantView:View {
         else if target=="assistant-song-proposal"{input="Song: Tempo 108; Key D minor; Intro 4 bars: Dm Gm A Dm; Chorus 8 bars: Dm Gm C F each 2 bars";generate()}
     }
     private func inputChanged(_ value:String){
-        if value.count>2000{input=String(value.prefix(2000))}
-        if value != generatedInput{proposal=nil;candidate=nil;proposalSource=nil;clearSongEdit();claude.reset();offlineBrief=nil}
+        if value.count>MusicianWords.limit{input=String(value.prefix(MusicianWords.limit))}
+        if value != generatedInput{proposal=nil;candidate=nil;proposalSource=nil;clearSongEdit();claude.reset();offlineBrief=nil;composeHere=false}
         session.endHarmonyPreview()
     }
     private func useProgressionExample(){
@@ -310,7 +319,7 @@ struct AssistantView:View {
             ABAuditionBar(playing:session.harmonyPreview ? previewB:nil,
                           playA:{previewB=false;session.previewAssistant(source,wholeSong:proposal.changesWholeSong,sectionID:proposal.scopeSectionID)},
                           playB:{previewB=true;session.previewAssistant(candidate,wholeSong:proposal.changesWholeSong,sectionID:proposal.scopeSectionID)},
-                          stop:{session.endHarmonyPreview()},
+                          stop:{session.stopPreview()},
                           apply:{apply(proposal)},
                           discard:{resetReview()})
         }
@@ -403,7 +412,7 @@ struct AssistantView:View {
     func generate(_ distribution:ChordDistribution?=nil){
         rememberPrompt(input)
         focused=false;session.endHarmonyPreview();ambiguous=false;generatedInput=input
-        proposal=nil;candidate=nil;proposalSource=nil;clearSongEdit();error=nil;offlineBrief=nil
+        proposal=nil;candidate=nil;proposalSource=nil;clearSongEdit();error=nil;offlineBrief=nil;composeHere=false
         claude.reset();claude.refresh()
         let snapshot=session.project,scope=session.section.id
         let route:AssistantRoute = distribution != nil ? .command:AssistantRoute.route(input,project:snapshot,selectedSectionID:scope)
@@ -427,9 +436,18 @@ struct AssistantView:View {
         // 65: the bar edit this iPhone can do comes first (instruments for these bars, a key, drums left out):
         // the parser's plan alone made only «Убрать Барабаны · такт 4» of the ambient request.
         if case .claudeEdit(let bars)=route,claude.editOnThisIPhone(input,project:snapshot,bars:bars)==nil{return}
+        // 84: a new song: the builder when it reads the words, else the composer on this iPhone with them (it was "Use a supported command").
+        if case .composer=route{
+            do{if let brief=try TrackBrief.offlineCreationRequest(input,seed:.random(in:1...9_999)){session.openTrackBuilder(idea:input,suggestion:brief);return}}
+            catch{
+                // Parts with bars or chords the builder can't play ("part B 80 bars"): the reason and the table, and the composer beside them.
+                if SongFormBrief.recognizes(input){self.error=error.localizedDescription;composeHere=true;return}
+            }
+            session.openComposer(idea:input,offline:true)
+            return
+        }
         if SongEditParser.intent(input,project:snapshot) == .edit{reviewSongEdit(SongEditParser.plan(input,project:snapshot,selectedSectionID:scope),source:snapshot);return}
         if case .claudeMix=route,MixWordsTask.offlinePlan(.init(text:input,project:snapshot,language:ClaudeRunner.language)) != nil{claude.mix(input,project:snapshot);return}
-        if case .composer=route,let brief=try? TrackBrief.offlineCreationRequest(input,seed:.random(in:1...9_999)){session.openTrackBuilder(idea:input,suggestion:brief);return}
         proposeLocally(nil,snapshot:snapshot,scope:scope)
     }
     private func transpose(_ semitones:Int,snapshot:Project){
@@ -457,10 +475,12 @@ struct AssistantView:View {
         claude.edit(input,project:snapshot,bars:bars)
     }
     /// A new song: the Claude composer with these words; without Claude, the card (and the
-    /// offline builder when it reads them).
+    /// offline builder when it reads them, 84: else the composer on this iPhone).
     private func compose(){
         guard claude.ready else {
-            offlineBrief=try? TrackBrief.offlineCreationRequest(input)
+            do{offlineBrief=try TrackBrief.offlineCreationRequest(input)}
+            catch{if SongFormBrief.recognizes(input){self.error=error.localizedDescription}}
+            composeHere=offlineBrief==nil
             claude.needsConnection=true
             return
         }
@@ -496,7 +516,7 @@ struct AssistantView:View {
         return true
     }
     private func resetReview(){
-        session.endHarmonyPreview();proposal=nil;candidate=nil;proposalSource=nil;clearSongEdit();error=nil;offlineBrief=nil;claude.reset()
+        session.endHarmonyPreview();proposal=nil;candidate=nil;proposalSource=nil;clearSongEdit();error=nil;offlineBrief=nil;composeHere=false;claude.reset()
     }
     /// I31: a whole-song form built from the current sections, reviewed before applying.
     private func useTemplate(_ template:SongFormTemplate){
@@ -669,6 +689,11 @@ private struct AssistantHarmonyColumn:View {
     }
 }
 
+/// The language the examples start in: the one the interface is shown in ("ru-RU" or "en-US", as the switch above them).
+enum AssistantExampleLanguage {
+    static var interface:String{Locale.current.language.languageCode?.identifier=="ru" ? "ru-RU":"en-US"}
+}
+
 /// Long musical examples remain ordinary list buttons with stable hit targets.
 /// A sheet also lets VoiceOver and larger type browse the complete commands.
 private struct AssistantExamplesView:View {
@@ -689,9 +714,10 @@ private struct AssistantExamplesView:View {
         Button("Create an editable groove"){choose(language.hasPrefix("ru") ? "Создай хаус грув; 8 тактов; Вариант 42":"Create a house groove; 8 bars; Seed 42",false)}.accessibilityIdentifier("assistant.example.sketch")
         Button("Tempo 110"){choose("Tempo 110",false)}
         Button("Key D minor"){choose("Key D minor",false)}
-        Button("Chorus 8 bars: Am F C G each 2 bars"){choose("Chorus 8 bars: Am F C G each 2 bars",false)}
-        Button("Припев 8 тактов: Am F C G по два такта"){choose("Припев 8 тактов: Am F C G по два такта",false)}
-        Button("Jazz up this section"){choose("Поджазуй",false)}.accessibilityIdentifier("assistant.example.jazzify")
+        // 84: one line in the examples' language, and the jazz command in it too (it put «Поджазуй» into an English field).
+        if language.hasPrefix("ru"){Button("Припев 8 тактов: Am F C G по два такта"){choose("Припев 8 тактов: Am F C G по два такта",false)}}
+        else{Button("Chorus 8 bars: Am F C G each 2 bars"){choose("Chorus 8 bars: Am F C G each 2 bars",false)}}
+        Button("Jazz up this section"){choose(language.hasPrefix("ru") ? "Поджазуй":"Jazz it up",false)}.accessibilityIdentifier("assistant.example.jazzify")
         Button("Song: Intro 4 bars: Dm Gm A Dm; Chorus 8 bars: Dm Gm C F each 2 bars"){choose("Song: Intro 4 bars: Dm Gm A Dm; Chorus 8 bars: Dm Gm C F each 2 bars",false)}.accessibilityIdentifier("assistant.example.song-form")
         Button{choose(language.hasPrefix("ru") ? "Создай форму: интро 4 такта, куплет 8 тактов и припев 8 тактов. Тональность Ре минор, темп 108. Используй Dm7 Gm7 A7 Dm7.":"Create a song form: 4-bar intro, 8-bar verse and 8-bar chorus in D minor at 108 BPM, using Dm7 Gm7 A7 Dm7.",true)}label:{Label("Compose a whole song with Claude",systemImage:"sparkles")}.accessibilityIdentifier("assistant.example.ai-song")
     }.environment(\.defaultMinListRowHeight,52).navigationTitle("Examples").navigationBarTitleDisplayMode(.inline).toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){dismiss()}}}}
@@ -735,7 +761,7 @@ struct AssistantWhy: View {
             if canVary {
                 HStack(spacing: 8) {
                     Text("Careful").font(.caption).foregroundStyle(Color.muted)
-                    Slider(value: $boldness, in: 0...1).accessibilityLabel(Text("How boldly to change")).accessibilityIdentifier("assistant.boldness")
+                    SteadySlider($boldness, in: 0...1).accessibilityLabel(Text("How boldly to change")).accessibilityIdentifier("assistant.boldness")
                     Text("Bold").font(.caption).foregroundStyle(Color.muted)
                 }
                 Button { another() } label: { Label("Another way", systemImage: "dice").frame(maxWidth: .infinity, minHeight: 44) }

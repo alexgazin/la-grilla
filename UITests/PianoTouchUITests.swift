@@ -3,14 +3,14 @@ import XCTest
 /// Exercise the real touch path, then verify that one Undo reverses the whole
 /// gesture rather than just its last display update.
 final class PianoTouchUITests:XCTestCase {
-    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=120}
+    override func setUp(){super.setUp();continueAfterFailure=false;executionTimeAllowance=240}
 
     @MainActor private func openNoteRoll(measureZoom: Bool = false)->XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app=XCUIApplication()
         app.launchArguments=["--uitesting","--device-output-startup","--project-store-id",UUID().uuidString,"--screen","grid","-AppleLanguages","(en)","-AppleLocale","en_US"]
         if measureZoom { app.launchArguments.append("--measure-piano-zoom") }
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["notes.open"].waitForExistence(timeout:15))
         app.buttons["notes.open"].tap()
         XCTAssertTrue(app.navigationBars["Piano roll"].waitForExistence(timeout:5))
@@ -88,7 +88,7 @@ final class PianoTouchUITests:XCTestCase {
         let current = app.staticTexts["keyboard.current-sound"]
         let updated = NSPredicate(format: "label == %@", "Electric piano")
         expectation(for: updated, evaluatedWith: current)
-        waitForExpectations(timeout: 12)
+        waitForExpectations(timeout: 12 * Host.pace)
         let keyboard = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         keyboard.name = "Studio33-instrument-keyboard"
         keyboard.lifetime = .keepAlways

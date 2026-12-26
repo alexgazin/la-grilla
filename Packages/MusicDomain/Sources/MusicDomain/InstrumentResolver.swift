@@ -137,14 +137,29 @@ public enum InstrumentResolver {
     }
 
     /// 65 · The first pack version whose tables play an instrument right, where an older version
-    /// plays it wrong: the overdrive guitar and the archtop in `electric-guitars-full` v1 (the
-    /// overdrive rang on like a bayan, the archtop's C4 takes sounded a semitone sharp; v2, build 64)
-    /// and the hang in `world-full` v1 (bad takes, up to 33 cents out; v2, build 63). The audio is the
-    /// same and the tables are baked into the installed caches, so an older install plays the core
-    /// (rebuilt with the fixed tables) until its update installs, and that update starts on its own
-    /// (`PackEvent.autoUpdate`). Hand-kept: a retable (`build.py retable-packs`) that fixes how an
-    /// instrument plays adds its id and the version it wrote.
-    public static let tablesSince: [String: Int] = ["electric-overdrive": 2, "archtop-guitar": 2, "hang": 2]
+    /// plays it wrong: the archtop in `electric-guitars-full` v1 (its C4 takes sounded a semitone
+    /// sharp; v2, build 64) and the hang in `world-full` v1 (bad takes, up to 33 cents out; v2, build
+    /// 63). 84: every take was measured, and the packs that played wrong octaves and semitones, silent
+    /// notes, two fifths of an instrument 10 cents out or some notes 20 to 70 are here with the version
+    /// that ends it (docs/plan/BUILD73_FEEDBACK.md). The audio is the same and the tables are baked into
+    /// the installed caches, so an older install plays the core (rebuilt with the fixed tables) until its
+    /// update installs, and that update starts on its own (`PackEvent.autoUpdate`). Hand-kept: a new pack
+    /// version (`build.py retune --packs` or `retable-packs`) that fixes how an instrument plays adds its id
+    /// and the version it wrote. An instrument without a core stays out: its stand-in is another instrument.
+    /// So does one that would lose more than it gains while the core stands in: the brush kit's core plays
+    /// most drums 8 to 14 dB louder than the pack, and the pack's fault is a second, quieter bass drum in a
+    /// third of the strokes; the plucked solo violin's core plays 16 dB louder up to medium strength, and no
+    /// take of its pack is more than 21 cents out. The kit's update waits for the button; the violin's comes
+    /// with the solo cello's, in the same pack.
+    public static let tablesSince: [String: Int] = [
+        "electric-clean": 6, "electric-muted": 6, "archtop-guitar": 2, "nylon-guitar-v2": 3,
+        "bass-finger": 7, "bass-flatwound": 7, "bass-vintage": 7, "upright-pizz": 7, "upright-arco": 7,
+        "cello-solo": 4, "clarinet": 4,
+        "accordion": 4, "balafon": 3, "concert-marimba": 3, "glockenspiel": 3, "xylophone": 3,
+        "timpani": 2, "kit-tabla": 2,
+        "banjo": 5, "concert-harp": 5, "dan-tranh": 5, "didgeridoo": 5, "hang": 2, "kalimba": 5, "mbira": 5,
+        "tex-wine-glasses": 2,
+    ]
 
     /// 65 · The installed `version` of the instrument's pack is too old to play it right.
     public static func needsNewerTables(_ id: String, installed version: Int) -> Bool {

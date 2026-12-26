@@ -1,0 +1,11 @@
+# 84: the interface tests found in none of the logs of builds 82 to 84: the ARM jobs of their parts were dropped from the queue or ran out of time.
+# A push with [intel-ui] and [rest] in its message runs them on the Intel machines (intel-ui.yml). Of the 133, 51 passed on 23 December
+# (51437032245), 74 (51467057208) and 5 (51492609917) on 24 December. The cases that compose songs ran again after the generator was
+# merged (51511833563, 51526277847): 34 passed, one needed a second try and one failed. Those two are here. The ARM suite holds them all.
+# After the Mixer's details stopped the app: the details, and the screens whose pop-up lists got their names in the same change and had not run since.
+Build66TransportUITests/testPhoneMixerRowsUnsoloAllAndChannelDetails
+Build59VoiceUITests/testModes
+Build84PlayerUITests/testTheSongHasASliderAndAVolumeUprightAndOnItsSide
+RemainingIdeasUITests/testSamplerAndPadLayersOpenFromTheSoundScreens
+SoundPickerUITests/testPocketKickTrimPreviewsAppliesUndoesAndPersists
+SoundPickerUITests/testSavedCustomKitRestoresAllPadAssignmentsInAnotherProject

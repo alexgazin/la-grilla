@@ -213,7 +213,7 @@ struct NewProjectView: View {
                         guard !creating else{return}
                         creating=true;creationError=nil
                         Task {
-                            let created=await session.create(name: name, bpm: bpm, root: root, minor: minor, bars: bars,template:template)
+                            let created=await session.create(name: name, bpm: bpm, root: root, minor: minor, bars: bars,template:template,picked:.picked(bpm:bpm,root:root,minor:minor))
                             if !created,session.sheet == .newProject{creationError=session.message ?? session.saveError;session.message=nil}
                             creating=false
                         }
@@ -234,7 +234,7 @@ struct NewProjectView: View {
         guard !creating else { return }
         creating = true; creationError = nil
         Task {
-            let created = await session.createQuickTrack(genre, name: name, root: root, minor: minor)
+            let created = await session.createQuickTrack(genre, name: name, root: root, minor: minor, picked: .picked(bpm: nil, root: root, minor: minor))
             if created { session.sheet = nil }
             else if session.sheet == .newProject { creationError = session.message ?? session.saveError; session.message = nil }
             creating = false
@@ -245,7 +245,7 @@ struct NewProjectView: View {
         guard !creating else { return }
         creating = true; creationError = nil
         Task {
-            let created = await session.create(name: name, bpm: bpm, root: root, minor: minor, bars: bars, template: .empty)
+            let created = await session.create(name: name, bpm: bpm, root: root, minor: minor, bars: bars, template: .empty, picked: .picked(bpm: bpm, root: root, minor: minor))
             if created { session.openComposer() }
             else if session.sheet == .newProject { creationError = session.message ?? session.saveError; session.message = nil }
             creating = false
@@ -255,7 +255,7 @@ struct NewProjectView: View {
         guard !creating, let preset = BeatPreset.presets(genre).first else { return }
         creating = true; creationError = nil
         Task {
-            let created = await session.create(name: name, bpm: Double(preset.bpm), root: root, minor: minor, bars: 8, template: .empty)
+            let created = await session.create(name: name, bpm: Double(preset.bpm), root: root, minor: minor, bars: 8, template: .empty, picked: .picked(bpm: nil, root: root, minor: minor))
             if created {
                 session.beatMachinePreset = preset.id
                 session.sheet = .beatMachine

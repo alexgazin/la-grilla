@@ -29,6 +29,8 @@ struct TabletStudioView: View {
     /// The sidebar of songs and parts, per window (restored with it).
     @SceneStorage("tablet.sidebar") private var sidebarShown = false
     @State private var compactColumn = NavigationSplitViewColumn.detail
+    /// 84 · A toast hangs under the top bar and leaves its Undo in sight, as on the iPhone.
+    @State private var topBarHeight: CGFloat = 0
 
     /// 58-LG: Jam's chrome is solid (real-time rule).
     private var solidChrome: Bool { session.tab == 1 }
@@ -60,8 +62,9 @@ struct TabletStudioView: View {
         VStack(spacing: 0) {
             TabletNotices(session: session)
             self.canvas(canvas)
+                .overlay(alignment: .top) { TabletToast(session: session, solid: solidChrome).padding(.top, topBarHeight) }
+                .overlay(alignment: .top) { RoomHint(session: session, solid: solidChrome).padding(.top, topBarHeight + 8) }
         }
-        .overlay(alignment: .top) { TabletToast(session: session, solid: solidChrome) }
         .animation(toastMotion, value: session.toast)
         .animation(reduceMotion ? nil : Luz.Motion.morph, value: session.saveError)
         .animation(reduceMotion ? nil : Luz.Motion.morph, value: session.audio.error)
@@ -73,7 +76,10 @@ struct TabletStudioView: View {
     /// The workspace between the bars; the bars are safe-area bars, so the content scrolls clear of them.
     private func canvas(_ canvas: TabletLayout) -> some View {
         TabletWorkspace(session: session)
-            .safeAreaBar(edge: .top, spacing: 0) { TabletTopBar(session: session, solid: solidChrome, sidebar: $sidebarShown) }
+            .safeAreaBar(edge: .top, spacing: 0) {
+                TabletTopBar(session: session, solid: solidChrome, sidebar: $sidebarShown)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { topBarHeight = $0 }
+            }
             .safeAreaBar(edge: .bottom, spacing: 0) { bottomBar(canvas) }
     }
 
@@ -154,7 +160,7 @@ private struct TabletNotices: View {
     }
 }
 
-/// A drop of glass from the top edge; solid over Jam.
+/// A drop of glass under the top bar; solid over Jam.
 private struct TabletToast: View {
     let session: Session
     let solid: Bool
@@ -189,15 +195,31 @@ private struct TabletStudioCompanions: ViewModifier {
     }
 }
 
-/// UI tests read the launch time and the held-preview state here (the iPhone has the same two readouts).
+/// UI tests read the launch time and the held-preview state here (the iPhone has the same two readouts), and what the menu
+/// bar did with the keys: the commands carried out, the repeats held back, and a line for the tests' messages.
 private struct TabletTestReadouts: View {
     let session: Session
+    @ObservedObject private var probe = TabletCommandProbe.shared
+    @ObservedObject private var center = TabletRequestCenter.shared
+    @ObservedObject private var state = TabletState.shared
 
     var body: some View {
-        Text(verbatim: "\(session.launchMilliseconds)").font(.caption2).foregroundStyle(Color.clear).frame(width: 2, height: 2).clipped()
-            .allowsHitTesting(false).accessibilityIdentifier("studio.launch-ms")
-        Text(verbatim: "\(session.holdPreviews) \(session.holdSounding ? "on" : "off")").font(.caption2).foregroundStyle(Color.clear).frame(width: 2, height: 2).clipped()
-            .allowsHitTesting(false).accessibilityIdentifier("studio.hold")
+        readout("\(session.launchMilliseconds)", "studio.launch-ms")
+        readout("\(session.holdPreviews) \(session.holdSounding ? "on" : "off")", "studio.hold")
+        readout("\(probe.carriedOut)", "ipad.commands")
+        readout("\(probe.heldBack)", "ipad.commands.held")
+        readout(commands, "ipad.commands.log")
+    }
+
+    /// The requests the panels got, the workspace, what makes the menus rest, then the last commands with their times.
+    private var commands: String {
+        "inspector \(center.requests.inspector), sidebar \(center.requests.sidebar), tab \(session.tab), \(state.layout.rawValue), "
+            + "sheet \(state.sheetOpen), typing \(state.musicalTyping) | \(probe.recent.joined(separator: ", "))"
+    }
+
+    private func readout(_ text: String, _ identifier: String) -> some View {
+        Text(verbatim: text).font(.caption2).foregroundStyle(Color.clear).frame(width: 2, height: 2).clipped()
+            .allowsHitTesting(false).accessibilityIdentifier(identifier)
     }
 }
 

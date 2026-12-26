@@ -20,7 +20,7 @@ struct Build65SoundSourcesTests {
     @Test func everyCreditedCollectionIsOnTheSoundSourcesScreenWithItsLine() throws {
         let catalog = InstrumentCatalog.shipped
         let credited = Set(catalog.all.filter(\.source.requiresCredit).map(\.source.collection))
-        #expect(credited == ["accurate-salamander", "jrhodes3d"], "Only these two collections are CC BY")
+        #expect(credited == ["accurate-salamander", "jrhodes3d", "eg-ipt-lead", "carbonthief-amped", "guitar-body", "tabla", "tanpura"], "The CC BY collections (80: five research data sets)")
         for entry in catalog.all where entry.source.requiresCredit {
             let credit = try #require(SoundSources.attribution(for: entry.source.collection), "\(entry.id) needs a credit on the screen")
             #expect(entry.source.creditLine == credit.line, "\(entry.id): the screen shows the line the catalog carries")
@@ -33,8 +33,25 @@ struct Build65SoundSourcesTests {
             let parts = entry.source.collection.split(separator: "+").map(String.init)
             #expect(parts.allSatisfy(SoundSources.isThanked), "\(entry.id): \(entry.source.collection) is not thanked")
         }
-        #expect(SoundSources.attributions.map(\.collection) == ["accurate-salamander", "jrhodes3d", "groove-midi"], "67: the drum feel's dataset too")
+        #expect(SoundSources.attributions.map(\.collection) == ["accurate-salamander", "jrhodes3d", "eg-ipt-lead", "carbonthief-amped", "guitar-body", "tabla", "tanpura", "groove-midi", "guitarset"], "67: the drummers' data set too, 84: and the guitarists'")
         #expect(SoundSources.thanksNames.contains("Versilian Studios") && SoundSources.thanksNames.contains("jSteelDrum"))
+    }
+
+    /// 84 · 850 of the drummers' phrases ship while the screen said "summarised into per-style timing and accent tables", and GuitarSet was
+    /// only in the notices. Every file of phrases in the app names its source; the screen credits it, and says that phrases play.
+    @Test func thePhrasesInTheAppAreCreditedOnTheScreen() throws {
+        struct Library: Decodable { let source: String, phrases: [Skipped] }
+        struct Skipped: Decodable { init(from decoder: Decoder) throws {} }
+        let folder = SoundRealismCompatibilityTests.repository.appendingPathComponent("Resources/Phrases")
+        let files = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter { $0.pathExtension == "json" }
+        #expect(files.count == 2, "\(files.map(\.lastPathComponent))")
+        for file in files {
+            let library = try JSONDecoder().decode(Library.self, from: Data(contentsOf: file))
+            let credit = try #require(SoundSources.attributions.first { library.source.contains($0.link) }, "\(file.lastPathComponent): \(library.source)")
+            #expect(!library.phrases.isEmpty && library.source.contains(credit.license) && library.source.hasPrefix(credit.title))
+            #expect(credit.line.contains(credit.title) && credit.line.contains(credit.link) && credit.line.contains(credit.licenseURL) && !credit.line.contains("Summarised into"))
+        }
+        #expect(SoundSources.attribution(for: "groove-midi")?.line.contains("phrases and fills") == true && SoundSources.attribution(for: "guitarset")?.line.contains("none of its audio") == true)
     }
 
     @Test func theSalamanderLineIsTheOneItsLicenceAsksFor() throws {
@@ -44,7 +61,8 @@ struct Build65SoundSourcesTests {
         let grand = try #require(InstrumentCatalog.shipped.entry("grand-salamander"))
         #expect(grand.source.license == "CC-BY-3.0" && grand.source.requiresCredit && grand.source.creditLine == line)
         // Settings › About lists both lines, once each, in catalog order (generated rows are alphabetical: grand-… before rhodes).
-        #expect(InstrumentCatalog.shipped.acknowledgements == [line, SourceCredit.jRhodesCredit])
+        let lines = InstrumentCatalog.shipped.acknowledgements
+        #expect(Set(lines).isSuperset(of: [line, SourceCredit.jRhodesCredit]) && Set(lines).count == lines.count && lines.count == 7)
     }
 
     @Test func theUnlicenseAndPublicDomainNeedNoCreditButCCBYDoes() {
@@ -75,7 +93,7 @@ struct Build65SoundSourcesTests {
     @Test func oldIdsKeepTheirPacksAndSavedSongsTheirInstruments() throws {
         let kept: [String: String] = ["piano-v2": "pianos-full", "upright-piano": "pianos-full", "grand-steinway": "steinway-full",
                                       "steel-guitar": "acoustic-guitars-full", "nylon-guitar-v2": "acoustic-guitars-full",
-                                      "electric-clean": "electric-guitars-full", "electric-overdrive": "electric-guitars-full",
+                                      "electric-clean": "electric-guitars-full", "electric-overdrive": "crunch-guitar-full",
                                       "bass-finger": "basses-full", "concert-marimba": "mallets-full"]
         for (id, pack) in kept {
             #expect(InstrumentCatalog.shipped.entry(id)?.full?.packID == pack, "\(id) still plays \(pack)")

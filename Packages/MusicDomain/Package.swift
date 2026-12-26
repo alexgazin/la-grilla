@@ -22,7 +22,7 @@ let package = Package(
     name: "MusicDomain",
     // iOS 26 is the minimum. `.iOS(.v26)` needs tools 6.2; the string form also builds on the
     // Linux 6.1 toolchain used for host tests.
-    platforms: [.iOS("26.0"), .macOS(.v13)],
+    platforms: [.iOS("26.0"), .macOS(.v15)],
     products: [.library(name: "MusicDomain", targets: ["MusicDomain"]), .library(name: "AudioDSP", targets: ["AudioDSP"]),
                .library(name: "SpeechDSP", targets: ["SpeechDSP"])],
     targets: [

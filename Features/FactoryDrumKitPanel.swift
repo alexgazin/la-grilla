@@ -18,9 +18,11 @@ struct FactoryDrumKitPanel: View {
         VStack(alignment: .leading, spacing: 10) {
             StudioSegments(title: "Factory kits", selection: $kit,
                            options: [(.pocket, "Pocket"), (.dusty, "Dusty"), (.coast, "Coast")])
-            Picker("More kits", selection: $kit) {
-                ForEach(FactoryDrumKit.allCases, id: \.self) { kit in Text(verbatim: kit.title).tag(kit) }
-            }.pickerStyle(.menu).accessibilityIdentifier("pad-samples.more-kits")
+            LabeledContent("More kits") {
+                Picker("More kits", selection: $kit) {
+                    ForEach(FactoryDrumKit.allCases, id: \.self) { kit in Text(verbatim: kit.title).tag(kit) }
+                }.pickerStyle(.menu).labelsHidden().accessibilityIdentifier("pad-samples.more-kits")
+            }
             Text(description)
                 .font(.subheadline)
                 .foregroundStyle(Color.muted)
@@ -35,7 +37,7 @@ struct FactoryDrumKitPanel: View {
             }
         }
         .onChange(of: kit) { _, _ in stopPreview(); error = nil; lastAuditionSeconds = 0 }
-        .onChange(of: scenePhase) { _, phase in if phase != .active { stopPreview() } }
+        .onChange(of: scenePhase) { _, phase in if phase == .background { stopPreview() } }  // 84: not for Control Center
         .onDisappear { stopPreview() }
     }
 

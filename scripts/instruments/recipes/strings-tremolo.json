@@ -55,7 +55,13 @@
    "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_(?P<rr>\\d)",
    "octaveOffset": 1,
    "minPitch": 0,
-   "maxPitch": 54
+   "maxPitch": 54,
+   "exclude": "trem_[A-G]#?\\d_v1_1\\.wav$",
+   "fileTune": {
+    "trem_C1_v2_1.wav": 6,
+    "trem_E1_v2_1.wav": 5,
+    "trem_F2_v2_1.wav": -4
+   }
   },
   {
    "type": "folder",
@@ -65,7 +71,8 @@
    "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)_rr(?P<rr>\\d)",
    "octaveOffset": 1,
    "minPitch": 55,
-   "maxPitch": 64
+   "maxPitch": 64,
+   "exclude": "Violas_trem_[A-G]#?\\d_v1_rr1\\.wav$"
   },
   {
    "type": "folder",
@@ -75,7 +82,15 @@
    "pattern": "_(?P<note>[A-G]#?-?\\d)_v(?P<layer>\\d)",
    "octaveOffset": 1,
    "minPitch": 65,
-   "maxPitch": 127
+   "maxPitch": 127,
+   "exclude": "VlnEns_Trem_F#3_v1\\.wav$",
+   "fileGain": {
+    "_v1\\.wav$": 12
+   },
+   "fileTune": {
+    "VlnEns_Trem_A3_v2.wav": 6,
+    "VlnEns_Trem_C4_v1.wav": -3
+   }
   }
  ],
  "core": {
@@ -84,5 +99,10 @@
   "seconds": 1.4
  },
  "minLoop": 0.4,
- "attack": 0.3
+ "attack": 0.3,
+ "maxGap": 5,
+ "layerFillDB": {
+  "88": -12
+ },
+ "notes": "84: the soft takes were recorded 16 to 40 dB under the loud ones, so at any strength up to 88 this sound all but vanished. The violins' play 12 dB louder (parse.fileGain, the most a take can be raised). Those of the cellos and violas are close to the noise of the room and would still be 16 to 28 dB down: they are left out, and layerFillDB lets soft playing use the loud takes 12 dB down. The violins' F♯3 (as the file is named) was recorded only softly and is left out as well; the notes beside it play instead."
 }

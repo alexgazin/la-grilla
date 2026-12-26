@@ -36,15 +36,14 @@ struct PianoRollView: View {
     var clip:Clip?{guard let track else{return nil};if let id=session.noteClipID,let selected=track.clips.first(where:{$0.id==id}){return selected};return track.clips.first{$0.start<=session.section.start && $0.start+$0.length>session.section.start}}
     var pattern:Pattern?{guard let clip else{return nil};return session.project.patterns.first{$0.id==clip.patternID}}
     var sourceRecord:AudioAssetRecord?{guard let id=clip?.sourceAssetID else{return nil};return session.project.audioAssets?.first{$0.id==id}}
-    var sourcePlayhead:Double{guard let clip,let pattern else{return -1};let position=session.audio.tick-Double(clip.start);guard position>=0,position<Double(clip.length)else{return -1};return (position+Double(clip.offset)).truncatingRemainder(dividingBy:Double(pattern.length))}
     var note:NoteEvent?{pattern?.notes?.first{$0.id==selected}}
     @AppStorage("notes.ghost") private var showGhost = true
     /// 60 · Syllables under the notes (design §6.2), a row below the roll.
     @AppStorage("notes.syllables") private var showSyllables = false
     /// I26: the other melodic parts in the same bars, drawn faintly behind the notes.
-    /// The body re-renders on every transport tick (sourcePlayhead), so both overlays
-    /// are memoised per project revision, clip and track: they must not recompile the
-    /// project on each frame, or touch gestures starve on the main thread.
+    /// Both overlays are memoised per project revision, clip and track: a drag or a zoom draws the
+    /// roll many times a second and must not recompile the project each time. (84: the playhead and
+    /// the chord sounding now read the engine in views of their own, `RollPlayhead` and `RollChordNow`.)
     @State private var overlays = RollOverlayCache()
     func ghostNotes(for pattern:Pattern)->[NoteEvent]{
         overlays.ghost(key:overlayKey(pattern)){ computeGhostNotes(for:pattern) }
@@ -76,10 +75,8 @@ struct PianoRollView: View {
         overlays.timeline(projectID:session.project.id,revision:session.project.revision){ChordTones.timeline(session.project)}
     }
     @State private var firstVisibleBar=0
-    /// F9: the song tick "Now" reads: the playhead while playing, else the selected note,
-    /// else the first bar in view of the roll.
-    private var nowTick:Int{
-        if session.audio.playing,session.audio.tick.isFinite{return max(0,Int(session.audio.tick))}
+    /// F9: the song tick "Now" reads while nothing plays: the selected note, else the first bar in view of the roll.
+    private var restingTick:Int{
         guard let clip else{return session.section.start}
         return songTick(note?.tick ?? firstVisibleBar*barTicks,in:clip)
     }
@@ -89,25 +86,11 @@ struct PianoRollView: View {
         let local=((patternTick-clip.offset)%length+length)%length
         return clip.start+min(local,clip.length-1)
     }
-    /// F9: "Dm (D F A)" for the chord at `nowTick`; nil where no chord sounds.
-    private var nowSummary:String?{
-        guard let span=ChordTones.span(at:nowTick,in:chordTimeline) else{return nil}
-        let key=RollOverlayCache.NowKey(chord:span.chord,keyRoot:session.project.keyRoot,minor:session.project.minor,spelling:spellingValue)
-        return overlays.summary(key:key){ChordTones.summary(span.chord,keyRoot:key.keyRoot,minor:key.minor,spelling:spelling)}
-    }
-    @ViewBuilder private var chordNowLabel:some View{
-        if let summary=nowSummary{
-            Text(String(format:NSLocalizedString("Now: %@",comment:"Piano roll: the chord at the playhead and its notes"),summary))
-                .font(.caption2.weight(.semibold)).foregroundStyle(Color.harmony)
-                .lineLimit(1).truncationMode(.tail)
-                .accessibilityIdentifier("notes.chord-now")
-        }
-    }
     /// The visible pitch range and, under it, the chord sounding now (F9).
     private func rollHeaderCenter(_ rows:PianoRollRows)->some View{
         VStack(spacing:1){
             Text("\(noteName(rows.lowest)) – \(noteName(rows.highest))").font(.caption.monospaced()).foregroundStyle(Color.muted)
-            chordNowLabel
+            RollChordNow(audio:session.audio,restingTick:restingTick,timeline:chordTimeline,keyRoot:session.project.keyRoot,minor:session.project.minor,spelling:spelling,spellingValue:spellingValue,overlays:overlays)
         }
     }
     /// F9: scale tones of the song key, faintly tinted across the whole roll.
@@ -130,7 +113,9 @@ struct PianoRollView: View {
                         .transition(reduceMotion ? AnyTransition.opacity:AnyTransition.move(edge:.bottom).combined(with:.opacity))}
                     editBar(pattern).padding(.horizontal,16)
                     NoteToolsMenu(session:session,patternID:pattern.id,selected:selected).padding(.horizontal,16)
-                } else {LuzEmptyState(symbol:"pianokeys",title:"Add a melody track",detail:"Write a melody above your harmony.").padding(.horizontal,16)}
+                } else {LuzEmptyState(symbol:"pianokeys",title:"Add a melody track",detail:"Write a melody above your harmony.").padding(.horizontal,16)
+                    // 84: it fills the sheet; without it the controls and the footer hung together in the middle.
+                    .frame(maxHeight:dynamicType.isAccessibilitySize ? nil:.infinity)}
                 HStack(spacing:4){IconButton(symbol:"arrow.uturn.backward",label:"Undo"){session.undo()}.disabled(!session.history.canUndo).accessibilityIdentifier("notes.undo");IconButton(symbol:"arrow.uturn.forward",label:"Redo"){session.redo()}.disabled(!session.history.canRedo).accessibilityIdentifier("notes.redo");Spacer();Text(LocalizedStringKey(session.audio.playing ? "PLAYING":"STOPPED")).font(.caption.monospaced()).foregroundStyle(Color.muted).accessibilityIdentifier("notes.status");IconButton(symbol:session.audio.playing ? "stop.fill":"play.fill",label:session.audio.playing ? "Stop":"Play",color:.mint){session.togglePlay()}.accessibilityIdentifier("notes.play")}.padding(.horizontal,12).overlay(alignment:.top){Rectangle().fill(Color.outline.opacity(0.5)).frame(height:0.5)}
             }.padding(.top,12).padding(.bottom,8).background(Color.ink).modifier(ScrollableForLargeType())
             .navigationTitle("Piano roll").navigationBarTitleDisplayMode(.inline)
@@ -247,8 +232,9 @@ struct PianoRollView: View {
                                 .accessibilityShowsLargeContentViewer{Text(verbatim:String(bar+1))}
                         }}.foregroundStyle(Color.muted).frame(height:24).background(Color.raised)
                             .overlay(alignment:.bottom){Rectangle().fill(Color.outline).frame(height:0.5)}
-                        RollCanvas(chordTones:chordTones(for:p),ghost:ghostNotes(for:p),scale:keyScale,pattern:p,projectID:session.project.id,revision:session.project.revision,clipID:clip?.id,sectionID:session.section.id,selected:selected,rows:rows,barWidth:barWidth,snap:snap,tick:sourcePlayhead,paste:pasteLanding(p),editingChanged:{noteDragging=$0},select:{id in selected=id},insert:{tick,pitch in add(p,tick:tick,pitch:pitch)},move:{id,tick,pitch in change(p.id){NoteEditing.move(id,in:&$0,tick:tick,pitch:pitch,step:snap)}},resize:{id,duration in change(p.id){NoteEditing.resize(id,in:&$0,duration:duration,step:snap)}},hold:{pitch in if let pitch,let id=track?.id{session.previewHold(pitches:[pitch],trackID:id)}else{session.endHold()}},bpm:session.project.bpm,draw:{tick,pitch,duration in addDrawn(p,tick:tick,pitch:pitch,duration:duration)})
+                        RollCanvas(chordTones:chordTones(for:p),ghost:ghostNotes(for:p),scale:keyScale,pattern:p,projectID:session.project.id,revision:session.project.revision,clipID:clip?.id,sectionID:session.section.id,selected:selected,rows:rows,barWidth:barWidth,snap:snap,paste:pasteLanding(p),editingChanged:{noteDragging=$0},select:{id in selected=id},insert:{tick,pitch in add(p,tick:tick,pitch:pitch)},move:{id,tick,pitch in change(p.id){NoteEditing.move(id,in:&$0,tick:tick,pitch:pitch,step:snap)}},resize:{id,duration in change(p.id){NoteEditing.resize(id,in:&$0,duration:duration,step:snap)}},hold:{pitch in if let pitch,let id=track?.id{session.previewHold(pitches:[pitch],trackID:id)}else{session.endHold()}},bpm:session.project.bpm,draw:{tick,pitch,duration in addDrawn(p,tick:tick,pitch:pitch,duration:duration)})
                             .frame(width:CGFloat(p.length)/CGFloat(barTicks)*barWidth,height:CGFloat(rows.height))
+                            .overlay(alignment:.topLeading){if let clip{RollPlayhead(audio:session.audio,clip:clip,length:p.length,barWidth:barWidth)}}
                     }
                 }
                 // 66 · J: the roll is a dense editor; past AX2 keys and bars show in the large content viewer.
@@ -306,6 +292,8 @@ struct PianoRollView: View {
                     }
                 }
             }.scrollBounceBehavior(.basedOnSize,axes:.horizontal)
+                // 84: the row fades out before the Sound button. It used to stop dead against it, half an arrow showing.
+                .mask{HStack(spacing:0){Color.black;LinearGradient(colors:[.black,.clear],startPoint:.leading,endPoint:.trailing).frame(width:14)}}
             if !dynamicType.isAccessibilitySize,let track {TrackSoundButton(session:session,trackID:track.id,compact:true).frame(width:80)}
             let count = Text("\(p.notes?.count ?? 0)").font(.caption.monospaced())
                 .foregroundStyle(Color.muted).accessibilityIdentifier("notes.count")
@@ -685,13 +673,62 @@ private struct RollPencilPreview:View {
     private func width(_ note:PencilNoteDrawing.Note)->CGFloat {max(4,CGFloat(note.duration)/CGFloat(barTicks)*barWidth-2)}
 }
 
+/// 84 · The line where the song plays, over the roll. It reads the engine itself: the notes, the tools and their menus are not drawn anew
+/// thirty times a second.
+private struct RollPlayhead:View {
+    let audio:AudioController
+    let clip:Clip
+    let length:Int
+    let barWidth:CGFloat
+    /// The tick of the pattern that sounds, nil outside the clip.
+    private var tick:Double? {
+        let position=audio.tick-Double(clip.start)
+        guard length>0,position>=0,position<Double(clip.length) else{return nil}
+        return (position+Double(clip.offset)).truncatingRemainder(dividingBy:Double(length))
+    }
+    var body:some View {
+        if let tick{
+            Rectangle().fill(Color.mint).frame(width:1.5).frame(maxHeight:.infinity)
+                .offset(x:CGFloat(tick)/CGFloat(barTicks)*barWidth-0.75)
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+}
+
+/// F9 · "Now: Dm (D F A)": the chord at the playhead while the song plays, else at `restingTick`; nothing where no chord sounds.
+private struct RollChordNow:View {
+    let audio:AudioController
+    let restingTick:Int
+    let timeline:[ChordTones.Span]
+    let keyRoot:Int
+    let minor:Bool
+    let spelling:PitchSpelling
+    let spellingValue:String
+    let overlays:RollOverlayCache
+    private var summary:String? {
+        let tick=audio.playing && audio.tick.isFinite ? max(0,Int(audio.tick)):restingTick
+        guard let span=ChordTones.span(at:tick,in:timeline) else{return nil}
+        return overlays.summary(key:.init(chord:span.chord,keyRoot:keyRoot,minor:minor,spelling:spellingValue)){
+            ChordTones.summary(span.chord,keyRoot:keyRoot,minor:minor,spelling:spelling)
+        }
+    }
+    var body:some View {
+        if let summary{
+            Text(String(format:NSLocalizedString("Now: %@",comment:"Piano roll: the chord at the playhead and its notes"),summary))
+                .font(.caption2.weight(.semibold)).foregroundStyle(Color.harmony)
+                .lineLimit(1).truncationMode(.tail)
+                .accessibilityIdentifier("notes.chord-now")
+        }
+    }
+}
+
 private struct RollCanvas:View {
     var chordTones:[ChordSpan]=[]
     var ghost:[NoteEvent]=[]
     /// F9: pitch classes of the song key's scale (faint row tint everywhere).
     var scale:Set<Int>=[]
     let pattern:Pattern;let projectID:UUID;let revision:Int;let clipID:UUID?;let sectionID:UUID
-    let selected:UUID?;let rows:PianoRollRows;let barWidth:CGFloat;let snap:Int;let tick:Double
+    let selected:UUID?;let rows:PianoRollRows;let barWidth:CGFloat;let snap:Int
     /// 66 · J: where Paste would put the copied note, outlined with dashes (nil = nothing copied).
     var paste:NoteEvent?=nil
     let editingChanged:(Bool)->Void
@@ -854,7 +891,6 @@ private struct RollCanvas:View {
             if let paste,rows.contains(paste.pitch){
                 context.stroke(Path(roundedRect:rect(paste),cornerRadius:4),with:.color(.studioText.opacity(0.8)),style:StrokeStyle(lineWidth:1.5,dash:[4,3]))
             }
-            if tick>=0 && tick<Double(pattern.length){let x=CGFloat(tick)/CGFloat(barTicks)*barWidth;var line=Path();line.move(to:CGPoint(x:x,y:0));line.addLine(to:CGPoint(x:x,y:size.height));context.stroke(line,with:.color(.mint),lineWidth:1.5)}
         }
     }
     /// 59 · A note's pitch curve: bends and vibrato in cents around its row (24 pt a semitone),
@@ -982,7 +1018,7 @@ private struct NoteInspector:View {
         VStack(spacing:6){
             layout{Stepper(noteName,value:Binding(get:{note.pitch},set:{v in edit{$0.pitch=v}}),in:0...127).accessibilityLabel("Note pitch").accessibilityValue(Text(verbatim:noteName)).accessibilityIdentifier("notes.selection.pitch");Text("\(note.duration) ticks").monospacedDigit().accessibilityIdentifier("notes.selection.duration")}
             layout{Stepper("Start",onIncrement:{move(note.tick+snap)},onDecrement:{move(note.tick-snap)}).accessibilityLabel("Note start").accessibilityValue(MusicalPosition(tick:note.tick).description).accessibilityIdentifier("notes.selection.start");Stepper("Length",onIncrement:{resize(note.duration+snap)},onDecrement:{resize(note.duration-snap)}).accessibilityLabel("Note duration")}
-            HStack{Text("Velocity").font(.caption);Slider(value:Binding(get:{Double(note.velocity)},set:{v in session.coalescedMusicEdit{p in if let i=p.patterns.firstIndex(where:{$0.id==patternID}),let j=p.patterns[i].notes?.firstIndex(where:{$0.id==note.id}){p.patterns[i].notes?[j].velocity=Int(v)}}}),in:1...127,step:1,onEditingChanged:{_ in session.mixerGesture=false}).accessibilityLabel("Note velocity");Text("\(note.velocity)").font(.caption.monospaced()).frame(width:28)}
+            HStack{Text("Velocity").font(.caption);SteadySlider(Binding(get:{Double(note.velocity)},set:{v in session.coalescedMusicEdit{p in if let i=p.patterns.firstIndex(where:{$0.id==patternID}),let j=p.patterns[i].notes?.firstIndex(where:{$0.id==note.id}){p.patterns[i].notes?[j].velocity=Int(v)}}}),in:1...127,step:1,ends:{session.mixerGesture=false}).accessibilityLabel("Note velocity");Text("\(note.velocity)").font(.caption.monospaced()).frame(width:28)}
         }.padding(.horizontal,16).font(.caption).background(Color.panel)
             .overlay(alignment:.top){Rectangle().fill(Color.outline.opacity(0.6)).frame(height:0.5)}
             .overlay(alignment:.bottom){Rectangle().fill(Color.outline.opacity(0.6)).frame(height:0.5)}

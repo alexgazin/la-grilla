@@ -5,14 +5,14 @@ import XCTest
 /// La Grilla can do" with the five pages of 57, and an accessibility audit of the new screens. The
 /// old identifiers stay: `StudioTests`, `SplashScreenTests` and `InterfaceWaveUITests` pass unchanged.
 final class Build60OnboardingUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 240 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 360 }
 
     @MainActor private func launch(_ extra: [String] = []) -> XCUIApplication {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--respect-welcome", "--show-welcome", "--project-store-id", UUID().uuidString,
                                "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + extra
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.staticTexts["welcome.title"].waitForExistence(timeout: 30))
         return app
     }
@@ -52,7 +52,11 @@ final class Build60OnboardingUITests: XCTestCase {
     @MainActor func testComposePath() {
         let app = launch()
         app.buttons["welcome.path.compose"].tap()
-        XCTAssertTrue(any(app, "backing.progressions").waitForExistence(timeout: 20), "Backing opens on its Chords page with progressions to hold")
+        // 84: the sheet opens at half height and the progressions are further down its Chords page.
+        XCTAssertTrue(any(app, "backing.cursor").waitForExistence(timeout: 20) || app.navigationBars.firstMatch.exists, "Backing opens")
+        let progressions = any(app, "backing.progressions")
+        if !progressions.waitForExistence(timeout: 5) { app.reach(progressions, in: app.sheetBand()) }
+        XCTAssertTrue(progressions.waitForExistence(timeout: 5), "Backing opens on its Chords page with progressions to hold")
     }
 
     @MainActor func testBeatPath() {
@@ -85,13 +89,13 @@ final class Build60OnboardingUITests: XCTestCase {
 
     @MainActor func testAccessibilityAudit() throws {
         let app = launch(["--claude-stub"])
-        try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion, .textClipped])
+        for kinds in Host.audits(.sufficientElementDescription, .hitRegion, .textClipped) { try app.auditInTime(for: kinds) }
         app.buttons["welcome.whole-song"].tap()
         XCTAssertTrue(app.navigationBars["Whole song"].waitForExistence(timeout: 15))
         // The request, then the preview of a canned whole song.
-        try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion])
+        for kinds in Host.audits(.sufficientElementDescription, .hitRegion) { try app.auditInTime(for: kinds) }
         app.buttons["song.build"].tap()
         XCTAssertTrue(app.buttons["song.sing"].waitForExistence(timeout: 40))
-        try app.performAccessibilityAudit(for: [.sufficientElementDescription, .hitRegion])
+        for kinds in Host.audits(.sufficientElementDescription, .hitRegion) { try app.auditInTime(for: kinds) }
     }
 }

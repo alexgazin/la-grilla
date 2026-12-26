@@ -391,8 +391,14 @@ public enum AudioTrackEditing {
 
     /// A track is heard unless muted, or when another track (MIDI or audio) is soloed.
     public static func audible(_ track: AudioTrack, in project: Project) -> Bool {
-        let anySolo = project.tracks.contains(where: \.solo) || (project.audioTracks ?? []).contains(where: \.solo)
-        return !track.mute && (!anySolo || track.solo)
+        !track.mute && (!MixSolo.any(project) || track.solo)
+    }
+
+    /// 84 · The same rule for the note tracks, in their order: a recording or a stem heard alone silences them. The live mix asked only the
+    /// note tracks for a solo, so the band played on under a soloed voice while the exported file had the voice alone.
+    public static func audibleTracks(in project: Project) -> [Bool] {
+        let solo = MixSolo.any(project)
+        return project.tracks.map { !$0.mute && (!solo || $0.solo) }
     }
 
     /// What the kernel plays for `range` (ticks relative to its start). A clip starting before

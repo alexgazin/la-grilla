@@ -15,13 +15,13 @@ final class Build65GridUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--runtime-trace", "--device-output-startup", "--claude-stub", "--project-store-id", UUID().uuidString,
                                "--screen", "grid", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
         return app
     }
 
     @MainActor private func eventually(_ timeout: TimeInterval = 15, _ condition: () -> Bool) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if condition() { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
@@ -67,7 +67,8 @@ final class Build65GridUITests: XCTestCase {
         XCTAssertTrue(build.waitForExistence(timeout: 5) && build.isEnabled)
         build.tap()
         let take = app.buttons["song.take"]
-        XCTAssertTrue(app.buttons["song.sing"].waitForExistence(timeout: 45) && take.exists, "The song is built")
+        // 84: 77 seconds on one Intel machine, more than 145 on another; every step of the song was equally slow there.
+        XCTAssertTrue(app.buttons["song.sing"].waitForExistence(timeout: Host.pace > 1 ? 300 : 45) && take.exists, "The song is built")
         take.tap()
         XCTAssertTrue(eventually(20) { self.songBars(app) == "48 bars" }, "The 48-bar song is open: \(songBars(app))")
     }
@@ -87,8 +88,19 @@ final class Build65GridUITests: XCTestCase {
         }
     }
 
-    @MainActor private func inView(_ element: XCUIElement, _ timeline: XCUIElement) -> Bool {
-        element.exists && element.frame.midX >= timeline.frame.minX && element.frame.midX <= timeline.frame.maxX
+    /// 84 · Scrolls the Grid's page up by the track headers until the bars end above the tools. They run on under them, and XCTest starts
+    /// the fingers of a pinch in the corners of the element's frame: the lower one would come down on Claude. False: they still run on.
+    @MainActor private func liftBarsAboveTools(_ app: XCUIApplication) -> Bool {
+        let timeline = app.scrollViews["grid.timeline"], tools = app.buttons["backing.open"]
+        var lifted = false
+        for _ in 0..<4 {
+            let frame = timeline.frame, top = tools.frame.minY
+            lifted = frame.maxY <= top
+            if lifted { break }
+            let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 12, dy: (frame.minY + top) / 2))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: top - frame.maxY - 40)), withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
+        return lifted
     }
 
     // MARK: Loop
@@ -172,7 +184,8 @@ final class Build65GridUITests: XCTestCase {
         XCTAssertEqual(whole.value as? String, "Off")
 
         // Pinching out stops with the whole song in view.
-        for _ in 0..<3 where !allPartsInView(app) { timeline.pinch(withScale: 0.2, velocity: -4) }
+        XCTAssertTrue(liftBarsAboveTools(app), "Both fingers of the pinch land on the bars")
+        for _ in 0..<3 { if allPartsInView(app) { break }; timeline.pinch(withScale: 0.2, velocity: -4) }
         // Second 65 run: a quick pinch also read as the two-finger undo tap, and the song was gone.
         XCTAssertEqual(songBars(app), "48 bars", "A pinch never undoes the song")
         XCTAssertTrue(eventually(5) { self.allPartsInView(app) }, "The pinch zooms out to the whole song")
@@ -190,6 +203,9 @@ final class Build65GridUITests: XCTestCase {
         let timeline: CGRect, barOrigin: CGFloat, barWidth: CGFloat
         /// The counter in bars from the start ("07 : 2" is 6.25): the playhead lies in this beat.
         let position: Double
+        let playing: Bool
+        /// The tools under the bars, and Catch playhead while it shows.
+        let tools: [CGRect], catchButton: CGRect?
         func x(atBars bars: Double) -> CGFloat { barOrigin + CGFloat(bars) * barWidth }
         var counter: String { String(format: "%02d : %d", Int(position) + 1, Int((position - position.rounded(.down)) * 4) + 1) }
     }
@@ -197,11 +213,13 @@ final class Build65GridUITests: XCTestCase {
     @MainActor private func playingGrid(_ app: XCUIApplication) -> PlayingGrid? {
         guard let root = try? app.snapshot() else { return nil }
         var pending: [any XCUIElementSnapshot] = [root]
-        var timeline: CGRect?, transport: String?, bars: [Int: CGFloat] = [:]
+        var timeline: CGRect?, transport: String?, bars: [Int: CGFloat] = [:], tools: [CGRect] = [], catchButton: CGRect?
         while let node = pending.popLast() {
             if node.identifier == "grid.timeline", node.elementType == .scrollView { timeline = node.frame }
             else if node.identifier == "perform.transport", node.elementType == .button { transport = node.label }
-            else if node.identifier.hasPrefix("grid.bar."), node.elementType == .staticText, let index = Int(node.identifier.dropFirst(9)) { bars[index] = node.frame.minX }
+            else if node.identifier.hasPrefix("grid.bar."), node.elementType == .button, let index = Int(node.identifier.dropFirst(9)) { bars[index] = node.frame.minX }
+            else if ["backing.open", "harmony.open", "notes.open", "assistant.open", "tools.more"].contains(node.identifier), node.elementType == .button { tools.append(node.frame) }
+            else if node.identifier == "grid.catch-playhead", node.elementType == .button { catchButton = node.frame }
             pending.append(contentsOf: node.children)
         }
         let counter = (transport?.split(separator: ",").first ?? "").split(separator: ":").map { Int($0.trimmingCharacters(in: .whitespaces)) }
@@ -210,45 +228,69 @@ final class Build65GridUITests: XCTestCase {
         else { return nil }
         let width = next - start
         return PlayingGrid(timeline: timeline, barOrigin: start - CGFloat(index) * width, barWidth: width,
-                           position: Double(playingBar - 1) + Double(beat - 1) / 4)
+                           position: Double(playingBar - 1) + Double(beat - 1) / 4, playing: transport?.contains("PLAYING") == true,
+                           tools: tools, catchButton: catchButton)
+    }
+
+    /// Waits until the song has played past `target` bars; the bars have come along with the playhead. Nil: they have not (the test has failed).
+    @MainActor private func followed(_ app: XCUIApplication, past target: Double) -> PlayingGrid? {
+        var seen: PlayingGrid?
+        let reached = eventually(40) {
+            seen = self.playingGrid(app)
+            return (seen?.position ?? 0) > target
+        }
+        XCTAssertTrue(reached, "Playing on past bar \(Int(target) + 1): \(seen.map { "counter \($0.counter)" } ?? "the Grid could not be observed"), \(current(app))")
+        guard reached, let grid = seen else { return nil }
+        // The whole beat the counter shows lies in view (the line is somewhere in it).
+        let from = grid.x(atBars: grid.position), to = grid.x(atBars: grid.position + 0.25)
+        XCTAssertTrue(from >= grid.timeline.minX - 1 && to <= grid.timeline.maxX + 1,
+                      "The playhead at \(grid.counter) is in view: \(from)…\(to) in \(grid.timeline)")
+        // Without the follow the playhead would be past the right edge; the bars have moved on from bar 1.
+        XCTAssertLessThan(grid.barOrigin + grid.barWidth / 2, grid.timeline.minX, "The bars moved on from bar 1: \(grid)")
+        return grid
     }
 
     /// The bars follow the playhead while the song plays, and a scroll by hand keeps them where it put them.
     @MainActor func testTheBarsFollowThePlayheadUntilAHandScrollsThem() {
         let app = launch()
         wholeSong(app)
-        let timeline = app.scrollViews["grid.timeline"]
-        let first = app.staticTexts["grid.bar.0"]
-        XCTAssertTrue(first.waitForExistence(timeout: 5) && app.staticTexts["grid.bar.1"].exists)
+        XCTAssertTrue(app.buttons["grid.bar.0"].waitForExistence(timeout: 5) && app.buttons["grid.bar.1"].exists)
         app.buttons["Play"].firstMatch.tap()
         // Past bar 7 (beyond the 4 bars on screen without the follow), and again four bars on.
-        for target in [6.2, 10.2] {
-            var seen: PlayingGrid?
-            let reached = eventually(40) {
-                seen = self.playingGrid(app)
-                return (seen?.position ?? 0) > target
-            }
-            XCTAssertTrue(reached, "Playing on past bar \(Int(target) + 1): \(seen.map { "counter \($0.counter)" } ?? "the Grid could not be observed"), \(current(app))")
-            guard let grid = seen else { return XCTFail("The Grid could not be observed") }
-            // The whole beat the counter shows lies in view (the line is somewhere in it).
-            let from = grid.x(atBars: grid.position), to = grid.x(atBars: grid.position + 0.25)
-            XCTAssertTrue(from >= grid.timeline.minX - 1 && to <= grid.timeline.maxX + 1,
-                          "The playhead at \(grid.counter) is in view: \(from)…\(to) in \(grid.timeline)")
-            // Without the follow the playhead would be past the right edge; the bars have moved on from bar 1.
-            XCTAssertLessThan(grid.barOrigin + grid.barWidth / 2, grid.timeline.minX, "The bars moved on from bar 1: \(grid)")
-        }
+        for target in [6.2, 10.2] { if followed(app, past: target) == nil { return } }
         shoot("65-follow")
 
-        // A hand drags the bars back to the start: the follow leaves them there while the song plays on.
-        for _ in 0..<5 where !inView(first, timeline) {
-            let start = timeline.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: timeline.frame.width * 0.15, dy: 14))
-            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: timeline.frame.width * 0.7, dy: 0)), withVelocity: .fast, thenHoldForDuration: 0)
-            RunLoop.current.run(until: Date().addingTimeInterval(0.8))
+        // Once more from the start, so that the whole song is left for the hand. 84: on the Intel machines the looks above took more than a
+        // third of its 96 s, and it had stopped before the hand came.
+        app.buttons["Return to start"].firstMatch.tap()
+        XCTAssertTrue(eventually { self.playingGrid(app).map { !$0.playing && $0.position < 1 } ?? false }, "The song is back at its start: \(current(app))")
+        app.buttons["Play"].firstMatch.tap()
+        guard let bars = followed(app, past: 6.2)?.timeline else { return }
+
+        // A hand flicks the bars back: the follow leaves them where they come to rest while the song plays on. 84: one flick from a place the
+        // last look gave. How far back it brings them depends on how long the machine took, so no bar is named: from one look to another, a bar
+        // of music later, the bars have not moved a point.
+        let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: bars.minX + bars.width * 0.15, dy: bars.minY + 14))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: bars.width * 0.7, dy: 0)),
+                    withVelocity: XCUIGestureVelocity(rawValue: 3000), thenHoldForDuration: 0)
+        var put: PlayingGrid?, look: PlayingGrid?
+        let stayed = eventually(20) {
+            look = self.playingGrid(app)
+            guard let now = look else { return false }
+            // They still glide from the flick, or follow: the next look compares with this one.
+            guard let rest = put, abs(now.barOrigin - rest.barOrigin) <= 1 else { put = now; return false }
+            return now.position >= rest.position + 1
         }
-        XCTAssertTrue(inView(first, timeline), "Bar 1 is in view")
-        RunLoop.current.run(until: Date().addingTimeInterval(3))
-        XCTAssertTrue(playing(app))
-        XCTAssertTrue(inView(first, timeline), "The bars stayed where the hand put them")
+        guard stayed, let later = look else {
+            return XCTFail("The bars stay where the hand put them while the song plays on: \(String(describing: put)), then \(String(describing: look))")
+        }
+        XCTAssertTrue(later.playing, "The song plays on: \(later)")
+        XCTAssertGreaterThan(later.x(atBars: later.position), later.timeline.maxX, "The playhead is out of view: \(later)")
+        // 84: Catch playhead shows by now, over the bars. It lay on the tools, and Claude and More could not be pressed.
+        guard let button = later.catchButton else { return XCTFail("Catch playhead shows while the playhead is out of view: \(later)") }
+        XCTAssertEqual(later.tools.count, 5, "Every tool is under the bars: \(later)")
+        XCTAssertFalse(later.tools.contains { $0.intersects(button) }, "Catch playhead leaves the tools free: \(later)")
+        shoot("65-catch-playhead")
         stop(app)
     }
 }
@@ -257,14 +299,14 @@ final class Build65GridUITests: XCTestCase {
 /// (the segments' slide held every drag; the recording showed only the pressed segment). Up or down is the scroll
 /// view's now; sideways still slides the puck, and a tap still chooses.
 final class Build65SegmentsUITests: XCTestCase {
-    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 240 }
+    override func setUp() { super.setUp(); continueAfterFailure = false; executionTimeAllowance = 360 }
 
     @MainActor func testASwipeUpOnAPickerScrollsTheSheetAndASlideStillChooses() throws {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--runtime-trace", "--device-output-startup", "--project-store-id", UUID().uuidString,
                                "--appearance", "dark", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
-        app.launch()
+        app.keepLogQuiet(); app.launch()
         XCTAssertTrue(app.buttons["perform.transport"].waitForExistence(timeout: 30))
 
         // An empty song and the local sketch, so the review runs on well below the mode picker.
@@ -326,7 +368,7 @@ final class Build65SegmentsUITests: XCTestCase {
     }
 
     @MainActor private func selected(_ element: XCUIElement, _ value: Bool, timeout: TimeInterval = 5) -> Bool {
-        let deadline = Date().addingTimeInterval(timeout)
+        let deadline = Date().addingTimeInterval(timeout * Host.pace)
         repeat {
             if element.exists, element.isSelected == value { return true }
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))

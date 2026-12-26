@@ -36,7 +36,8 @@ struct Build65ArrangementTests {
         Expected(text: "регги", chords: "electric-muted", bass: "bass-flatwound", lead: "organ-drawbar", kit: "kit-studio"),
         Expected(text: "folk with acoustic guitar", chords: "steel-guitar", bass: "upright-pizz", lead: "violin-solo", kit: "kit-cajon"),
         Expected(text: "трэп", chords: "synth:Warm pad", bass: "synth:Synth bass", lead: "glockenspiel", kit: nil),
-        Expected(text: "ambient with handpan and bansuri", chords: "hang", bass: "upright-pizz", lead: "concert-flute", kit: nil),
+        // 84: an ambient band holds its low notes on cellos; the double bass he kept getting there is a jazz trio's.
+        Expected(text: "ambient with handpan and bansuri", chords: "hang", bass: "cellos", lead: "concert-flute", kit: nil),
     ]
 
     /// A new empty song as the app makes one (harmony and drums, the studio piano on the chords).
@@ -265,7 +266,7 @@ struct Build65ArrangementTests {
         #expect(StyleBand.band(for: "epic trap")?.id == "trap", "A loose word gives way to the genre")
         #expect(StyleBand.band(for: "cinematic")?.id == "cinematic")
         #expect(StyleBand.band(for: "Trap warm indie pop about the sea")?.id == "trap", "The style named first wins: a genre chip")
-        #expect(StyleBand.band(for: "indie rock")?.id == "indie" && StyleBand.band(for: "folk ballad")?.id == "folk")
+        #expect(StyleBand.band(for: "indie rock")?.id == "alt-rock" /* 84: a rock band with its guitar, the indie one starts on a Rhodes */ && StyleBand.band(for: "folk ballad")?.id == "folk")
         #expect(StyleBand.band(for: "lo-fi with a swing feel")?.id == "lofi", "A swing feel is no big band")
         #expect(StyleBand.band(for: "metallic hats") == nil)
         #expect(StyleBand.band(for: "a song about the sea") == nil)
